@@ -80,7 +80,8 @@ const Finding* findingFor(const std::vector<Finding>& fs, std::wstring_view rule
 TEST_CASE("cpu report: identity, topology, caches and clocks of a healthy desktop") {
     const CpuReport r = buildCpuReport(healthy());
     const Component* c = component(r, L"cpu/processor");
-    CHECK(c && c->category == Category::Processor && c->name == L"Intel(R) Core(TM) i7-8700K CPU @ 3.70GHz");
+    CHECK(c && c->category == Category::Processor && c->name == L"Processor");
+    CHECK(formatValue(*value(*c, L"cpu.name")) == L"Intel(R) Core(TM) i7-8700K CPU @ 3.70GHz");
     CHECK(formatValue(*value(*c, L"cpu.signature")) == L"Family 6, model 158, stepping 10 (0x906EA)");
     CHECK(formatValue(*value(*c, L"cpu.microcode")) == L"0xF4");
     CHECK(std::get<std::int64_t>(*value(*c, L"cpu.cores")) == 6 && std::get<std::int64_t>(*value(*c, L"cpu.threads")) == 12);
@@ -101,7 +102,7 @@ TEST_CASE("cpu report: die temperature is always unavailable, never estimated") 
     const Value* t = value(*component(r, L"cpu/processor"), L"cpu.temperature_c");
     CHECK(t && !isAvailable(*t) && std::get<Unavailable>(*t).reason.find(L"kernel driver") != std::wstring::npos);
     const Finding* f = findingFor(r.findings, L"cpu.temperature");
-    CHECK(f && f->status == Status::Unavailable);
+    CHECK(f && f->status == Status::Unavailable && f->subject == L"Intel(R) Core(TM) i7-8700K CPU @ 3.70GHz");
 }
 
 TEST_CASE("cpu report: ACPI zones are labelled as motherboard zones and implausible values rejected") {

@@ -247,15 +247,16 @@ CpuReport buildCpuReport(const CpuRaw& raw) {
     if (!raw.cpuid) cpuidError = raw.cpuid.error();
     else if (!(id = decodeCpuid(*raw.cpuid))) cpuidError = L"CPUID returned no data";
 
-    Component cpu{L"cpu/processor", Category::Processor,
-                  id && id->brand ? *id->brand : std::wstring(L"Processor"), {}};
+    // The brand string is the cpu.name property; a short component name keeps the tab readable.
+    Component cpu{L"cpu/processor", Category::Processor, L"Processor", {}};
     addIdentity(id, cpuidError, raw, cpu);
     addTopology(raw.topology, cpu);
     addFeatures(id, cpuidError, raw, cpu, out);
     addClocksAndLoad(id, cpuidError, raw, cpu);
     out.components.insert(out.components.begin(), std::move(cpu));
 
-    out.findings.push_back(finding(L"cpu.temperature", Category::Processor, Status::Unavailable, out.components.front().name,
+    const std::wstring subject = id && id->brand ? *id->brand : std::wstring(L"Processor");
+    out.findings.push_back(finding(L"cpu.temperature", Category::Processor, Status::Unavailable, subject,
                                    L"Processor temperature could not be read",
                                    L"Nothing was guessed. The processor's own temperature sensor can only be read from kernel "
                                    L"mode, which needs a kernel driver; this program never installs or ships one.",
