@@ -3,11 +3,13 @@
 target_sources(pchc_core PRIVATE
     src/core/cpu/cpuid.cpp
     src/core/cpu/topology.cpp
-    src/core/cpu/signals.cpp)
+    src/core/cpu/signals.cpp
+    src/core/cpu/cpu_report.cpp)
 
 if(TARGET pchc_core_tests)
     target_sources(pchc_core_tests PRIVATE
         tests/cpuid_tests.cpp
         tests/topology_tests.cpp
-        tests/cpu_signals_tests.cpp)
+        tests/cpu_signals_tests.cpp
+        tests/cpu_report_tests.cpp)
 endif()
