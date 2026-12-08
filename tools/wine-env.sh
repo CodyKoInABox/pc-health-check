@@ -17,7 +17,7 @@ export WINE
 stop_server() {
   local s
   for s in wineserver wineserver64 /usr/lib/wine/wineserver64; do
-    if command -v "$s" >/dev/null 2>&1; then "$s" -k 2>/dev/null; return 0; fi
+    if command -v "$s" >/dev/null 2>&1; then "$s" -k 2>/dev/null || true; return 0; fi
   done
   "$WINE" wineserver -k 2>/dev/null || true
 }
