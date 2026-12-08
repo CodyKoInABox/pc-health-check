@@ -2,10 +2,12 @@
 # not collide with them. Included last from the top-level CMakeLists.txt.
 target_sources(pchc_core PRIVATE
     src/core/memory/channels.cpp
-    src/core/memory/pagefile.cpp)
+    src/core/memory/pagefile.cpp
+    src/core/memory/diagnostics.cpp)
 
 if(TARGET pchc_core_tests)
     target_sources(pchc_core_tests PRIVATE
         tests/memory_channels_tests.cpp
-        tests/memory_pagefile_tests.cpp)
+        tests/memory_pagefile_tests.cpp
+        tests/memory_diagnostics_tests.cpp)
 endif()
