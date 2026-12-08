@@ -3,10 +3,12 @@
 # Included last from the top-level CMakeLists.txt, after the targets exist.
 target_sources(pchc_core PRIVATE
     src/core/gpu/nvml_reader.cpp
-    src/core/gpu/pci.cpp)
+    src/core/gpu/pci.cpp
+    src/core/gpu/gpu_report.cpp)
 
 if(TARGET pchc_core_tests)
     target_sources(pchc_core_tests PRIVATE
         tests/nvml_reader_tests.cpp
-        tests/gpu_pci_tests.cpp)
+        tests/gpu_pci_tests.cpp
+        tests/gpu_report_tests.cpp)
 endif()
