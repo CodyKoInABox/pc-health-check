@@ -1,0 +1,149 @@
+#include "core/rules/stability.h"
+
+#include "core/rules/thresholds.h"
+
+namespace pchc::rules {
+namespace {
+
+constexpr Category St = Category::Stability;
+
+constexpr RuleInfo kRules[] = {
+    {L"stability.whea", St, L"Hardware errors reported by Windows (WHEA)", L"events.whea_hardware_errors",
+     L"> 0 = confirmed problem", L"Windows Hardware Error Architecture events (Microsoft-Windows-WHEA-Logger)"},
+    {L"stability.bugchecks", St, L"Blue screens (bug checks)", L"events.bugchecks",
+     L">= 1 possible, >= 3 confirmed", L"Event 1001 (BugCheck); count threshold is a heuristic"},
+    {L"stability.unexpected-shutdowns", St, L"Unexpected shutdowns", L"events.unexpected_shutdowns",
+     L">= 1 possible, >= 3 confirmed", L"Kernel-Power 41 / EventLog 6008; count threshold is a heuristic"},
+    {L"stability.disk-errors", St, L"Disk errors in the event log", L"events.disk_errors", L"> 0 = possible",
+     L"Disk events 7, 51, 153 and similar"},
+    {L"stability.filesystem-corruption", St, L"File system corruption reports", L"events.filesystem_corruption",
+     L"> 0 = confirmed problem", L"NTFS events 55 and 98"},
+    {L"stability.gpu-resets", St, L"Graphics driver resets", L"events.gpu_driver_resets",
+     L">= 1 possible, >= 3 confirmed", L"Display event 4101 (TDR); count threshold is a heuristic"},
+    {L"stability.correlation.disk-errors-and-drive-damage", St, L"Disk errors that match drive-reported damage",
+     L"events.disk_errors + storage findings tagged wear at possible or worse",
+     L"Both present = confirmed problem", L"Two independent sources agreeing"},
+};
+
+const RuleInfo& rule(std::wstring_view id) { return lookup(kRules, id); }
+
+std::wstring windowText(const Facts& f) {
+    const auto days = f.number(fact::kEventsWindowDays);
+    return days.present() ? L"in the last " + num(days.value) + L" days" : std::wstring(L"in the scanned period");
+}
+
+struct CountRule {
+    std::wstring_view id;
+    const wchar_t* key;
+    const wchar_t* what;      // Plural noun phrase: "blue screens".
+    const wchar_t* meaning;
+    const wchar_t* advice;
+    double possibleAt;        // Count at which the status becomes Possible.
+    double confirmedAt;       // Count at which it becomes Confirmed.
+};
+
+void countRule(const CountRule& r, const Component& c, const Facts& f, std::vector<Finding>& out) {
+    const auto n = f.number(r.key);
+    if (noteUnavailable(n, rule(r.id), c, r.what, out) || !n.present()) return;
+    FindingParts p;
+    p.evidence = evidenceFrom({n.property, f.number(fact::kEventsWindowDays).property});
+    const std::wstring when = windowText(f);
+    if (n.value >= r.confirmedAt) {
+        p.status = Status::Confirmed;
+    } else if (n.value >= r.possibleAt) {
+        p.status = Status::Possible;
+    } else {
+        p.status = Status::Ok;
+        p.title = L"No " + std::wstring(r.what) + L" " + when;
+        p.explanation = L"The event log shows none in the scanned period. Older history may have been cleared or rotated out.";
+        out.push_back(makeFinding(rule(r.id), c, std::move(p)));
+        return;
+    }
+    p.title = num(n.value) + L" " + r.what + L" " + when;
+    p.explanation = r.meaning;
+    p.recommendation = r.advice;
+    out.push_back(makeFinding(rule(r.id), c, std::move(p)));
+}
+
+bool isEventSource(const Component& c) { return c.category == Category::Stability; }
+
+}  // namespace
+
+std::span<const RuleInfo> stabilityRules() { return kRules; }
+
+void evaluateStability(const Report& report, std::vector<Finding>& out) {
+    constexpr double kNever = 1e300;  // "No confirmed threshold" for rules that stay at possible.
+    for (const Component& c : report.components) {
+        if (!isEventSource(c)) continue;
+        const Facts f(c);
+        countRule({L"stability.whea", fact::kEventsWhea, L"hardware error report(s) from Windows (WHEA)",
+                   L"Windows logged errors that the hardware itself detected (for example in the processor, memory "
+                   L"or PCIe bus). Unlike software crashes, these point to a hardware or power problem, or to an "
+                   L"unstable overclock.",
+                   L"Undo any overclock, update the BIOS and chipset drivers, check cooling and power, and test the memory.",
+                   1, 1},
+                  c, f, out);
+        countRule({L"stability.bugchecks", fact::kEventsBugchecks, L"blue screen(s)",
+                   L"Windows stopped because of a fatal error. One can be a driver or software fault; repeated ones "
+                   L"suggest a hardware or driver problem that is still there.",
+                   L"Update drivers and Windows; if it keeps happening, check memory and storage health.", 1,
+                   threshold::kRepeatedCrashCount},
+                  c, f, out);
+        countRule({L"stability.unexpected-shutdowns", fact::kEventsUnexpectedShutdowns, L"unexpected shutdown(s)",
+                   L"The computer lost power or stopped without shutting down properly. A power cut or holding the "
+                   L"power button also does this, so a single case proves little; repeated ones point to power, "
+                   L"cooling or hardware faults.",
+                   L"Check the power supply and outlet, and look at temperatures under load.", 1,
+                   threshold::kRepeatedCrashCount},
+                  c, f, out);
+        countRule({L"stability.disk-errors", fact::kEventsDiskErrors, L"disk error report(s)",
+                   L"Windows logged problems talking to a drive, such as timeouts, bad blocks or resets. Possible "
+                   L"causes are a failing drive, a loose cable or a power issue.",
+                   L"Back up important data and check the drive's health details and cables.", 1, kNever},
+                  c, f, out);
+        countRule({L"stability.filesystem-corruption", fact::kEventsFsCorruption, L"file system corruption report(s)",
+                   L"Windows detected damage in the NTFS structures on a volume. This can follow a crash or power loss, "
+                   L"or point to a failing drive.",
+                   L"Back up your data and run a disk check (chkdsk) on the affected volume.", 1, 1},
+                  c, f, out);
+        countRule({L"stability.gpu-resets", fact::kEventsGpuResets, L"graphics driver reset(s)",
+                   L"The graphics driver stopped responding and Windows restarted it (a TDR). Causes include driver "
+                   L"bugs, overheating or unstable graphics overclocks.",
+                   L"Update the graphics driver, check GPU temperature and remove any overclock.", 1,
+                   threshold::kRepeatedCrashCount},
+                  c, f, out);
+    }
+}
+
+void evaluateCorrelations(const Report& report, std::vector<Finding>& findings) {
+    // Disk errors in the event log + damage the drive reports itself = confirmed drive problem.
+    std::vector<Finding> added;
+    for (const Component& c : report.components) {
+        if (!isEventSource(c)) continue;
+        const Facts f(c);
+        const auto errors = f.number(fact::kEventsDiskErrors);
+        if (!errors.present() || errors.value <= 0) continue;
+
+        std::vector<const Finding*> damage;
+        for (const Finding& s : findings)
+            if (s.category == Category::Storage && s.tags.has(Tag::Wear) &&
+                (s.status == Status::Possible || s.status == Status::Confirmed))
+                damage.push_back(&s);
+        if (damage.empty()) continue;
+
+        FindingParts p;
+        p.status = Status::Confirmed;
+        p.tags = TagSet{Tag::Wear};
+        p.title = L"Disk errors in the event log match damage the drive reports";
+        p.explanation = L"Windows logged " + num(errors.value) + L" disk error report(s), and the drive's own health "
+                        L"data also shows problems. Two independent sources agreeing makes a failing drive much more "
+                        L"likely than either alone.";
+        p.recommendation = L"Back up your data now and replace the affected drive.";
+        p.evidence = evidenceFrom({errors.property});
+        for (const Finding* s : damage) p.evidence.push_back({s->subject, s->title});
+        added.push_back(makeFinding(rule(L"stability.correlation.disk-errors-and-drive-damage"), c, std::move(p)));
+    }
+    for (Finding& f : added) findings.push_back(std::move(f));
+}
+
+}  // namespace pchc::rules
