@@ -50,6 +50,7 @@ struct Change {
 };
 
 struct ReportInfo {
+    std::wstring source;  // File name or other label the caller gave it; may be empty.
     std::wstring machine;
     std::wstring toolVersion;
     std::int64_t startedUnixMs = 0;
@@ -83,6 +84,8 @@ struct Comparison {
 
 // Orders the two reports by start time (the given order when that cannot be told) and compares.
 Comparison compareReports(const Report& a, const Report& b);
+// Same, remembering where each report came from (shown in the comparison's header).
+Comparison compareReports(const Report& a, std::wstring labelA, const Report& b, std::wstring labelB);
 
 // One sentence: "2 new problems, 1 resolved, 3 notable changes in values, 1 hardware change."
 std::wstring headline(const Comparison& c);

@@ -561,6 +561,13 @@ Comparison compareReports(const Report& a, const Report& b) {
     return c;
 }
 
+Comparison compareReports(const Report& a, std::wstring labelA, const Report& b, std::wstring labelB) {
+    Comparison c = compareReports(a, b);
+    (c.swapped ? c.newer : c.older).source = std::move(labelA);
+    (c.swapped ? c.older : c.newer).source = std::move(labelB);
+    return c;
+}
+
 std::wstring headline(const Comparison& c) {
     const Summary& s = c.summary;
     std::vector<std::wstring> parts;
