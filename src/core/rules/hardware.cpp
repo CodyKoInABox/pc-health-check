@@ -69,18 +69,20 @@ void speed(const Component& c, const Facts& f, std::vector<Finding>& out) {
     FindingParts p;
     p.tags = TagSet{Tag::Bottleneck, Tag::Misconfiguration};
     p.evidence = evidenceFrom({rated.property, configured.property});
-    const std::wstring runs = num(configured.value) + L" MHz";
+    // SMBIOS speeds are transfer rates (MT/s), which marketing often calls "MHz".
+    const std::wstring runs = num(configured.value) + L" MT/s";
     if (configured.value < rated.value) {
         p.status = Status::Possible;
-        p.title = L"Memory runs at " + runs + L", below its rated " + num(rated.value) + L" MHz";
+        p.title = L"Memory runs at " + runs + L", below its rated " + num(rated.value) + L" MT/s";
         p.explanation = L"The modules report a higher speed than the one they are set to run at. This often means the "
                         L"XMP / EXPO profile is switched off in the BIOS. It can also be normal: the processor or "
                         L"motherboard may not support the rated speed, or four modules may force a lower speed.";
         p.recommendation = L"Check the BIOS for an XMP / EXPO option; if it is already on, the platform limit applies.";
     } else {
         p.status = Status::Ok;
-        p.title = L"Memory runs at its rated speed (" + runs + L")";
-        p.explanation = L"The configured speed matches the speed the modules report.";
+        p.title = L"Memory runs at the speed its modules report (" + runs + L")";
+        p.explanation = L"The configured speed matches the standard (JEDEC) speed the modules report to the firmware. A "
+                        L"faster XMP / EXPO profile is not part of that report; the Memory tab checks the part numbers for one.";
     }
     out.push_back(makeFinding(rule(L"memory.speed-below-rated"), c, std::move(p)));
 }
