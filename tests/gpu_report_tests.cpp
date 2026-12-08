@@ -1,4 +1,7 @@
+#include <cwchar>
+
 #include "core/gpu/gpu_report.h"
+#include "core/gpu/labels.h"
 #include "core/rules/facts.h"
 #include "fake_nvml.h"
 #include "test_support.h"
@@ -172,4 +175,22 @@ TEST_CASE("gpu report: missing NVML, AMD note, software adapters and DXGI failur
     const auto fallback = buildGpuComponents(noDxgi);
     CHECK(fallback.size() == 1 && textOf(fallback[0], L"gpu.dedicated_memory_mb") == L"N/A: CreateDXGIFactory1 failed");
     CHECK(intOf(fallback[0], fact::kGpuPcieWidth) == 8);
+}
+
+TEST_CASE("gpu labels: every property the GPU tab shows has a label") {
+    fake::reset();
+    fake::state().gpus[0].eccMode = gpu::nvml::kSuccess;
+    fake::state().gpus[0].eccCurrent = gpu::nvml::kFeatureEnabled;
+    GpuInputs in;
+    in.nowMs = kNow;
+    in.adapters = std::vector<DxgiAdapter>{rtx()};
+    in.devices = std::vector<DisplayDevice>{rtxDevice()};
+    in.nvml = Result<NvmlSnapshot>(readNvml(fake::table()));
+    for (const Component& c : buildGpuComponents(in))
+        for (const Property& p : c.properties) {
+            const bool labelled = propertyLabel(p.key) != p.key;
+            if (!labelled) std::wprintf(L"  unlabelled: %ls\n", p.key.c_str());
+            CHECK(labelled);
+        }
+    CHECK(propertyLabel(L"gpu.something_new") == L"gpu.something_new");
 }

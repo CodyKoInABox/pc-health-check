@@ -5,6 +5,7 @@ target_sources(pchc_core PRIVATE
     src/core/gpu/nvml_reader.cpp
     src/core/gpu/pci.cpp
     src/core/gpu/gpu_report.cpp
+    src/core/gpu/labels.cpp
     src/core/rules/gpu.cpp)
 
 if(TARGET pchc_core_tests)
