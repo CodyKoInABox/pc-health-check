@@ -39,6 +39,10 @@ enum ControlId : int {
 
 // lParam of the Summary category rows: the Category index, or this for "All categories".
 constexpr LPARAM kAllCategories = -1;
+// lParam of a section header row in the Summary list: kSectionHeaderBase - section index.
+// (Real findings use their non-negative index; placeholders use -1.)
+constexpr LPARAM kSectionHeaderBase = -2;
+constexpr bool isSectionHeader(LPARAM param) { return param <= kSectionHeaderBase; }
 constexpr const wchar_t kDetailsHint[] =
     L"Select a category to filter the lists, or an item to see what it means, what you can do and the evidence.";
 
@@ -154,6 +158,8 @@ LRESULT MainWindow::handle(UINT msg, WPARAM wp, LPARAM lp) {
         case WM_NOTIFY: {
             const auto* hdr = reinterpret_cast<const NMHDR*>(lp);
             if (hdr->hwndFrom == tabs_ && hdr->code == TCN_SELCHANGE) showTab(TabCtrl_GetCurSel(tabs_));
+            if (hdr->hwndFrom == sections_ && hdr->code == NM_CUSTOMDRAW)
+                return onCustomDrawSections(reinterpret_cast<NMLVCUSTOMDRAW*>(lp));
             if (hdr->code == LVN_ITEMCHANGED) {
                 const auto* nm = reinterpret_cast<const NMLISTVIEW*>(lp);
                 if ((nm->uChanged & LVIF_STATE) && (nm->uNewState & LVIS_SELECTED))
@@ -618,51 +624,46 @@ void MainWindow::refreshSections() {
     ListView_DeleteAllItems(sections_);
     ListView_RemoveAllGroups(sections_);
 
-    const auto placeholder = [&](const wchar_t* text) {
-        ListView_EnableGroupView(sections_, FALSE);
-        addRow(sections_, {text, L""}, -1, -1);
-    };
+    const auto placeholder = [&](const wchar_t* text) { addRow(sections_, {text, L""}, I_IMAGENONE, -1); };
     if (!report_) {
         placeholder(L"Start a diagnosis (F5) to see results here.");
         showDetails(kDetailsHint);
         return;
     }
 
+    // Section header rows are drawn bold on a tinted background (see onCustomDrawSections).
     const Summary summary = buildSummary(report_->findings, selectedCategory_);
-    int groupId = 0;
     bool any = false;
-    ListView_EnableGroupView(sections_, TRUE);
     for (const SummarySection& section : summary.sections) {
         if (section.items.empty()) continue;
         any = true;
-        const std::wstring header = section.title + L" (" + std::to_wstring(section.items.size()) + L")";
-        LVGROUP group{};
-        group.cbSize = sizeof(group);
-        group.mask = LVGF_HEADER | LVGF_GROUPID | LVGF_STATE | LVGF_SUBTITLE;
-        group.pszHeader = const_cast<wchar_t*>(header.c_str());
-        group.iGroupId = groupId;
-        group.pszSubtitle = const_cast<wchar_t*>(section.meaning.c_str());
-        group.stateMask = LVGS_COLLAPSIBLE | LVGS_COLLAPSED;
-        group.state = LVGS_COLLAPSIBLE | (section.id == SectionId::WorkingFine ? LVGS_COLLAPSED : 0);
-        ListView_InsertGroup(sections_, -1, &group);
-
-        for (const SummaryItem& item : section.items) {
-            const std::wstring category(toString(item.category));
-            LVITEMW row{};
-            row.mask = LVIF_TEXT | LVIF_IMAGE | LVIF_GROUPID | LVIF_PARAM;
-            row.iItem = ListView_GetItemCount(sections_);
-            row.pszText = const_cast<wchar_t*>(item.text.c_str());
-            row.iImage = statusIcon(item.status);
-            row.iGroupId = groupId;
-            row.lParam = static_cast<LPARAM>(item.finding);
-            const int index = ListView_InsertItem(sections_, &row);
-            ListView_SetItemText(sections_, index, 1, const_cast<wchar_t*>(category.c_str()));
-        }
-        ++groupId;
+        addRow(sections_, {section.title + L" (" + std::to_wstring(section.items.size()) + L")", L""}, I_IMAGENONE,
+               kSectionHeaderBase - static_cast<LPARAM>(section.id));
+        for (const SummaryItem& item : section.items)
+            addRow(sections_, {item.text, std::wstring(toString(item.category))}, statusIcon(item.status),
+                   static_cast<LPARAM>(item.finding));
     }
     if (!any)
         placeholder(report_->findings.empty() ? L"No findings: no checks produced results in this build yet."
                                               : L"No findings in this category.");
+}
+
+// Header rows of the Summary list: bold text on a light tint, so the sections read as groups
+// without relying on the list view's group mode.
+LRESULT MainWindow::onCustomDrawSections(NMLVCUSTOMDRAW* cd) {
+    switch (cd->nmcd.dwDrawStage) {
+        case CDDS_PREPAINT: return CDRF_NOTIFYITEMDRAW;
+        case CDDS_ITEMPREPAINT:
+            if (!isSectionHeader(cd->nmcd.lItemlParam)) return CDRF_DODEFAULT;
+            SelectObject(cd->nmcd.hdc, boldFont_);
+            cd->clrTextBk = RGB(228, 235, 245);
+            cd->clrText = GetSysColor(COLOR_WINDOWTEXT);
+            return CDRF_NEWFONT | CDRF_NOTIFYSUBITEMDRAW;
+        case CDDS_ITEMPREPAINT | CDDS_SUBITEM:
+            cd->clrTextBk = RGB(228, 235, 245);
+            return CDRF_NEWFONT;
+        default: return CDRF_DODEFAULT;
+    }
 }
 
 // Selection in the category overview filters the sections; selection in a findings list shows details.
@@ -686,6 +687,12 @@ void MainWindow::onSelectionChanged(HWND list, int item) {
             }
         }
         refreshSections();
+        return;
+    }
+    if (list == sections_ && report_ && isSectionHeader(row.lParam)) {
+        const Summary summary = buildSummary(report_->findings, selectedCategory_);
+        const auto& section = summary.sections[static_cast<std::size_t>(kSectionHeaderBase - row.lParam)];
+        showDetails(section.title + L" (" + std::to_wstring(section.items.size()) + L")\r\n\r\n" + section.meaning);
         return;
     }
     if ((list == sections_ || list == lists_[kFindings]) && report_ && row.lParam >= 0 &&

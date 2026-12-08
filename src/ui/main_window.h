@@ -40,6 +40,7 @@ private:
     void updateIcons();
     void paintStrip(HDC dc);
     void refreshSections();
+    LRESULT onCustomDrawSections(NMLVCUSTOMDRAW* cd);
     void showDetails(const std::wstring& text);
     void onSelectionChanged(HWND list, int item);
     int stripHeight() const { return scale(34); }
