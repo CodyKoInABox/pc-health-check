@@ -1,17 +1,21 @@
 #include "ui/list_view.h"
 
 #include <commctrl.h>
+#include <uxtheme.h>
 
 namespace pchc::ui {
 
 HWND createReportList(HWND parent, int id, std::initializer_list<Column> columns, int dpi) {
     HWND list = CreateWindowExW(WS_EX_CLIENTEDGE, WC_LISTVIEWW, L"",
                                 WS_CHILD | WS_TABSTOP | WS_CLIPSIBLINGS | LVS_REPORT | LVS_SINGLESEL |
-                                    LVS_SHOWSELALWAYS,
+                                    LVS_SHOWSELALWAYS | LVS_SHAREIMAGELISTS,
                                 0, 0, 0, 0, parent, reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)),
                                 GetModuleHandleW(nullptr), nullptr);
     ListView_SetExtendedListViewStyle(list, LVS_EX_FULLROWSELECT | LVS_EX_GRIDLINES | LVS_EX_DOUBLEBUFFER |
-                                                LVS_EX_LABELTIP);
+                                                LVS_EX_LABELTIP | LVS_EX_HEADERDRAGDROP);
+    // The Explorer visual style gives the Windows 7 look: hover and selection highlight,
+    // themed header. Harmless (ignored) where the theme is not available.
+    SetWindowTheme(list, L"Explorer", nullptr);
     int index = 0;
     for (const Column& c : columns) {
         LVCOLUMNW col{};
