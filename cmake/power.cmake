@@ -18,3 +18,7 @@ if(TARGET pchc_platform)
     target_link_libraries(pchc_platform PUBLIC setupapi powrprof)
 endif()
 
+if(TARGET pc-health-check)
+    target_sources(pc-health-check PRIVATE src/collectors/power_collector.cpp)
+endif()
+
