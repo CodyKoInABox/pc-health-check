@@ -90,4 +90,12 @@ struct VolumeSnapshot {
 
 Component volumeComponent(const VolumeSnapshot& volume);
 
+// Outcome of the storage collector run: Completed when every disk answered every query
+// that applies to it, Partial (with a plain-language message) otherwise.
+struct StorageRunSummary {
+    RunOutcome outcome = RunOutcome::Completed;
+    std::wstring message;
+};
+StorageRunSummary summarizeStorageRun(const std::vector<DiskSnapshot>& disks, std::size_t volumeCount);
+
 }  // namespace pchc::storage

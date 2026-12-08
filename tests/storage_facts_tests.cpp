@@ -212,3 +212,18 @@ TEST_CASE("volume facts: unreadable space keeps the reason; zero size is not 0 %
     v.freeBytes = std::uint64_t{0};
     CHECK(unavailableWith(volumeComponent(v), L"volume.free_pct", L"size of 0"));
 }
+
+TEST_CASE("storage run summary: complete, partial with grouped reasons, nothing found") {
+    std::vector<DiskSnapshot> disks{nvmeDisk(), nvmeDisk()};
+    CHECK(summarizeStorageRun(disks, 1).outcome == RunOutcome::Completed);
+    CHECK(summarizeStorageRun(disks, 1).message == L"2 disks, 1 volume.");
+    disks[0].nvmeHealth = Result<NvmeHealthLog>::fail(L"Requires administrator rights");
+    disks[1].nvmeHealth = Result<NvmeHealthLog>::fail(L"Requires administrator rights");
+    disks.push_back(DiskSnapshot{});  // Descriptor "Not queried": could not be queried.
+    const auto s = summarizeStorageRun(disks, 2);
+    CHECK(s.outcome == RunOutcome::Partial);
+    CHECK(s.message == L"3 disks, 2 volumes. NVMe health of 2 drives not read: Requires administrator rights. "
+                       L"1 disk could not be queried.");
+    CHECK(summarizeStorageRun({}, 0).outcome == RunOutcome::Partial);
+    CHECK(summarizeStorageRun({}, 0).message.find(L"No physical disk") == 0);
+}

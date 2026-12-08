@@ -225,4 +225,39 @@ Component volumeComponent(const VolumeSnapshot& v) {
     return c;
 }
 
+StorageRunSummary summarizeStorageRun(const std::vector<DiskSnapshot>& disks, std::size_t volumeCount) {
+    StorageRunSummary s;
+    std::wstring detail = std::to_wstring(disks.size()) + (disks.size() == 1 ? L" disk, " : L" disks, ") +
+                          std::to_wstring(volumeCount) + (volumeCount == 1 ? L" volume." : L" volumes.");
+    if (disks.empty()) {
+        s.outcome = RunOutcome::Partial;
+        s.message = L"No physical disk could be opened. " + detail;
+        return s;
+    }
+    // Group failed NVMe health reads by reason so the message stays short.
+    std::vector<std::pair<std::wstring, std::size_t>> reasons;
+    for (const DiskSnapshot& d : disks) {
+        if (!d.descriptor || !d.nvmeHealth || d.nvmeHealth->ok()) continue;
+        bool found = false;
+        for (auto& [reason, count] : reasons)
+            if (reason == d.nvmeHealth->error()) ++count, found = true;
+        if (!found) reasons.emplace_back(d.nvmeHealth->error(), 1);
+    }
+    std::size_t unreadable = 0;
+    for (const DiskSnapshot& d : disks) unreadable += d.descriptor ? 0 : 1;
+    if (reasons.empty() && unreadable == 0) {
+        s.message = detail;
+        return s;
+    }
+    s.outcome = RunOutcome::Partial;
+    s.message = detail;
+    for (const auto& [reason, count] : reasons)
+        s.message += L" NVMe health of " + std::to_wstring(count) + (count == 1 ? L" drive" : L" drives") +
+                     L" not read: " + reason + L".";
+    if (unreadable != 0)
+        s.message += L" " + std::to_wstring(unreadable) + (unreadable == 1 ? L" disk" : L" disks") +
+                     L" could not be queried.";
+    return s;
+}
+
 }  // namespace pchc::storage
