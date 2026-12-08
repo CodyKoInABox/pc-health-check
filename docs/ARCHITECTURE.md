@@ -289,7 +289,8 @@ Each PR is one concern, builds on both toolchains and keeps host tests green.
    coverage, thresholds in one table, Summary sections and details pane.
 7. **CPU collector** (done, see `docs/CPU.md`): CPUID/topology/caches/clocks, power plan,
    throttling counters, microcode, ACPI zones, Processor tab.
-8. **Memory collector**: SMBIOS 17, usage/commit/pagefile, rated vs configured speed.
+8. **Memory collector** (done, see `docs/MEMORY.md`): per-module SMBIOS 17, likely channel
+   layout, commit/page file/hardware-reserved, Windows Memory Diagnostic results, Memory tab.
 9. **Storage I** (done): enumeration, descriptors, NVMe health log and Identify,
    temperatures, volumes/free space, device TRIM support. ATA/USB health plugs in as another
    optional member of `storage::DiskSnapshot`.
