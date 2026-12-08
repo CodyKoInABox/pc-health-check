@@ -2,9 +2,11 @@
 # parallel work on the core library and on the app does not collide with them.
 # Included last from the top-level CMakeLists.txt, after the targets exist.
 target_sources(pchc_core PRIVATE
-    src/core/format.cpp)
+    src/core/format.cpp
+    src/core/overview/os_identity.cpp)
 
 if(TARGET pchc_core_tests)
     target_sources(pchc_core_tests PRIVATE
-        tests/format_tests.cpp)
+        tests/format_tests.cpp
+        tests/os_identity_tests.cpp)
 endif()
