@@ -29,6 +29,7 @@
 #include "platform/elevation.h"
 #include "platform/files.h"
 #include "ui/list_view.h"
+#include "ui/compare_window.h"
 #include "ui/report_save.h"
 #include "ui/devices_list.h"
 #include "ui/stability_list.h"
@@ -497,6 +498,10 @@ void MainWindow::onCommand(int id) {
         case IDM_FILE_EXPORT_TEXT:
             if (report_ && !running_) saveReport(hwnd_, *report_, ReportFormat::Text);
             break;
+        case IDM_FILE_COMPARE: compareReportsFromDialogs(hwnd_); break;
+        case IDM_FILE_COMPARE_CURRENT:
+            if (report_ && !running_) compareWithCurrent(hwnd_, *report_);
+            break;
         case IDM_FILE_COPY_TEXT:
             if (report_ && !running_ &&
                 !platform::setClipboardText(hwnd_, exporting::exportReport(*report_, exporting::ReportFormat::Text)))
@@ -629,7 +634,8 @@ void MainWindow::setRunning(bool running) {
 void MainWindow::updateSaveMenu() {
     const UINT state = MF_BYCOMMAND | (report_ && !running_ ? MF_ENABLED : MF_GRAYED);
     HMENU menu = GetMenu(hwnd_);
-    for (const UINT id : {IDM_FILE_SAVE, IDM_FILE_EXPORT_HTML, IDM_FILE_EXPORT_JSON, IDM_FILE_EXPORT_TEXT, IDM_FILE_COPY_TEXT})
+    for (const UINT id : {IDM_FILE_SAVE, IDM_FILE_EXPORT_HTML, IDM_FILE_EXPORT_JSON, IDM_FILE_EXPORT_TEXT, IDM_FILE_COPY_TEXT,
+                           IDM_FILE_COMPARE_CURRENT})
         EnableMenuItem(menu, id, state);
 }
 
