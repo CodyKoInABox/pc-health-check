@@ -185,3 +185,6 @@ include(cmake/app_icon.cmake)
 
 # Opt-in active tests (see cmake/active_tests.cmake).
 include(cmake/active_tests.cmake)
+
+# Services collector (see cmake/services.cmake).
+include(cmake/services.cmake)
