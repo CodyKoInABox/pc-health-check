@@ -14,3 +14,8 @@ if(TARGET pchc_core_tests)
         tests/config_rules_tests.cpp
         tests/config_startup_tests.cpp)
 endif()
+
+if(TARGET pchc_platform)
+    target_sources(pchc_platform PRIVATE src/platform/config_state.cpp)
+    target_link_libraries(pchc_platform PUBLIC setupapi cfgmgr32 shell32 ole32 oleaut32)
+endif()
