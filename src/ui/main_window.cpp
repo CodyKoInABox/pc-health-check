@@ -15,6 +15,7 @@
 #include "core/active/active_report.h"
 #include "core/cpu/cpu_report.h"
 #include "core/config/config_report.h"
+#include "core/services/services_report.h"
 #include "core/config/labels.h"
 #include "core/devices/devices_view.h"
 #include "core/export/report_export.h"
@@ -86,11 +87,12 @@ const NavGroup kNavGroupOf[] = {
     NavGroup::Health,    // Stability
     NavGroup::Health,    // Windows & Security
     NavGroup::Health,    // Configuration
+    NavGroup::Health,    // Services
     NavGroup::Overview,  // Log
 };
 
 const wchar_t* const kTabTitles[] = {L"Summary", L"System",  L"Findings", L"Processor", L"Memory",    L"Hardware", L"Storage",
-                                     L"GPU",     L"Power",   L"Devices",  L"Stability", L"Windows && Security", L"Configuration", L"Log"};
+                                     L"GPU",     L"Power",   L"Devices",  L"Stability", L"Windows && Security", L"Configuration", L"Services", L"Log"};
 
 HWND createChild(HWND parent, DWORD exStyle, const wchar_t* cls, const wchar_t* text, DWORD style, int id) {
     return CreateWindowExW(exStyle, cls, text, WS_CHILD | WS_VISIBLE | style, 0, 0, 0, 0, parent,
@@ -253,6 +255,9 @@ void MainWindow::createChildren() {
     // Startup entries are full command lines, so the Configuration tab's Value column is the widest.
     lists_[kConfig] = createReportList(hwnd_, kIdListBase + static_cast<int>(kConfig),
                                        {{L"Area", 160}, {L"Property", 190}, {L"Value", 330}, {L"Source", 150}}, dpi_);
+    // Service names and exit code texts are long, and the Source column is not needed to read them.
+    lists_[kServices] = createReportList(hwnd_, kIdListBase + static_cast<int>(kServices),
+                                         {{L"Service", 190}, {L"Property", 200}, {L"Value", 330}, {L"Source", 130}}, dpi_);
     for (int t : {kHardware, kStorage}) {
         lists_[t] = createReportList(hwnd_, kIdListBase + static_cast<int>(t),
                                      {{L"Component", 160}, {L"Property", 160}, {L"Value", 170}, {L"Source", 190}},
@@ -953,6 +958,7 @@ MainWindow::Tab MainWindow::tabFor(const Component& c) {
     if (std::wstring_view(c.id).substr(0, cpu::kCpuIdPrefix.size()) == cpu::kCpuIdPrefix) return kProcessor;
     if (std::wstring_view(c.id).substr(0, memory::kMemoryIdPrefix.size()) == memory::kMemoryIdPrefix) return kMemory;
     if (std::wstring_view(c.id).starts_with(config::kConfigIdPrefix)) return kConfig;
+    if (std::wstring_view(c.id).starts_with(services::kServicesIdPrefix)) return kServices;
     switch (c.category) {
         case Category::Storage: return kStorage;
         case Category::Stability: return kStability;
@@ -997,6 +1003,7 @@ void MainWindow::populate(const Report& report) {
                                        : tab == kPower      ? std::wstring(power::propertyLabel(p.key))
                                        : tab == kOsSecurity && os::propertyLabel(p.key) != p.key ? os::propertyLabel(p.key)
                                        : tab == kConfig && config::propertyLabel(p.key) != p.key ? config::propertyLabel(p.key)
+                                       : tab == kServices                                      ? services::propertyLabel(p.key)
                                                             : std::wstring(overview::propertyLabel(p.key));
             addRow(lists_[tab], {c.name, label, value, p.source});
         }

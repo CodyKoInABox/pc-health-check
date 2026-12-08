@@ -150,4 +150,11 @@ inline constexpr double kDiskNvmeTypicalLowMBps = 1500.0, kDiskNvmeTypicalHighMB
 // [heuristic] Files smaller than this are too short a run to judge.
 inline constexpr double kDiskJudgeMinFileMB = 256.0;
 
+// --- Services ---------------------------------------------------------------------------
+// [heuristic] One crash or failed start can be a bad shutdown or a transient dependency; the same
+// service failing this many times in the 30-day window is a pattern. Fewer is information.
+inline constexpr int kServiceEventsRepeated = 3;
+// A service with fewer events than this is counted in the roll-up but not listed on its own.
+inline constexpr int kServiceEventsListed = 2;
+
 }  // namespace pchc::rules::threshold

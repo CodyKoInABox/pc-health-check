@@ -50,6 +50,12 @@ constexpr MetricPolicy kPolicies[] = {
     {L"events.window_days", L"Event counting window", G::Live},
     {L"events.history_days", L"Event history available", G::Live},
     {L"events.listed_note", L"", G::Live, T::Neutral, 0, false, false, false, 0, Lifetime::None, true},
+    {L"service.crash_events", L"Service crashes", G::Errors, T::HigherIsWorse, 1, false, false, true},
+    {L"service.start_failures", L"Service start failures", G::Errors, T::HigherIsWorse, 1, false, false, true},
+    {L"services.events_recent", L"Service failure events", G::Errors, T::HigherIsWorse, 1, false, false, true},
+    {L"service.event_days", L"Service event window", G::Live},
+    {L"services.total", L"Services checked", G::Live},
+    {L"services.running", L"Running services", G::Live},
     // --- Temperatures (they follow load and room temperature, so only large moves count) -----
     {L"disk.temperature_c", L"Drive temperature", G::Temperature, T::HigherIsWorse, 10},
     {L"cpu.temperature_c", L"CPU temperature", G::Temperature, T::HigherIsWorse, 10},

@@ -196,6 +196,26 @@ inline constexpr const wchar_t* kActiveDiskClass = L"active.disk.class";        
 inline constexpr const wchar_t* kActiveDiskFileMb = L"active.disk.file_mb";           // int
 inline constexpr const wchar_t* kActiveDiskSeqMbps = L"active.disk.seq_read_mbps";   // number
 
+// --- Services (component ids "services/...", see docs/SERVICES.md) -----------------------
+// Roll-up (Component id "services/summary"): unavailable + reason when the Service Control Manager
+// or the System log could not be read.
+inline constexpr const wchar_t* kSvcTotal = L"services.total";               // int, services checked
+inline constexpr const wchar_t* kSvcAutomatic = L"services.automatic";       // int
+inline constexpr const wchar_t* kSvcUnreadable = L"services.unreadable";     // int, configuration not readable
+inline constexpr const wchar_t* kSvcEventCount = L"services.events_recent";  // int, crash + start failure events
+// One component per service that needs a look. A flag is written only when true.
+inline constexpr const wchar_t* kSvcAutoFailed = L"service.auto_failed";        // bool: automatic, stopped with an error
+inline constexpr const wchar_t* kSvcExitCode = L"service.exit_code";            // int, Win32 exit code
+inline constexpr const wchar_t* kSvcStartType = L"service.start_type";          // text
+inline constexpr const wchar_t* kSvcState = L"service.state";                   // text
+inline constexpr const wchar_t* kSvcCoreDisabled = L"service.core_disabled";    // bool: a core service set to Disabled
+inline constexpr const wchar_t* kSvcCoreRole = L"service.core_role";            // text: what stops working
+inline constexpr const wchar_t* kSvcBinaryMissing = L"service.binary_missing";  // bool: third-party executable not found
+inline constexpr const wchar_t* kSvcBinary = L"service.binary";                 // text: the executable path
+inline constexpr const wchar_t* kSvcCrashEvents = L"service.crash_events";      // int, 7031 + 7034 in the window
+inline constexpr const wchar_t* kSvcStartFailures = L"service.start_failures";  // int, 7000 + 7009 + 7023 in the window
+inline constexpr const wchar_t* kSvcEventDays = L"service.event_days";          // int, window length
+
 }  // namespace fact
 
 enum class FactState { Missing, Unavailable, Present };

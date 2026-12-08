@@ -14,6 +14,7 @@
 //   pchc_platform_probe --os            pending restart, CBS.log results, update history, firewall, UAC, BitLocker
 //   pchc_platform_probe --gpu           DXGI adapters, display devices, NVML, and the GPU components built
 //   pchc_platform_probe --config        startup programs, displays, graphics settings, NVMe links and their findings
+//   pchc_platform_probe --services      the services collector's components and findings (stopped automatic services, events)
 //   pchc_platform_probe --active        short opt-in active tests (5 s CPU, 256 MB memory, 64 MB disk) and cancel latency
 #include <windows.h>
 
@@ -24,6 +25,7 @@
 #include "core/active/active_report.h"
 #include "platform/active_tests.h"
 #include "collectors/power_collector.h"
+#include "collectors/services_collector.h"
 #include "core/config/config_report.h"
 #include "core/cpu/cpu_report.h"
 #include "core/rules/devices.h"
@@ -302,6 +304,21 @@ int runPower() {
     ::pchc::PowerCollector collector;
     ::pchc::CollectorOutput result;
     collector.collect(::pchc::CollectContext{}, result);
+    out(L"Outcome: " + std::wstring(toString(result.outcome)) + (result.message.empty() ? L"" : L" - " + result.message));
+    Report report;
+    report.components = result.components;
+    for (const Component& c : report.components) printComponent(c);
+    out(L"");
+    for (const Finding& f : rules::evaluateRules(report))
+        out(std::wstring(toString(f.status)) + L"  " + f.ruleId + L"  " + f.subject + L": " + f.title);
+    return 0;
+}
+
+// What the services collector produces on this machine, with the rule findings.
+int runServices() {
+    const auto collector = ::pchc::createServicesCollector();
+    ::pchc::CollectorOutput result;
+    collector->collect(::pchc::CollectContext{}, result);
     out(L"Outcome: " + std::wstring(toString(result.outcome)) + (result.message.empty() ? L"" : L" - " + result.message));
     Report report;
     report.components = result.components;
@@ -726,9 +743,10 @@ int wmain(int argc, wchar_t** argv) {
     if (argc >= 2 && std::wstring(argv[1]) == L"--os") return runOs();
     if (argc >= 2 && std::wstring(argv[1]) == L"--config") return runConfig();
     if (argc >= 2 && std::wstring(argv[1]) == L"--active") return runActive();
+    if (argc >= 2 && std::wstring(argv[1]) == L"--services") return runServices();
     if (argc >= 3 && std::wstring(argv[1]) == L"--reg") return runReg(argv[2], argc >= 4 ? argv[3] : L"");
     if (argc >= 2) {
-        out(L"usage: pchc_platform_probe [--smoke | --system | --cpu | --memory | --storage | --os | --devices | --power | --events | --gpu | --config | --active | --wmi \"<WQL>\" | --reg <hive\\key> [value]]");
+        out(L"usage: pchc_platform_probe [--smoke | --system | --cpu | --memory | --storage | --os | --devices | --power | --events | --gpu | --config | --services | --active | --wmi \"<WQL>\" | --reg <hive\\key> [value]]");
         return 2;
     }
     return runOverview();
