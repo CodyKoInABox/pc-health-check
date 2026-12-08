@@ -74,6 +74,19 @@ Component deviceComponent(const DeviceSnapshot& d, std::int64_t nowUnixMs);
 // speed are ignored; nullopt when no option names a speed.
 std::optional<std::uint64_t> maxSpeedFromOptions(const std::vector<std::pair<std::wstring, std::wstring>>& options);
 
+// What MSFT_NetAdapter says about one adapter (the platform layer copies the raw values).
+struct NetAdapterRow {
+    Result<std::int64_t> physicalMedium;  // NdisPhysicalMedium; 14 = IEEE 802.3 (Ethernet).
+    std::optional<bool> isVirtual;
+    Result<std::int64_t> mediaState;      // 1 = connected, 2 = disconnected.
+    Result<bool> fullDuplex;
+    Result<std::uint64_t> speedBitsPerSecond;
+};
+
+// Link state of an adapter. `maxSpeedMbps` and `speedForced` are left for the caller, which
+// reads them from the driver's settings.
+NetworkSnapshot networkFromAdapter(const NetAdapterRow& row);
+
 // Roll-up component: how many devices were checked and how many have an actionable problem.
 struct DeviceCounts {
     std::size_t total = 0;

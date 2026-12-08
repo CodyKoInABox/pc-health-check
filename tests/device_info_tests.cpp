@@ -227,3 +227,40 @@ TEST_CASE("summary component") {
     CHECK(is(ok, L"devices.signature_check", std::wstring(L"Driver signatures read from Windows")));
     CHECK(unavailableWith(summaryComponent({1, 0}, L"WMI is not available"), L"devices.signature_check", L"WMI"));
 }
+
+TEST_CASE("devices: adapter rows become link state; only physical Ethernet counts as wired") {
+    NetAdapterRow row;
+    row.physicalMedium = std::int64_t{14};
+    row.isVirtual = false;
+    row.mediaState = std::int64_t{1};
+    row.fullDuplex = true;
+    row.speedBitsPerSecond = std::uint64_t{100000000};
+    NetworkSnapshot n = networkFromAdapter(row);
+    CHECK(n.wired && n.connected && n.linkSpeedMbps && *n.linkSpeedMbps == 100 && n.duplex == NetworkSnapshot::Duplex::Full);
+
+    row.fullDuplex = false;
+    CHECK(networkFromAdapter(row).duplex == NetworkSnapshot::Duplex::Half);
+    row.fullDuplex = Result<bool>::fail(L"not reported");
+    CHECK(networkFromAdapter(row).duplex == NetworkSnapshot::Duplex::Unknown);
+
+    row.isVirtual = true;  // A virtual switch port is not a cable.
+    CHECK(!networkFromAdapter(row).wired);
+    row.isVirtual = false;
+    row.physicalMedium = std::int64_t{9};  // Native 802.11.
+    CHECK(!networkFromAdapter(row).wired);
+    row.physicalMedium = Result<std::int64_t>::fail(L"missing");
+    CHECK(!networkFromAdapter(row).wired);  // Unknown medium is not assumed to be Ethernet.
+
+    row.physicalMedium = std::int64_t{14};
+    row.mediaState = std::int64_t{2};
+    n = networkFromAdapter(row);
+    CHECK(n.wired && !n.connected && !n.linkSpeedMbps);
+
+    row.mediaState = std::int64_t{1};
+    row.speedBitsPerSecond = std::uint64_t{0};
+    CHECK(!networkFromAdapter(row).linkSpeedMbps);
+    row.speedBitsPerSecond = Result<std::uint64_t>::fail(L"The provider returned no value");
+    CHECK(networkFromAdapter(row).linkSpeedMbps.error() == L"The provider returned no value");
+    row.speedBitsPerSecond = std::uint64_t{1000000000};
+    CHECK(*networkFromAdapter(row).linkSpeedMbps == 1000);
+}

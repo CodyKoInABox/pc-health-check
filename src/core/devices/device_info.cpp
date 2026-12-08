@@ -216,6 +216,25 @@ Component deviceComponent(const DeviceSnapshot& d, std::int64_t nowUnixMs) {
     return c;
 }
 
+NetworkSnapshot networkFromAdapter(const NetAdapterRow& row) {
+    constexpr std::int64_t kMediumEthernet = 14;
+    NetworkSnapshot n;
+    n.wired = row.physicalMedium && *row.physicalMedium == kMediumEthernet && row.isVirtual && !*row.isVirtual;
+    n.connected = row.mediaState && *row.mediaState == 1;
+    if (!n.connected) {
+        n.linkSpeedMbps = Result<std::uint64_t>::fail(L"The adapter is not connected");
+        return n;
+    }
+    if (!row.speedBitsPerSecond)
+        n.linkSpeedMbps = Result<std::uint64_t>::fail(row.speedBitsPerSecond.error());
+    else if (*row.speedBitsPerSecond == 0)
+        n.linkSpeedMbps = Result<std::uint64_t>::fail(L"Windows did not report a link speed");
+    else
+        n.linkSpeedMbps = (*row.speedBitsPerSecond + 500000) / 1000000;
+    if (row.fullDuplex) n.duplex = *row.fullDuplex ? NetworkSnapshot::Duplex::Full : NetworkSnapshot::Duplex::Half;
+    return n;
+}
+
 Component summaryComponent(const DeviceCounts& counts, const std::wstring& signatureError) {
     Component c;
     c.id = L"devices/summary";
