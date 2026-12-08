@@ -4,8 +4,8 @@
 //
 // Keys the rules judge on come from the shared schema in core/rules/facts.h (docs/RULES.md);
 // the others are reported for the user and for report comparison only.
-// Health data for other protocols (ATA SMART, USB bridges) plugs in as another optional
-// snapshot member and its own key family (ata.*), without changing the NVMe path.
+// Each health protocol is an optional snapshot member with its own key family: NVMe (nvme.*)
+// and ATA SMART for SATA drives and SAT-capable USB bridges (ata.*).
 #pragma once
 
 #include <cstdint>
@@ -16,6 +16,7 @@
 #include "core/model.h"
 #include "core/result.h"
 #include "core/rules/facts.h"
+#include "core/storage/ata.h"
 #include "core/storage/descriptors.h"
 #include "core/storage/nvme.h"
 
@@ -54,6 +55,22 @@ inline constexpr const wchar_t* kNvmeWarningTempC = rules::fact::kNvmeWarningTem
 inline constexpr const wchar_t* kNvmeCriticalTempC = rules::fact::kNvmeCriticalTempC;  // Judged by the rules.
 // nvme.sensor<N>_temperature_c for N = 1..8, only for implemented sensors.
 
+inline constexpr const wchar_t* kSmartOverallPassed = rules::fact::kSmartOverallPassed;  // Judged by the rules.
+inline constexpr const wchar_t* kAtaReallocatedSectors = rules::fact::kAtaReallocatedSectors;  // Judged by the rules.
+inline constexpr const wchar_t* kAtaReportedUncorrectable = rules::fact::kAtaReportedUncorrectable;  // Judged by the rules.
+inline constexpr const wchar_t* kAtaPendingSectors = rules::fact::kAtaPendingSectors;  // Judged by the rules.
+inline constexpr const wchar_t* kAtaOfflineUncorrectable = rules::fact::kAtaOfflineUncorrectable;  // Judged by the rules.
+inline constexpr const wchar_t* kAtaCrcErrors = rules::fact::kAtaCrcErrors;  // Judged by the rules.
+inline constexpr const wchar_t* kAtaFailingAttributes = rules::fact::kAtaFailingAttributes;  // Judged by the rules.
+inline constexpr const wchar_t* kAtaSsdLifeRemainingPct = rules::fact::kAtaSsdLifeRemainingPct;  // Judged by the rules.
+inline constexpr const wchar_t* kAtaTransport = L"ata.transport";
+inline constexpr const wchar_t* kAtaPowerOnHours = L"ata.power_on_hours";
+inline constexpr const wchar_t* kAtaPowerCycles = L"ata.power_cycles";
+inline constexpr const wchar_t* kAtaHostWrittenGb = L"ata.host_written_gb";
+inline constexpr const wchar_t* kAtaHostReadGb = L"ata.host_read_gb";
+// ata.attr.<NNN> (zero-padded id) for every attribute in the drive's table: name, current,
+// worst, threshold, raw value and the decoded value where it is interpreted.
+
 inline constexpr const wchar_t* kVolumeMountPoints = L"volume.mount_points";
 inline constexpr const wchar_t* kVolumeLabel = L"volume.label";
 inline constexpr const wchar_t* kVolumeFileSystem = L"volume.file_system";
@@ -64,6 +81,15 @@ inline constexpr const wchar_t* kVolumeFreeGb = L"volume.free_gb";
 inline constexpr const wchar_t* kVolumeFreePct = rules::fact::kVolumeFreePct;  // Judged by the rules.
 inline constexpr const wchar_t* kVolumeDisks = L"volume.disks";
 }  // namespace key
+
+struct AtaSnapshot {
+    std::wstring transport;  // How the commands reached the drive, e.g. "IOCTL_ATA_PASS_THROUGH".
+    bool viaUsbBridge = false;
+    Result<AtaIdentify> identify = Failure{L"Not queried"};
+    Result<AtaSmartData> data = Failure{L"Not queried"};
+    Result<std::vector<AtaThreshold>> thresholds = Failure{L"Not queried"};
+    Result<bool> passed = Failure{L"Not queried"};  // SMART RETURN STATUS.
+};
 
 // Everything the collector learned about one physical disk. Each query is a Result so its
 // failure reason reaches the report verbatim.
@@ -76,6 +102,9 @@ struct DiskSnapshot {
     // NVMe only (nullopt for other buses).
     std::optional<Result<NvmeIdentifyController>> nvmeIdentify;
     std::optional<Result<NvmeHealthLog>> nvmeHealth;
+    // ATA SMART (SATA drives, and USB drives whose bridge passes ATA commands); nullopt when
+    // not attempted. A transport that cannot be used fails every member with its reason.
+    std::optional<AtaSnapshot> ata;
 };
 
 Component diskComponent(const DiskSnapshot& disk);
