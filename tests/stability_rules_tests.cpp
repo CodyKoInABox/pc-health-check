@@ -101,7 +101,9 @@ TEST_CASE("correlation: a healthy drive does not confirm disk errors") {
 
 TEST_CASE("stability: every emitted rule id is in the rule table") {
     Report r = reportOf({events({{fact::kEventsWhea, i(1)}, {fact::kEventsBugchecks, i(1)}, {fact::kEventsUnexpectedShutdowns, i(1)},
-                                 {fact::kEventsDiskErrors, i(1)}, {fact::kEventsFsCorruption, i(1)}, {fact::kEventsGpuResets, i(1)}}),
+                                 {fact::kEventsDiskErrors, i(1)}, {fact::kEventsFsCorruption, i(1)}, {fact::kEventsGpuResets, i(1)},
+                                 {fact::kEventsWheaCorrected, i(1)}, {fact::kEventsAppCrashes, i(1)}, {fact::kEventsAppHangs, i(1)},
+                                 {fact::kEventsReliabilityIndex, d(5.0)}}),
                          component(Category::Storage, L"D", {{fact::kAtaReallocatedSectors, i(1)}})});
     std::vector<Finding> out;
     evaluateStorage(r, out);
@@ -116,4 +118,47 @@ TEST_CASE("stability: every emitted rule id is in the rule table") {
         CHECK(known);
     }
     CHECK(mine == stabilityRules().size());
+}
+
+TEST_CASE("stability: detail properties of a count become evidence") {
+    const Component c = events({{fact::kEventsBugchecks, i(1)},
+                                {L"events.bugchecks.recent.1", t(L"2026-12-01 10:22 UTC: Stop code 0x9F")},
+                                {L"events.bugchecks.count_90d", i(2)},
+                                {L"events.bugchecksX", t(L"not mine")}});
+    std::vector<Finding> out;
+    evaluateStability(reportOf({c}), out);
+    const Finding* f = find(out, L"stability.bugchecks");
+    CHECK(f != nullptr);
+    bool recent = false, count = false, foreign = false;
+    for (const Evidence& e : f->evidence) {
+        recent |= e.detail == L"2026-12-01 10:22 UTC: Stop code 0x9F";
+        count |= e.detail == L"events.bugchecks.count_90d = 2";
+        foreign |= e.detail == L"not mine";
+    }
+    CHECK(recent && count && !foreign);
+}
+
+TEST_CASE("stability: corrected hardware errors are info until frequent") {
+    CHECK(statusOf({{fact::kEventsWheaCorrected, i(0)}}, L"stability.whea-corrected") == Status::Ok);
+    CHECK(statusOf({{fact::kEventsWheaCorrected, i(1)}}, L"stability.whea-corrected") == Status::Info);
+    CHECK(statusOf({{fact::kEventsWheaCorrected, i(9)}}, L"stability.whea-corrected") == Status::Info);
+    CHECK(statusOf({{fact::kEventsWheaCorrected, i(10)}}, L"stability.whea-corrected") == Status::Possible);
+    CHECK(statusOf({{fact::kEventsWheaCorrected, i(500)}}, L"stability.whea-corrected") == Status::Possible);
+}
+
+TEST_CASE("stability: application crashes and hangs are reported, never judged") {
+    CHECK(statusOf({{fact::kEventsAppCrashes, i(0)}}, L"stability.app-crashes") == Status::Ok);
+    CHECK(statusOf({{fact::kEventsAppCrashes, i(40)}}, L"stability.app-crashes") == Status::Info);
+    CHECK(statusOf({{fact::kEventsAppHangs, i(2)}}, L"stability.app-hangs") == Status::Info);
+}
+
+TEST_CASE("stability: reliability index is information, or could-not-verify") {
+    std::vector<Finding> out;
+    evaluateStability(reportOf({events({{fact::kEventsReliabilityIndex, d(6.5)}})}), out);
+    const Finding* f = find(out, L"stability.reliability-index");
+    CHECK(f && f->status == Status::Info);
+    CHECK(f && f->title == L"Reliability Monitor stability index: 6.5 of 10");
+    CHECK(statusOf({{fact::kEventsReliabilityIndex, na(L"Reliability Monitor has no data")}},
+                   L"stability.reliability-index") == Status::Unavailable);
+    CHECK(statusOf({}, L"stability.reliability-index") == Status::Unavailable);  // Missing: no finding at all.
 }

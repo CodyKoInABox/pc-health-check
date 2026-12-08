@@ -62,6 +62,10 @@ inline constexpr double kCommitPctPossible = 90.0;
 // holding the power button also log it); repeated ones are a confirmed pattern.
 inline constexpr double kRepeatedCrashCount = 3.0;
 
+// [heuristic] Corrected hardware errors were fixed by the hardware; a few are normal (some
+// platforms log them routinely), a steady stream in 30 days is worth a look.
+inline constexpr double kFrequentCorrectedHardwareErrors = 10.0;
+
 // --- Battery -------------------------------------------------------------------------------
 // Wear = 1 - full charge capacity / design capacity, both reported by the battery.
 // [vendor] Apple and Dell/HP service guidance treat 80 % remaining capacity as the point of

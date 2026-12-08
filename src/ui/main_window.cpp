@@ -22,6 +22,7 @@
 #include "platform/files.h"
 #include "ui/list_view.h"
 #include "ui/report_save.h"
+#include "ui/stability_list.h"
 #include "ui/status_icons.h"
 
 namespace pchc::ui {
@@ -220,7 +221,8 @@ void MainWindow::createChildren() {
     // The System tab's values include the reason for anything unavailable, so Value gets the width.
     lists_[kSystem] = createReportList(hwnd_, kIdListBase + static_cast<int>(kSystem),
                                        {{L"Component", 115}, {L"Property", 125}, {L"Value", 280}, {L"Source", 160}}, dpi_);
-    for (int t : {kHardware, kStorage, kStability, kOsSecurity}) {
+    lists_[kStability] = createStabilityList(hwnd_, kIdListBase + static_cast<int>(kStability), dpi_);
+    for (int t : {kHardware, kStorage, kOsSecurity}) {
         lists_[t] = createReportList(hwnd_, kIdListBase + static_cast<int>(t),
                                      {{L"Component", 160}, {L"Property", 160}, {L"Value", 170}, {L"Source", 190}},
                                      dpi_);
@@ -266,7 +268,7 @@ void MainWindow::updateFonts() {
 
 void MainWindow::updateIcons() {
     HIMAGELIST fresh = createStatusImageList(dpi_);
-    for (int t : {kSummary, kFindings, kLog}) ListView_SetImageList(lists_[t], fresh, LVSIL_SMALL);
+    for (int t : {kSummary, kFindings, kStability, kLog}) ListView_SetImageList(lists_[t], fresh, LVSIL_SMALL);
     ListView_SetImageList(sections_, fresh, LVSIL_SMALL);
     if (icons_) ImageList_Destroy(icons_);
     icons_ = fresh;
@@ -332,9 +334,9 @@ void MainWindow::layout() {
     const int pageW = page.right - page.left;
     const int pageH = page.bottom - page.top;
 
-    // The Summary and Findings tabs share a details pane along the bottom.
+    // The Summary, Findings and Stability tabs share a details pane along the bottom.
     const int tab = TabCtrl_GetCurSel(tabs_);
-    const bool hasDetails = tab == kSummary || tab == kFindings;
+    const bool hasDetails = tab == kSummary || tab == kFindings || tab == kStability;
     const int detailsH = hasDetails ? std::clamp(pageH * 3 / 10, scale(90), scale(220)) : 0;
     const int paneGap = hasDetails ? scale(6) : 0;
     const int topH = pageH - detailsH - paneGap;
@@ -444,9 +446,12 @@ void MainWindow::paintStrip(HDC dc) {
 }
 
 void MainWindow::showTab(int tab) {
+    const bool leavingStability = tab != kStability && IsWindowVisible(lists_[kStability]);
     for (int i = 0; i < kTabCount; ++i) ShowWindow(lists_[i], i == tab ? SW_SHOW : SW_HIDE);
     ShowWindow(sections_, tab == kSummary ? SW_SHOW : SW_HIDE);
-    ShowWindow(details_, tab == kSummary || tab == kFindings ? SW_SHOW : SW_HIDE);
+    ShowWindow(details_, tab == kSummary || tab == kFindings || tab == kStability ? SW_SHOW : SW_HIDE);
+    if (tab == kStability) showDetails(stabilityDetailsHint());
+    else if (leavingStability) showDetails(kDetailsHint);
     TabCtrl_SetCurSel(tabs_, tab);
     layout();
 }
@@ -733,6 +738,10 @@ void MainWindow::onSelectionChanged(HWND list, int item) {
         showDetails(section.title + L" (" + std::to_wstring(section.items.size()) + L")\r\n\r\n" + section.meaning);
         return;
     }
+    if (list == lists_[kStability] && report_) {
+        showDetails(describeStabilityRow(*report_, row.lParam));
+        return;
+    }
     if ((list == sections_ || list == lists_[kFindings]) && report_ && row.lParam >= 0 &&
         static_cast<std::size_t>(row.lParam) < report_->findings.size())
         showDetails(describeFinding(report_->findings[static_cast<std::size_t>(row.lParam)]));
@@ -748,9 +757,10 @@ void MainWindow::populate(const Report& report) {
                statusIcon(f.status), static_cast<LPARAM>(i));
     }
 
+    populateStabilityList(lists_[kStability], report);
     // The overview's "system/..." components all live on the System tab; the other component tabs
     // show everything else by category.
-    for (int t : {kSystem, kHardware, kStorage, kStability, kOsSecurity}) {
+    for (int t : {kSystem, kHardware, kStorage, kOsSecurity}) {
         for (const Component& c : report.components) {
             const bool isOverview = overview::isOverviewComponent(c.id);
             if (t == kSystem ? !isOverview : (isOverview || !tabShows(t, c.category))) continue;

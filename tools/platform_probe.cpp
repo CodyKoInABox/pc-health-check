@@ -6,17 +6,21 @@
 //   pchc_platform_probe --wmi "<WQL>"   run a WQL query and print every row
 //   pchc_platform_probe --reg <HKLM|HKCU>\<key> [value]   read a registry key or value
 //   pchc_platform_probe --storage       every disk and volume fact the storage collector reports
+//   pchc_platform_probe --events        stability events (90 days), crash dumps, as the collector sees them
 #include <windows.h>
 
 #include <cstdio>
 #include <string>
 
+#include "core/events/classify.h"
 #include "core/overview/labels.h"
 #include "core/overview/system_overview.h"
 #include "core/smbios.h"
 #include "core/text.h"
 #include "platform/com.h"
+#include "platform/crash_dumps.h"
 #include "platform/dll.h"
+#include "platform/eventlog.h"
 #include "platform/firmware.h"
 #include "platform/elevation.h"
 #include "platform/registry.h"
@@ -200,6 +204,33 @@ int runStorage() {
     return 0;
 }
 
+int runEvents() {
+    for (const events::EventQuery& q : events::eventQueries(90)) {
+        const auto r = readEvents(q.channel, q.xpath);
+        if (!r) {
+            out(L"FAILED " + std::wstring(q.channel) + L": " + r.error());
+            continue;
+        }
+        out(std::wstring(q.channel) + L": " + std::to_wstring(r->records.size()) + L" record(s)" +
+            (r->capped ? L" (capped)" : L"") + (r->unparsed ? L", " + std::to_wstring(r->unparsed) + L" unparsed" : L""));
+        for (const events::EventRecord& rec : r->records) {
+            const auto e = events::classify(rec);
+            if (!e) continue;
+            out(L"  " + std::to_wstring(e->timeUnixMs) + L"  " + std::wstring(events::toString(e->signal)) + L"  " +
+                e->provider + L"/" + std::to_wstring(e->eventId) + L"  " + e->summary +
+                (e->detail.empty() ? L"" : L" (" + e->detail + L")"));
+        }
+    }
+    const DumpLocations where = dumpLocations();
+    for (const events::DumpScan& d : {scanDumpFolder(where.minidumpDir), scanDumpFile(where.memoryDump)}) {
+        out(d.location + L": " + (d.error ? L"FAILED " + *d.error : std::to_wstring(d.files.size()) + L" file(s)"));
+        for (const events::DumpFile& f : d.files)
+            out(L"  " + f.path + L"  " + std::to_wstring(f.sizeBytes) + L" bytes  " +
+                (f.bugcheckCode ? hex(*f.bugcheckCode, 8) : f.headerNote));
+    }
+    return 0;
+}
+
 int failures = 0;
 void check(bool ok, const std::wstring& what, const std::wstring& detail = L"") {
     out(std::wstring(ok ? L"PASS  " : L"FAIL  ") + what + (detail.empty() ? L"" : L"  -- " + detail));
@@ -314,6 +345,12 @@ int smoke() {
                 (d.nvmeHealth->ok() ? std::wstring(L"read") : d.nvmeHealth->error()));
     }
 
+    // Event log: a query on the System log works for any user; an unknown log fails with a reason.
+    const auto kp = readEvents(L"System", events::eventQueries(90)[1].xpath);
+    check(kp.ok(), L"eventlog: query the System log", kp ? std::to_wstring(kp->records.size()) + L" Kernel-Power 41 record(s)" : kp.error());
+    const auto noLog = readEvents(L"pchc-no-such-log", L"*");
+    check(!noLog.ok(), L"eventlog: unknown log gives a reason", noLog.error());
+
     out(failures == 0 ? L"ALL CHECKS PASSED" : std::to_wstring(failures) + L" CHECK(S) FAILED");
     return failures == 0 ? 0 : 1;
 }
@@ -326,9 +363,10 @@ int wmain(int argc, wchar_t** argv) {
     if (argc >= 2 && std::wstring(argv[1]) == L"--system") return runSystem();
     if (argc >= 3 && std::wstring(argv[1]) == L"--wmi") return runWmi(argv[2]);
     if (argc >= 2 && std::wstring(argv[1]) == L"--storage") return runStorage();
+    if (argc >= 2 && std::wstring(argv[1]) == L"--events") return runEvents();
     if (argc >= 3 && std::wstring(argv[1]) == L"--reg") return runReg(argv[2], argc >= 4 ? argv[3] : L"");
     if (argc >= 2) {
-        out(L"usage: pchc_platform_probe [--smoke | --system | --storage | --wmi \"<WQL>\" | --reg <hive\\key> [value]]");
+        out(L"usage: pchc_platform_probe [--smoke | --system | --storage | --events | --wmi \"<WQL>\" | --reg <hive\\key> [value]]");
         return 2;
     }
     return runOverview();
