@@ -221,6 +221,17 @@ web-style flat design or flashy gradients.
 - Exporters live in `src/core/export/` (portable, unit tested); the Save dialog in
   `src/ui/report_save.cpp`.
 
+### Privacy in reports
+
+Reports are meant to be shared, so they carry no more identifying data than a diagnosis needs:
+
+- Device serial numbers (drives now; others as collectors arrive) are masked to their last four
+  characters (`core/storage/identity.h`), enough to tell two identical drives apart.
+- Components are matched across reports by ids derived from model + serial with a one-way hash,
+  never by the raw serial.
+- The computer name is kept (it names the report); no user names, IP or MAC addresses, product
+  keys or file contents are collected.
+
 ## 9. Safety guarantees (enforced in review)
 
 - No API calls that write system state: no `Set*` configuration APIs, no registry writes,
