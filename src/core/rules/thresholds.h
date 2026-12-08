@@ -120,4 +120,34 @@ inline constexpr double kStartupProgramsPossible = 25.0;
 // refresh rate. The gap ignores 59 vs 60 Hz (the 59.94 Hz television timing).
 inline constexpr double kRefreshGapHzPossible = 2.0;
 
+// --- Opt-in active tests (docs/ACTIVE-TESTS.md) -------------------------------------------
+// CPU load. "% Performance Limit" below 100 means Windows or the platform caps performance
+// (Microsoft counter definition: power policy, power budget, overheating or other hardware
+// limits). [heuristic] The load counts as limited when that holds in at least half of the
+// samples (the same rule as the passive check), and as slowed down when the sustained clock is
+// at least 10 % below the clock at the start of the load. Both only ever give "possible".
+inline constexpr double kActiveCpuUnlimitedPct = 100.0;
+inline constexpr double kActiveCpuLimitedSharePct = 50.0;
+inline constexpr double kActiveCpuClockDropPct = 10.0;
+// Temperature guard. [spec] ACPI _CRT is the critical trip point at which the OS must shut the
+// machine down; the load stops 5 degrees C before the lowest one reported. Trip points outside
+// 40..130 degrees C are ignored as implausible. [heuristic] 90 degrees C when no trip point is known.
+inline constexpr double kActiveZoneTripMarginC = 5.0;
+inline constexpr double kActiveZoneTripPlausibleMinC = 40.0;
+inline constexpr double kActiveZoneTripPlausibleMaxC = 130.0;
+inline constexpr double kActiveZoneDefaultLimitC = 90.0;
+// Disk sequential read (1 MiB blocks, 4 in flight, no Windows cache). Ballparks:
+//   HDD: [vendor] data sheets list about 100 to 250 MB/s sustained for 5400 to 7200 rpm drives.
+//   SATA SSD: [spec] SATA 6 Gb/s carries at most about 600 MB/s after 8b/10b coding; [vendor]
+//     data sheets list 500 to 560 MB/s.
+//   NVMe: [spec] PCIe 3.0 x4 carries about 3.9 GB/s, PCIe 4.0 x4 about 7.9 GB/s; [vendor] drives
+//     list 1,500 to 7,400 MB/s. The link generation is not known here, so one NVMe class.
+// [heuristic] "Far below its class" = under about a third of the low end of the typical range.
+// Only ever "possible": a busy disk, an antivirus scan or power saving can explain it.
+inline constexpr double kDiskHddTypicalLowMBps = 100.0, kDiskHddTypicalHighMBps = 250.0, kDiskHddFloorMBps = 35.0;
+inline constexpr double kDiskSataSsdTypicalLowMBps = 500.0, kDiskSataSsdTypicalHighMBps = 560.0, kDiskSataSsdFloorMBps = 150.0;
+inline constexpr double kDiskNvmeTypicalLowMBps = 1500.0, kDiskNvmeTypicalHighMBps = 7400.0, kDiskNvmeFloorMBps = 500.0;
+// [heuristic] Files smaller than this are too short a run to judge.
+inline constexpr double kDiskJudgeMinFileMB = 256.0;
+
 }  // namespace pchc::rules::threshold
