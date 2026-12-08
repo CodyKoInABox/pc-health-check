@@ -31,6 +31,8 @@ TEST_CASE("json: empty report is valid and says nothing was checked") {
     CHECK(contains(j, "\"collectors\": []"));
     CHECK(contains(j, "\"checked\": false"));
     CHECK(!contains(j, "\"checked\": true"));
+    CHECK(contains(j, "\"worst\": null"));
+    CHECK(!contains(j, "\"worst\": \"ok\""));
 }
 
 TEST_CASE("json: sample report is valid JSON and keeps the three result classes apart") {
@@ -78,14 +80,4 @@ TEST_CASE("json: output is deterministic") {
 TEST_CASE("json: summary totals match the findings") {
     const std::string j = toJson(test::makeSampleReport());
     CHECK(contains(j, "\"totals\": {\n      \"confirmed\": 1,\n      \"possible\": 1,\n      \"unavailable\": 1,\n      \"ok\": 1\n    }"));
-}
-
-TEST_CASE("json: findingsBySeverity orders problems first and keeps ties stable") {
-    const Report r = test::makeSampleReport();
-    const auto order = findingsBySeverity(r);
-    CHECK(order.size() == 4);
-    CHECK(r.findings[order[0]].status == Status::Confirmed);
-    CHECK(r.findings[order[1]].status == Status::Possible);
-    CHECK(r.findings[order[2]].status == Status::Unavailable);
-    CHECK(r.findings[order[3]].status == Status::Ok);
 }

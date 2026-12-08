@@ -201,7 +201,9 @@ std::string toJson(const Report& report) {
         w.beginObject();
         w.field("category", toId(s.category));
         w.field("checked", s.checked());
-        w.field("worst", toId(s.worst));
+        w.key("worst");  // Null when nothing was checked: "ok" would claim a health we never verified.
+        if (s.checked()) w.value(toId(s.worst));
+        else w.null();
         w.field("confirmed", s.confirmed);
         w.field("possible", s.possible);
         w.field("unavailable", s.unavailable);
