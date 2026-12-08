@@ -157,6 +157,19 @@ inline constexpr const wchar_t* kPowerPlanName = L"power.plan_name";       // te
 inline constexpr const wchar_t* kPowerOnAc = L"power.on_ac";               // bool
 inline constexpr const wchar_t* kBiosAgeYears = L"bios.age_years";         // number
 
+// --- Configuration collector (Component category Configuration, ids "config/...") ---------
+inline constexpr const wchar_t* kCfgStartupEnabled = L"config.startup_enabled";    // int, enabled startup programs
+inline constexpr const wchar_t* kCfgStartupComplete = L"config.startup_complete";  // bool, every source was readable
+inline constexpr const wchar_t* kCfgVisualEffects = L"config.visual_effects";      // text
+inline constexpr const wchar_t* kCfgGameMode = L"config.game_mode";                // text
+inline constexpr const wchar_t* kCfgGpuScheduling = L"config.gpu_scheduling";      // text
+inline constexpr const wchar_t* kDisplayRefreshHz = L"display.refresh_hz";         // int, current mode
+inline constexpr const wchar_t* kDisplayMaxRefreshHz = L"display.max_refresh_hz";  // int, best at that resolution
+inline constexpr const wchar_t* kPcieLinkWidth = L"pcie.link_width";               // int, lanes (NVMe controller)
+inline constexpr const wchar_t* kPcieMaxLinkWidth = L"pcie.max_link_width";        // int, lanes
+inline constexpr const wchar_t* kPcieLinkGen = L"pcie.link_gen";                   // int, PCIe generation
+inline constexpr const wchar_t* kPcieMaxLinkGen = L"pcie.max_link_gen";            // int, PCIe generation
+
 }  // namespace fact
 
 enum class FactState { Missing, Unavailable, Present };
