@@ -93,8 +93,6 @@ void addDxgi(Builder& b, const DxgiAdapter& a) {
         b.add(L"gpu.type", Value{Unavailable{a.unifiedMemory.error()}}, L"Direct3D 12 architecture (UMA)");
     b.add(L"gpu.dedicated_memory_mb", Value{mib(a.dedicatedVideoBytes)}, kSrcDxgi, L"MB");
     b.add(L"gpu.shared_memory_mb", Value{mib(a.sharedSystemBytes)}, kSrcDxgi, L"MB");
-    if (a.localUsageBytes) b.add(L"gpu.vram_used_mb", Value{mib(*a.localUsageBytes)}, kSrcDxgi, L"MB");
-    else b.add(L"gpu.vram_used_mb", Value{Unavailable{a.localUsageBytes.error()}}, kSrcDxgi, L"MB");
     if (a.localBudgetBytes) b.add(L"gpu.vram_budget_mb", Value{mib(*a.localBudgetBytes)}, kSrcDxgi, L"MB");
     b.add(L"gpu.luid", Value{hex((std::uint64_t{a.luidHigh} << 32) | a.luidLow, 16)}, kSrcDxgi);
 }

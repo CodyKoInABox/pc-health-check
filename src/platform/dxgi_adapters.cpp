@@ -30,23 +30,22 @@ std::wstring hresultText(HRESULT hr) { return win32ErrorMessage(static_cast<DWOR
 void readMemoryUse(IDXGIAdapter1* adapter, gpu::DxgiAdapter& out) {
     ComPtr<IDXGIAdapter3> a3;
     if (FAILED(adapter->QueryInterface(__uuidof(IDXGIAdapter3), reinterpret_cast<void**>(a3.put())))) {
-        out.localUsageBytes = out.localBudgetBytes =
+        out.localBudgetBytes =
             Result<std::uint64_t>::fail(L"This Windows version has no video memory usage query (IDXGIAdapter3)");
         return;
     }
     DXGI_QUERY_VIDEO_MEMORY_INFO info{};
     const HRESULT hr = a3->QueryVideoMemoryInfo(0, DXGI_MEMORY_SEGMENT_GROUP_LOCAL, &info);
     if (FAILED(hr)) {
-        out.localUsageBytes = out.localBudgetBytes =
+        out.localBudgetBytes =
             Result<std::uint64_t>::fail(L"Video memory usage query failed: " + hresultText(hr));
         return;
     }
     if (info.Budget == 0) {  // Some drivers (and Wine) answer without filling anything in.
-        out.localUsageBytes = out.localBudgetBytes =
+        out.localBudgetBytes =
             Result<std::uint64_t>::fail(L"The driver did not report video memory usage");
         return;
     }
-    out.localUsageBytes = static_cast<std::uint64_t>(info.CurrentUsage);
     out.localBudgetBytes = static_cast<std::uint64_t>(info.Budget);
 }
 

@@ -166,7 +166,7 @@ constexpr MetricPolicy kPolicies[] = {
     {L"gpu.utilization_percent", L"GPU utilisation", G::Live},
     {L"gpu.memory_controller_utilization_percent", L"GPU memory controller utilisation", G::Live},
     {L"gpu.nvml_memory_used_mb", L"GPU memory in use", G::Live},
-    {L"gpu.vram_used_mb", L"GPU memory in use", G::Live},
+    {L"gpu.vram_used_mb", L"GPU memory used by this tool (older reports)", G::Live},
     {L"gpu.vram_budget_mb", L"GPU memory budget", G::Live},
     {L"gpu.performance_state", L"GPU performance state", G::Live},
     {L"gpu.throttling", L"GPU throttling", G::Live},

@@ -12,7 +12,7 @@ and `src/core/rules/gpu.cpp`, unit-tested with a fake NVML function table
 | Source | Read with | Gives |
 |---|---|---|
 | DXGI | `CreateDXGIFactory1`, `EnumAdapters1`, `GetDesc1` (`dxgi.dll` from System32) | Name, PCI vendor/device/subsystem/revision, dedicated and shared memory, LUID |
-| DXGI 1.4 | `IDXGIAdapter3::QueryVideoMemoryInfo` (local segment) | Video memory in use and the OS budget. A zero budget is treated as "not reported". |
+| DXGI 1.4 | `IDXGIAdapter3::QueryVideoMemoryInfo` (local segment) | The OS video memory budget for a program. A zero budget is treated as "not reported". `CurrentUsage` is not shown: it is the calling program's own use (0 MB for this tool), not the GPU's; NVML's figure is shown on NVIDIA cards. |
 | Direct3D 12 | `D3D12CreateDevice` + `D3D12_FEATURE_ARCHITECTURE` (`d3d12.dll`, optional) | Integrated (UMA) or discrete. Without D3D12 the type is unavailable with the reason. |
 | SetupAPI | Display class devices, `SetupDiGetDevicePropertyW` | Hardware ID, PCI bus, driver version / date / provider, PCIe link width and speed now and maximum (`DEVPKEY_PciDevice_*`) |
 | NVML | `nvml.dll` from System32, else `<Program Files>\NVIDIA Corporation\NVSMI\nvml.dll` | NVIDIA only: temperature and the card's slowdown / shutdown / max-operating limits, fan %, graphics and memory clocks (now and max), power draw and enforced limit, clocks event reasons, PCIe link, utilisation, P-state, memory, ECC mode and counters |

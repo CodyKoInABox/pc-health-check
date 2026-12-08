@@ -26,7 +26,6 @@ DxgiAdapter rtx() {
     a.dedicatedVideoBytes = 12ull << 30;
     a.sharedSystemBytes = 16ull << 30;
     a.luidLow = 0x1234;
-    a.localUsageBytes = std::uint64_t{900} << 20;
     a.localBudgetBytes = std::uint64_t{11'000} << 20;
     a.unifiedMemory = false;
     return a;
@@ -91,7 +90,9 @@ TEST_CASE("gpu report: NVIDIA card with device properties and NVML") {
     CHECK(textOf(g, L"gpu.vendor") == L"NVIDIA");
     CHECK(textOf(g, L"gpu.pci_ids") == L"VEN_10DE DEV_2503 SUBSYS_397D1462 REV_A1");
     CHECK(textOf(g, L"gpu.type") == L"Discrete (own video memory)");
-    CHECK(intOf(g, L"gpu.dedicated_memory_mb") == 12288 && intOf(g, L"gpu.vram_used_mb") == 900);
+    CHECK(intOf(g, L"gpu.dedicated_memory_mb") == 12288 && intOf(g, L"gpu.vram_budget_mb") == 11000);
+    // DXGI's CurrentUsage is this program's own use (0 MB on a real PC with 2.8 GB in use): not reported.
+    CHECK(prop(g, L"gpu.vram_used_mb") == nullptr);
     CHECK(textOf(g, L"gpu.driver_version") == L"32.0.15.6636");
     CHECK(intOf(g, fact::kGpuDriverAgeDays) == 800);
     // Link facts come from the device properties (every vendor), not NVML.
