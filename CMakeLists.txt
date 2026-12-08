@@ -148,3 +148,6 @@ include(cmake/system_overview.cmake)
 
 # Rules engine and summary model (see cmake/rules.cmake).
 include(cmake/rules.cmake)
+
+# CPU collector sources (see cmake/cpu.cmake).
+include(cmake/cpu.cmake)
