@@ -38,6 +38,8 @@ boundary, and nothing in it changes the PC.
 | `core/events/*.h` | Event XML reader, event record decoding, classification, incident merging, dump header parser (see `docs/STABILITY.md`) | No DTDs or external entities; malformed XML fails with a reason |
 | `platform/eventlog.h` | `readEvents` over `EvtQuery`/`EvtNext`/`EvtRender`, messages via `EvtFormatMessage` | Newest first, record cap, per-batch timeout; read-only API surface |
 | `platform/crash_dumps.h` | `dumpLocations`, `scanDumpFolder`, `scanDumpFile` | Read-only with full sharing; header bytes only; access denied becomes an error with the reason |
+| `core/devices/*.h` | Device Manager problem codes in plain language, device snapshots to components, link state from adapter rows, Devices tab rows (see `docs/DEVICES.md`) | Pure; privacy masking and hashed ids; missing data is `Unavailable` with a reason |
+| `platform/devices.h` | `enumeratePresentDevices`, `readDriverSignatures`, `readNetworkLinks`, `readSpeedSetting` | SetupAPI/CfgMgr32 read only; signatures and link state through WMI; the driver key is opened with `KEY_READ` |
 
 ## Example
 
