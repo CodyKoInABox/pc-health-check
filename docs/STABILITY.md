@@ -29,7 +29,7 @@ Only these records are recognised (`classify.cpp`); everything else is ignored, 
 | Hardware error (fatal) | System | Microsoft-Windows-WHEA-Logger | any | Level Critical or Error. Error source named from `ErrorSource` (MCE, CMC, PCIe, ...). |
 | Hardware error (corrected) | System | Microsoft-Windows-WHEA-Logger | any | Level Warning. Informational WHEA records are skipped. |
 | Bug check | System | Microsoft-Windows-WER-SystemErrorReporting (or legacy BugCheck) | 1001 | Stop code from `param1`, named for common codes. |
-| Bug check / unexpected shutdown | System | Microsoft-Windows-Kernel-Power | 41 | A bug check when `BugcheckCode` is non-zero, else an unexpected shutdown. |
+| Bug check / unexpected shutdown | System | Microsoft-Windows-Kernel-Power | 41 | A bug check when `BugcheckCode` is non-zero, else an unexpected shutdown. Its detail says when `LongPowerButtonPressDetected` (held power button), `PowerButtonTimestamp` (button pressed just before) or `SleepInProgress` (sleep transition) was set. |
 | Unexpected shutdown | System | EventLog | 6008 | |
 | Disk error | System | disk, storahci, stornvme, storport, iaStorA/AC/AVC/V, nvstor, amdsata | 7, 11, 51, 129, 153 | Warning or worse. Bad block, controller error, paging error, device reset, retried I/O. |
 | File system | System | Microsoft-Windows-Ntfs / Ntfs | 55, 98 | 98 only at Warning or worse (at Information it reports a healthy volume). |

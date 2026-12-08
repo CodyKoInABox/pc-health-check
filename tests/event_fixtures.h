@@ -6,10 +6,12 @@
 
 namespace pchc::test {
 
-inline std::wstring kernelPower41(const wchar_t* time, const wchar_t* bugcheckDecimal) {
+// `powerFields` replaces the default SleepInProgress / PowerButtonTimestamp items.
+inline std::wstring kernelPower41(const wchar_t* time, const wchar_t* bugcheckDecimal,
+                                  const wchar_t* powerFields = LR"(<Data Name='SleepInProgress'>0</Data><Data Name='PowerButtonTimestamp'>0</Data>)") {
     return std::wstring(LR"(<Event xmlns='http://schemas.microsoft.com/win/2004/08/events/event'><System><Provider Name='Microsoft-Windows-Kernel-Power' Guid='{331c3b3a-2005-44c2-ac5e-77220c37d6b4}'/><EventID>41</EventID><Version>8</Version><Level>1</Level><Task>63</Task><Opcode>0</Opcode><Keywords>0x8000400000000002</Keywords><TimeCreated SystemTime=')") +
            time + LR"('/><EventRecordID>12001</EventRecordID><Correlation/><Execution ProcessID='4' ThreadID='8'/><Channel>System</Channel><Computer>DESKTOP</Computer><Security UserID='S-1-5-18'/></System><EventData><Data Name='BugcheckCode'>)" +
-           bugcheckDecimal + LR"(</Data><Data Name='BugcheckParameter1'>0x0</Data><Data Name='SleepInProgress'>0</Data><Data Name='PowerButtonTimestamp'>0</Data></EventData></Event>)";
+           bugcheckDecimal + LR"(</Data><Data Name='BugcheckParameter1'>0x0</Data>)" + powerFields + LR"(</EventData></Event>)";
 }
 
 inline std::wstring bugCheck1001(const wchar_t* time, const wchar_t* param1) {
