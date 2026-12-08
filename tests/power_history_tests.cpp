@@ -45,6 +45,52 @@ void shutdown(std::vector<PowerMarker>& m, std::int64_t t) {
 
 }  // namespace
 
+TEST_CASE("power history: a wake event's SleepTime is the sleep's start") {
+    const std::int64_t wake = at(2026, 12, 6, 9, 30, 12);
+    const auto pt1 = record(L"Microsoft-Windows-Power-Troubleshooter", 1, wake,
+                            {{L"SleepTime", L"2026-12-06T02:15:40.1234567Z"}, {L"WakeTime", L"2026-12-06T09:30:10.9876543Z"}});
+    const auto m = sleepStartFromWake(pt1);
+    CHECK(m && m->kind == MarkerKind::Stop && m->timeUnixMs == at(2026, 12, 6, 2, 15, 40) + 123);
+    CHECK(!sleepStartFromWake(record(L"Microsoft-Windows-Kernel-Power", 107, wake, {{L"SleepTime", L"2026-12-06T02:15:40.1Z"}})));
+    CHECK(!sleepStartFromWake(record(L"Microsoft-Windows-Power-Troubleshooter", 1, wake)));
+    CHECK(!sleepStartFromWake(record(L"Microsoft-Windows-Power-Troubleshooter", 1, wake, {{L"SleepTime", L"not a time"}})));
+    // After the wake, or more than a year before it: not believable.
+    CHECK(!sleepStartFromWake(record(L"Microsoft-Windows-Power-Troubleshooter", 1, wake, {{L"SleepTime", L"2026-12-06T09:31:00Z"}})));
+    CHECK(!sleepStartFromWake(record(L"Microsoft-Windows-Power-Troubleshooter", 1, wake, {{L"SleepTime", L"2025-01-01T00:00:00Z"}})));
+}
+
+TEST_CASE("power history: a wake event gives both its start and the sleep before it") {
+    const std::int64_t wake = at(2026, 12, 6, 9, 30, 12);
+    std::vector<PowerMarker> m;
+    appendPowerMarkers(record(L"Microsoft-Windows-Power-Troubleshooter", 1, wake, {{L"SleepTime", L"2026-12-06T02:15:40Z"}}), m);
+    CHECK(m.size() == 2 && m[0].kind == MarkerKind::Start && m[0].timeUnixMs == wake);
+    CHECK(m.size() == 2 && m[1].kind == MarkerKind::Stop && m[1].timeUnixMs == at(2026, 12, 6, 2, 15, 40));
+    m.clear();
+    appendPowerMarkers(record(L"Microsoft-Windows-Kernel-Power", 42, wake), m);
+    CHECK(m.size() == 1 && m[0].kind == MarkerKind::Stop);
+    m.clear();
+    appendPowerMarkers(record(L"Microsoft-Windows-Kernel-Power", 4, wake), m);
+    CHECK(m.empty());
+}
+
+TEST_CASE("power history: a sleep known only from its wake event still ends the session") {
+    // Boot, then a resume whose Kernel-Power 42 was never logged: without the wake's SleepTime the
+    // first session had no end and its hours were dropped.
+    const std::int64_t boot = at(2026, 12, 1, 8, 0);
+    std::vector<PowerMarker> m;
+    coldBoot(m, boot);
+    const std::int64_t wake = boot + 10 * kHour;
+    m.push_back({wake, MarkerKind::Start, StartHint::None});
+    CHECK(buildPowerHistory(m, boot - kDay, wake + kHour, false).unknownEnds == 1);
+    CHECK(buildPowerHistory(m, boot - kDay, wake + kHour, false).awakeMs == kHour);  // Only the ongoing session.
+
+    m.push_back({boot + 6 * kHour, MarkerKind::Stop, StartHint::None});  // The wake event's SleepTime.
+    const PowerHistory h = buildPowerHistory(m, boot - kDay, wake + kHour, false);
+    CHECK(h.unknownEnds == 0);
+    CHECK(h.awakeMs == 6 * kHour + kHour);
+    CHECK(h.resumes == 1 && h.coldBoots == 1);
+}
+
 TEST_CASE("power history: classifies the start, stop and crash events") {
     const std::int64_t t = at(2026, 12, 1, 8, 0);
     const auto kg12 = classifyPowerEvent(record(L"Microsoft-Windows-Kernel-General", 12, t));
