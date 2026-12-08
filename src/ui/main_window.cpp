@@ -68,14 +68,20 @@ constexpr LPARAM kAllCategories = -1;
 // (Real findings use their non-negative index; placeholders use -1.)
 constexpr LPARAM kSectionHeaderBase = -2;
 constexpr bool isSectionHeader(LPARAM param) { return param <= kSectionHeaderBase; }
+constexpr const wchar_t kOverviewHint[] =
+    L"Select a part to see why it has this status and where the figure comes from. Double-click it (or press Enter) to open "
+    L"its page.";
+// lParam of an Overview row: (section << 16) | row; section headers use kSectionHeaderBase - section.
+constexpr LPARAM overviewParam(std::size_t section, std::size_t row) { return static_cast<LPARAM>((section << 16) | row); }
 constexpr const wchar_t kDetailsHint[] =
     L"Select a category to filter the lists, or an item to see what it means, what you can do and the evidence.";
 
 // Navigation groups, in display order. Every page belongs to exactly one group; the order of
-// the pages inside a group follows the Tab enum, and Summary is always first.
+// the pages inside a group follows the Tab enum, and Overview is always first.
 enum class NavGroup : int { Overview, Computer, Health, kCount };
 const wchar_t* const kNavGroupTitles[] = {L"Overview", L"This computer", L"Health and security"};
 const NavGroup kNavGroupOf[] = {
+    NavGroup::Overview,  // Overview
     NavGroup::Overview,  // Summary
     NavGroup::Computer,  // System
     NavGroup::Overview,  // Findings
@@ -95,7 +101,7 @@ const NavGroup kNavGroupOf[] = {
     NavGroup::Overview,  // Log
 };
 
-const wchar_t* const kTabTitles[] = {L"Summary", L"System",  L"Findings", L"Processor", L"Memory",    L"Hardware", L"Storage",
+const wchar_t* const kTabTitles[] = {L"Overview", L"Summary", L"System",  L"Findings", L"Processor", L"Memory",    L"Hardware", L"Storage",
                                      L"GPU",     L"Power",   L"Devices",  L"Network", L"Uptime && lifetime", L"Stability", L"Windows && Security", L"Configuration", L"Services", L"Log"};
 
 HWND createChild(HWND parent, DWORD exStyle, const wchar_t* cls, const wchar_t* text, DWORD style, int id) {
@@ -197,7 +203,10 @@ LRESULT MainWindow::handle(UINT msg, WPARAM wp, LPARAM lp) {
         case WM_NOTIFY: {
             const auto* hdr = reinterpret_cast<const NMHDR*>(lp);
             if (hdr->hwndFrom == nav_ && hdr->code == TVN_SELCHANGEDW) onNavSelectionChanged(reinterpret_cast<const NMTREEVIEWW*>(lp)->itemNew.hItem);
-            if ((hdr->hwndFrom == sections_ || hdr->hwndFrom == lists_[kDevices]) && hdr->code == NM_CUSTOMDRAW)
+            if (hdr->hwndFrom == lists_[kOverview] && hdr->code == LVN_ITEMACTIVATE)
+                openOverviewRow(reinterpret_cast<const NMITEMACTIVATE*>(lp)->iItem);
+            if ((hdr->hwndFrom == sections_ || hdr->hwndFrom == lists_[kDevices] || hdr->hwndFrom == lists_[kOverview]) &&
+                hdr->code == NM_CUSTOMDRAW)
                 return onCustomDrawSections(reinterpret_cast<NMLVCUSTOMDRAW*>(lp));
             if (hdr->code == LVN_ITEMCHANGED) {
                 const auto* nm = reinterpret_cast<const NMLISTVIEW*>(lp);
@@ -236,6 +245,10 @@ void MainWindow::createChildren() {
 
     buildNavigation();
 
+    // Overview: one line per part, CPU-Z style; section headers are drawn like the Summary's.
+    lists_[kOverview] = createReportList(hwnd_, kIdListBase + static_cast<int>(kOverview),
+                                         {{L"Item", 190}, {L"Value", 520}, {L"Status", 170}}, dpi_);
+    ListView_SetExtendedListViewStyleEx(lists_[kOverview], LVS_EX_GRIDLINES, 0);
     lists_[kSummary] = createReportList(hwnd_, kIdListBase + static_cast<int>(kSummary),
                                         {{L"Category", 130}, {L"Overview", 250}}, dpi_);
     sections_ = createReportList(hwnd_, kIdSections, {{L"Item", 400}, {L"Category", 100}}, dpi_);
@@ -302,7 +315,8 @@ void MainWindow::createChildren() {
 
     if (elevated_) EnableMenuItem(GetMenu(hwnd_), IDM_TOOLS_ELEVATE, MF_BYCOMMAND | MF_GRAYED);
     populateSummary(nullptr);
-    showTab(kSummary);
+    populateOverview(nullptr);
+    showTab(kOverview);
 }
 
 void MainWindow::updateFonts() {
@@ -317,7 +331,7 @@ void MainWindow::updateFonts() {
 
 void MainWindow::updateIcons() {
     HIMAGELIST fresh = createStatusImageList(dpi_);
-    for (int t : {kSummary, kFindings, kDevices, kStability, kLog}) ListView_SetImageList(lists_[t], fresh, LVSIL_SMALL);
+    for (int t : {kOverview, kSummary, kFindings, kDevices, kStability, kLog}) ListView_SetImageList(lists_[t], fresh, LVSIL_SMALL);
     ListView_SetImageList(sections_, fresh, LVSIL_SMALL);
     if (icons_) ImageList_Destroy(icons_);
     icons_ = fresh;
@@ -606,11 +620,13 @@ void MainWindow::toggleNavFocus() {
 void MainWindow::showTab(int tab) {
     currentTab_ = tab;
     const bool leavingHintTab = (tab != kStability && IsWindowVisible(lists_[kStability])) ||
-                                (tab != kDevices && IsWindowVisible(lists_[kDevices]));
+                                (tab != kDevices && IsWindowVisible(lists_[kDevices])) ||
+                                (tab != kOverview && IsWindowVisible(lists_[kOverview]));
     for (int i = 0; i < kTabCount; ++i) ShowWindow(lists_[i], i == tab ? SW_SHOW : SW_HIDE);
     ShowWindow(sections_, tab == kSummary ? SW_SHOW : SW_HIDE);
     ShowWindow(details_, tabHasDetails(tab) ? SW_SHOW : SW_HIDE);
-    if (tab == kStability) showDetails(stabilityDetailsHint());
+    if (tab == kOverview) showDetails(kOverviewHint);
+    else if (tab == kStability) showDetails(stabilityDetailsHint());
     else if (tab == kDevices) showDetails(report_ ? describeDevicesRow(*report_, -1) : std::wstring(devicesDetailsHint()));
     else if (leavingHintTab) showDetails(kDetailsHint);
     if (HTREEITEM item = navItems_[static_cast<std::size_t>(tab)]; item && TreeView_GetSelection(nav_) != item) {
@@ -669,6 +685,7 @@ void MainWindow::startDiagnosis() {
     for (HWND list : lists_) ListView_DeleteAllItems(list);
     report_.reset();
     populateSummary(nullptr);  // Back to "Not checked" and an empty header strip.
+    populateOverview(nullptr);
     SendMessageW(progress_, PBM_SETPOS, 0, 0);
     setRunning(true);
     setStatus(L"Starting diagnosis...");
@@ -787,7 +804,10 @@ void MainWindow::onFinished() {
         return;
     }
     SendMessageW(progress_, PBM_SETPOS, kProgressRange, 0);
-    if (report_) populate(*report_);
+    if (report_) {
+        populate(*report_);
+        showTab(kOverview);  // The finished check-up opens on its overview.
+    }
 
     std::size_t ran = 0;
     for (const CollectorRun& r : report_ ? report_->runs : std::vector<CollectorRun>{})
@@ -861,6 +881,52 @@ void MainWindow::populateSummary(const Report* report) {
     refreshSections();
 }
 
+// The Overview page: specs with a health word per part, then uptime and lifetime figures.
+void MainWindow::populateOverview(const Report* report) {
+    HWND list = lists_[kOverview];
+    ListView_DeleteAllItems(list);
+    dashboard_ = report ? dashboard::buildDashboard(*report) : dashboard::Dashboard{};
+    if (!report) {
+        addRow(list, {L"Start a diagnosis (F5) to see this PC's parts, their health and how long they have run.", L"", L""}, I_IMAGENONE, -1);
+        return;
+    }
+    for (std::size_t s = 0; s < dashboard_.sections.size(); ++s) {
+        const dashboard::Section& section = dashboard_.sections[s];
+        addRow(list, {section.title, L"", L""}, I_IMAGENONE, kSectionHeaderBase - static_cast<LPARAM>(s));
+        for (std::size_t i = 0; i < section.rows.size(); ++i) {
+            const dashboard::Row& row = section.rows[i];
+            addRow(list, {row.item, row.value, row.health.word}, statusIcon(row.health.status), overviewParam(s, i));
+        }
+    }
+}
+
+void MainWindow::openOverviewRow(int item) {
+    if (item < 0 || !report_) return;
+    LVITEMW row{};
+    row.mask = LVIF_PARAM;
+    row.iItem = item;
+    if (!ListView_GetItem(lists_[kOverview], &row) || row.lParam < 0) return;
+    const auto section = static_cast<std::size_t>(row.lParam >> 16), index = static_cast<std::size_t>(row.lParam & 0xFFFF);
+    if (section < dashboard_.sections.size() && index < dashboard_.sections[section].rows.size())
+        showTab(tabForTarget(dashboard_.sections[section].rows[index].target));
+}
+
+MainWindow::Tab MainWindow::tabForTarget(dashboard::Target t) {
+    switch (t) {
+        case dashboard::Target::System: return kSystem;
+        case dashboard::Target::Processor: return kProcessor;
+        case dashboard::Target::Memory: return kMemory;
+        case dashboard::Target::Storage: return kStorage;
+        case dashboard::Target::Graphics: return kGpu;
+        case dashboard::Target::Network: return kNetwork;
+        case dashboard::Target::Stability: return kStability;
+        case dashboard::Target::OsSecurity: return kOsSecurity;
+        case dashboard::Target::Configuration: return kConfig;
+        case dashboard::Target::Lifetime: return kLifetime;
+    }
+    return kSummary;
+}
+
 void MainWindow::showDetails(const std::wstring& text) { SetWindowTextW(details_, text.c_str()); }
 
 // Rebuilds the grouped Summary sections for the selected category (or all of them).
@@ -918,6 +984,19 @@ void MainWindow::onSelectionChanged(HWND list, int item) {
     row.iItem = item;
     if (!ListView_GetItem(list, &row)) return;
 
+    if (list == lists_[kOverview]) {
+        if (!report_) return;
+        if (isSectionHeader(row.lParam)) {
+            const auto section = static_cast<std::size_t>(kSectionHeaderBase - row.lParam);
+            if (section < dashboard_.sections.size())
+                showDetails(dashboard_.sections[section].title + L"\r\n\r\n" + dashboard_.sections[section].meaning);
+            return;
+        }
+        const auto section = static_cast<std::size_t>(row.lParam >> 16), index = static_cast<std::size_t>(row.lParam & 0xFFFF);
+        if (section < dashboard_.sections.size() && index < dashboard_.sections[section].rows.size())
+            showDetails(dashboard::describeRow(*report_, dashboard_.sections[section].rows[index]));
+        return;
+    }
     if (list == lists_[kSummary]) {
         if (row.lParam == kAllCategories) {
             selectedCategory_.reset();
@@ -953,7 +1032,7 @@ void MainWindow::onSelectionChanged(HWND list, int item) {
 }
 
 bool MainWindow::tabHasDetails(int tab) {
-    return tab == kSummary || tab == kFindings || tab == kDevices || tab == kStability;
+    return tab == kOverview || tab == kSummary || tab == kFindings || tab == kDevices || tab == kStability;
 }
 
 // The overview's "system/..." components live on the System tab, the processor collector's
@@ -990,6 +1069,7 @@ MainWindow::Tab MainWindow::tabFor(const Component& c) {
 
 void MainWindow::populate(const Report& report) {
     populateSummary(&report);
+    populateOverview(&report);
 
     for (std::size_t i = 0; i < report.findings.size(); ++i) {
         const Finding& f = report.findings[i];

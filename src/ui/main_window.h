@@ -12,6 +12,7 @@
 #include <utility>
 #include <vector>
 
+#include "core/dashboard/dashboard.h"
 #include "core/model.h"
 #include "core/runner.h"
 #include "platform/thread.h"
@@ -29,7 +30,7 @@ public:
     HWND hwnd() const { return hwnd_; }
 
 private:
-    enum Tab : int { kSummary, kSystem, kFindings, kProcessor, kMemory, kHardware, kStorage, kGpu, kPower, kDevices, kNetwork, kLifetime, kStability, kOsSecurity, kConfig, kServices, kLog, kTabCount };
+    enum Tab : int { kOverview, kSummary, kSystem, kFindings, kProcessor, kMemory, kHardware, kStorage, kGpu, kPower, kDevices, kNetwork, kLifetime, kStability, kOsSecurity, kConfig, kServices, kLog, kTabCount };
 
     // The component tab that lists a component's properties.
     static Tab tabFor(const Component& c);
@@ -69,12 +70,15 @@ private:
     void setStatus(const std::wstring& text);
     void populate(const Report& report);
     void populateSummary(const Report* report);
+    void populateOverview(const Report* report);
+    void openOverviewRow(int item);  // Enter / double-click: the row's detail page.
+    static Tab tabForTarget(dashboard::Target t);
     int scale(int px) const { return MulDiv(px, dpi_, 96); }
 
     HWND hwnd_ = nullptr;
     HWND nav_ = nullptr;       // Navigation tree on the left: one entry per page, in groups.
     std::array<HTREEITEM, kTabCount> navItems_{};
-    int currentTab_ = kSummary;
+    int currentTab_ = kOverview;
     bool navSyncing_ = false;  // Set while the code (not the user) moves the tree selection.
     std::array<HWND, kTabCount> lists_{};
     HWND sections_ = nullptr;  // Summary tab: grouped findings (problems, wear, actions...).
@@ -107,6 +111,7 @@ private:
     bool running_ = false;
     bool closeWhenDone_ = false;
     std::unique_ptr<Report> report_;  // Last completed report (UI thread only).
+    dashboard::Dashboard dashboard_;  // Overview page rows of `report_`.
     // Opt-in active test results of this session (component + run). Kept across check-ups and
     // merged into every report until the program closes.
     std::vector<std::pair<Component, CollectorRun>> activeResults_;
