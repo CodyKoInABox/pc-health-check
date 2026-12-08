@@ -91,6 +91,11 @@ inline constexpr double kFrequentCorrectedHardwareErrors = 10.0;
 inline constexpr double kBatteryWearInfoPct = 20.0;
 inline constexpr double kBatteryWearPossiblePct = 40.0;
 inline constexpr double kBatteryWearConfirmedPct = 60.0;
+// Charge cycles. [heuristic] Vendors rate laptop batteries for roughly 300 to 1000 full charge
+// cycles before capacity falls to about 80 % (Apple documents 1000 for current MacBooks; many
+// Windows laptop makers rate 300 to 500). Shown as information from 500 and flagged from 1000.
+inline constexpr double kBatteryCyclesInfo = 500.0;
+inline constexpr double kBatteryCyclesPossible = 1000.0;
 
 // --- Configuration ---------------------------------------------------------------------------
 // [heuristic] Firmware older than this deserves a look at the vendor's support page.

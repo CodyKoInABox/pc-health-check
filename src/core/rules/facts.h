@@ -83,6 +83,11 @@ inline constexpr const wchar_t* kEventsReliabilityIndex = L"events.reliability_i
 // --- Battery (Component category Battery) ------------------------------------------------
 inline constexpr const wchar_t* kBatteryDesignMwh = L"battery.design_capacity_mwh";
 inline constexpr const wchar_t* kBatteryFullMwh = L"battery.full_charge_capacity_mwh";
+inline constexpr const wchar_t* kBatteryPresent = L"battery.present";            // bool; false = no battery (desktop)
+inline constexpr const wchar_t* kBatteryCycleCount = L"battery.cycle_count";     // int, only when the battery reports it
+// Battery and power settings (Component category Configuration, id "power/settings").
+inline constexpr const wchar_t* kPowerCpuMaxAcPct = L"power.cpu_max_state_ac_pct";  // int, percent
+inline constexpr const wchar_t* kPowerFastStartup = L"power.fast_startup";          // bool, HiberbootEnabled
 
 // --- Graphics ----------------------------------------------------------------------------
 inline constexpr const wchar_t* kGpuPcieWidth = L"gpu.pcie_link_width";

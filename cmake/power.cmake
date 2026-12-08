@@ -2,9 +2,12 @@
 # parallel work on other collectors does not collide with them.
 # Included last from the top-level CMakeLists.txt, after the targets exist.
 target_sources(pchc_core PRIVATE
-    src/core/power/battery_data.cpp)
+    src/core/power/battery_data.cpp
+    src/core/power/battery_info.cpp
+    src/core/rules/power.cpp)
 
 if(TARGET pchc_core_tests)
     target_sources(pchc_core_tests PRIVATE
-        tests/battery_data_tests.cpp)
+        tests/battery_data_tests.cpp
+        tests/power_tests.cpp)
 endif()
