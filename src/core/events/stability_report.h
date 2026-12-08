@@ -67,4 +67,7 @@ const wchar_t* factKeyOf(Signal s);
 
 std::vector<Component> buildStabilityComponents(const StabilityInputs& in);
 
+// "1.4 GB" / "700.3 KB"-style size of a dump file (one decimal, binary units).
+std::wstring formatFileSize(std::uint64_t bytes);
+
 }  // namespace pchc::events

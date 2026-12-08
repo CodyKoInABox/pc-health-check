@@ -25,15 +25,6 @@ std::wstring oneLine(const ClassifiedEvent& e) {
     return s;
 }
 
-std::wstring formatSize(std::uint64_t bytes) {
-    const double mb = static_cast<double>(bytes) / (1024.0 * 1024.0);
-    if (mb >= 1024.0) {
-        const double gb = std::round(mb / 1024.0 * 10.0) / 10.0;
-        return formatValue(Value{gb}) + L" GB";
-    }
-    return formatValue(Value{std::round(mb * 10.0) / 10.0}) + L" MB";
-}
-
 void addCounts(Component& c, const Aggregate& a, const LogScan& log) {
     const std::wstring source = logSource(log.channel);
     for (int i = 0; i < kSignalCount; ++i) {
@@ -104,7 +95,7 @@ void addDumps(std::vector<Component>& out, const StabilityInputs& in) {
         const DumpScan& d = *in.memoryDump;
         Value v = d.error ? Value{Unavailable{L"Could not read " + d.location + L": " + *d.error}}
                   : d.files.empty() ? Value{std::wstring(L"Not present")}
-                                    : Value{L"Present, " + formatSize(d.files.front().sizeBytes) + L", written " +
+                                    : Value{L"Present, " + formatFileSize(d.files.front().sizeBytes) + L", written " +
                                             formatDisplayUtc(d.files.front().modifiedUnixMs)};
         summary.properties.push_back(prop(L"dumps.memory_dmp", std::move(v), d.location));
         for (const DumpFile& f : d.files) files.push_back(&f);
@@ -135,6 +126,15 @@ void addDumps(std::vector<Component>& out, const StabilityInputs& in) {
 }
 
 }  // namespace
+
+std::wstring formatFileSize(std::uint64_t bytes) {
+    const double kb = static_cast<double>(bytes) / 1024.0;
+    const double mb = kb / 1024.0;
+    auto one = [](double v) { return formatValue(Value{std::round(v * 10.0) / 10.0}); };
+    if (mb >= 1024.0) return one(mb / 1024.0) + L" GB";
+    if (kb >= 1024.0) return one(mb) + L" MB";
+    return one(kb) + L" KB";
+}
 
 const wchar_t* channelOf(Signal s) {
     return s == Signal::AppCrash || s == Signal::AppHang ? L"Application" : L"System";
