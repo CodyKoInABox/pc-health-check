@@ -161,3 +161,6 @@ include(cmake/stability.cmake)
 
 # Memory collector sources (see cmake/memory.cmake).
 include(cmake/memory.cmake)
+
+# GPU collector (see cmake/gpu.cmake).
+include(cmake/gpu.cmake)

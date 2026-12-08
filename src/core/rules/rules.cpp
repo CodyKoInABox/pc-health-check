@@ -4,6 +4,7 @@
 #include <iterator>
 
 #include "core/rules/coverage.h"
+#include "core/rules/gpu.h"
 #include "core/rules/hardware.h"
 #include "core/rules/stability.h"
 #include "core/rules/storage.h"
@@ -13,7 +14,7 @@ namespace pchc::rules {
 
 std::vector<RuleInfo> ruleCatalog() {
     std::vector<RuleInfo> all;
-    for (std::span<const RuleInfo> family : {storageRules(), hardwareRules(), stabilityRules(), systemRules(), coverageRules()})
+    for (std::span<const RuleInfo> family : {storageRules(), hardwareRules(), gpuRules(), stabilityRules(), systemRules(), coverageRules()})
         all.insert(all.end(), family.begin(), family.end());
     return all;
 }
@@ -32,6 +33,7 @@ std::vector<Finding> evaluateRules(const Report& report) {
     std::vector<Finding> generated;
     evaluateStorage(report, generated);
     evaluateHardware(report, generated);
+    evaluateGpu(report, generated);
     evaluateStability(report, generated);
     evaluateSystem(report, generated);
     evaluateCoverage(report, generated);

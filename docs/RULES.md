@@ -100,7 +100,11 @@ finding shows its explanation, recommended action and evidence.
 | `memory.speed-below-rated` | Memory | Memory speed vs. rated speed | Configured speed below the modules' rated speed = possible | SMBIOS type 17 (Speed vs. Configured Memory Speed) |
 | `memory.diagnostic-errors` | Memory | Windows Memory Diagnostic result | > 0 bad pages, or a failed result, in the newest test = confirmed problem | MemoryDiagnostics-Results events 1101/1201 (pass), 1102/1202 (hardware errors) |
 | `cpu.thermal-throttling` | Processor | Processor thermal throttling | `% Performance Limit` < 100 in at least half the samples = possible | Heuristic; Microsoft defines 100 % as not limited (Processor Information counters) |
-| `gpu.pcie-link-width` | Graphics | Graphics card PCIe link width | Current width below the card's maximum = possible | PCIe link status reported by the GPU driver |
+| `gpu.pcie-link-width` | Graphics | Graphics card PCIe link width | Current width below the card's maximum = possible | PCIe link width from the device properties (SetupAPI) or NVML |
+| `gpu.temperature` | Graphics | Graphics card temperature | >= vendor slowdown or shutdown limit = confirmed; >= vendor max operating temperature = possible | Limits reported by the GPU itself (NVML temperature thresholds); no built-in numbers |
+| `gpu.throttling` | Graphics | Graphics card clock limits (throttling) | Thermal or hardware slowdown active = possible; power limit only = info | NVML clocks event reasons reported by the driver at the time of the check |
+| `gpu.ecc-errors` | Graphics | Graphics memory ECC errors | Uncorrected > 0 = confirmed; corrected > 0 = info | NVML ECC counters (only on GPUs with ECC enabled) |
+| `gpu.driver-age` | Graphics | Graphics driver age | >= 2 years old = possible | Driver package date from the device properties; age limit is a heuristic |
 | `battery.wear` | Battery | Battery wear | wear = 1 - full / design; >= 20 % info, >= 40 % possible, >= 60 % confirmed | Battery's own reports; vendor service guidance (80 % rule) |
 | `stability.whea` | Stability | Uncorrected hardware errors reported by Windows (WHEA) | > 0 = confirmed problem | Microsoft-Windows-WHEA-Logger events at Error or Critical level |
 | `stability.whea-corrected` | Stability | Corrected hardware errors reported by Windows (WHEA) | >= 1 info, >= 10 possible | Microsoft-Windows-WHEA-Logger events at Warning level; count threshold is a heuristic |

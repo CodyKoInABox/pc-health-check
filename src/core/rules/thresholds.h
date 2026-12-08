@@ -63,6 +63,12 @@ inline constexpr double kVolumeFreeBytesConfirmed = 1.0 * 1024 * 1024 * 1024;
 // failing soon; Windows warns the user near this level as well.
 inline constexpr double kCommitPctPossible = 90.0;
 
+// --- Graphics ------------------------------------------------------------------------------
+// GPU temperature is judged only against the limits the GPU reports (NVML slowdown /
+// shutdown / max operating thresholds) [vendor]; there is no built-in number.
+// [heuristic] A graphics driver package older than 2 years is worth updating.
+inline constexpr double kGpuDriverAgeDaysPossible = 730.0;
+
 // --- Stability events (counts inside the scanned window) ---------------------------------
 // [heuristic] One blue screen or unexpected shutdown is a 'possible problem' (power loss and
 // holding the power button also log it); repeated ones are a confirmed pattern.
