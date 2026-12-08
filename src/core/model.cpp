@@ -100,4 +100,55 @@ std::wstring_view toString(RunOutcome o) noexcept {
     return L"?";
 }
 
+std::string_view toId(Category c) noexcept {
+    switch (c) {
+        case Category::System: return "system";
+        case Category::Processor: return "processor";
+        case Category::Memory: return "memory";
+        case Category::Storage: return "storage";
+        case Category::Graphics: return "graphics";
+        case Category::Battery: return "battery";
+        case Category::Thermal: return "thermal";
+        case Category::Stability: return "stability";
+        case Category::OsIntegrity: return "os-integrity";
+        case Category::Security: return "security";
+        case Category::Configuration: return "configuration";
+        case Category::Performance: return "performance";
+    }
+    return "unknown";
+}
+
+std::string_view toId(Status s) noexcept {
+    switch (s) {
+        case Status::Ok: return "ok";
+        case Status::Info: return "info";
+        case Status::Unavailable: return "unavailable";
+        case Status::Possible: return "possible";
+        case Status::Confirmed: return "confirmed";
+    }
+    return "unknown";
+}
+
+std::string_view toId(RunOutcome o) noexcept {
+    switch (o) {
+        case RunOutcome::Completed: return "completed";
+        case RunOutcome::Partial: return "partial";
+        case RunOutcome::Skipped: return "skipped";
+        case RunOutcome::Failed: return "failed";
+        case RunOutcome::Cancelled: return "cancelled";
+    }
+    return "unknown";
+}
+
+std::string_view toId(Tag t) noexcept {
+    switch (t) {
+        case Tag::Wear: return "wear";
+        case Tag::Maintenance: return "maintenance";
+        case Tag::Bottleneck: return "bottleneck";
+        case Tag::Misconfiguration: return "misconfiguration";
+        case Tag::Security: return "security";
+    }
+    return "unknown";
+}
+
 }  // namespace pchc

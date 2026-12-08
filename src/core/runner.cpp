@@ -60,6 +60,7 @@ Report runDiagnosis(std::span<Collector* const> collectors, const RunOptions& op
                     const std::atomic<bool>& cancel, const ProgressFn& onProgress) {
     Report report;
     report.toolVersion = options.toolVersion;
+    report.machineName = options.machineName;
     report.elevated = options.elevated;
     report.startedUnixMs = unixNowMs();
 

@@ -25,7 +25,8 @@ using ProgressFn = std::function<void(const ProgressUpdate&)>;
 struct RunOptions {
     bool elevated = false;
     bool includeActiveTests = false;  // Benchmarks / stress tests: explicit opt-in.
-    std::wstring toolVersion;
+    std::wstring toolVersion = {};
+    std::wstring machineName = {};  // Shown in reports and used in default file names.
 };
 
 // Never throws because of a collector: exceptions become RunOutcome::Failed.

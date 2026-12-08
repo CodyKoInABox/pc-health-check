@@ -11,9 +11,13 @@
 #include "app/resource_ids.h"
 #include "app/version.h"
 #include "collectors/registry.h"
+#include "core/export/report_export.h"
+#include "platform/clipboard.h"
 #include "platform/dpi.h"
 #include "platform/elevation.h"
+#include "platform/files.h"
 #include "ui/list_view.h"
+#include "ui/report_save.h"
 #include "ui/status_icons.h"
 
 namespace pchc::ui {
@@ -399,7 +403,25 @@ void MainWindow::onCommand(int id) {
                                            L"License: GPL-3.0",
                         L"About " PCHC_PRODUCT_WNAME, MB_OK | MB_ICONINFORMATION);
             break;
-        default: break;  // IDM_FILE_SAVE arrives with the exporters PR.
+        case IDM_FILE_SAVE:
+            if (report_ && !running_) saveReport(hwnd_, *report_);
+            break;
+        case IDM_FILE_EXPORT_HTML:
+            if (report_ && !running_) saveReport(hwnd_, *report_, ReportFormat::Html);
+            break;
+        case IDM_FILE_EXPORT_JSON:
+            if (report_ && !running_) saveReport(hwnd_, *report_, ReportFormat::Json);
+            break;
+        case IDM_FILE_EXPORT_TEXT:
+            if (report_ && !running_) saveReport(hwnd_, *report_, ReportFormat::Text);
+            break;
+        case IDM_FILE_COPY_TEXT:
+            if (report_ && !running_ &&
+                !platform::setClipboardText(hwnd_, exporting::exportReport(*report_, exporting::ReportFormat::Text)))
+                MessageBoxW(hwnd_, L"The report could not be copied to the clipboard.", PCHC_PRODUCT_WNAME,
+                            MB_OK | MB_ICONWARNING);
+            break;
+        default: break;
     }
 }
 
@@ -415,7 +437,8 @@ void MainWindow::startDiagnosis() {
     setRunning(true);
     setStatus(L"Starting diagnosis...");
 
-    const RunOptions options{elevated_, /*includeActiveTests=*/false, PCHC_VERSION_WSTRING};
+    const RunOptions options{
+        .elevated = elevated_, .toolVersion = PCHC_VERSION_WSTRING, .machineName = platform::computerName()};
     auto collectors = std::make_shared<std::vector<std::unique_ptr<Collector>>>(createCollectors());
     const bool started = worker_.start([this, options, collectors] {
         const HRESULT com = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
@@ -515,6 +538,15 @@ void MainWindow::setRunning(bool running) {
     EnableMenuItem(menu, IDM_TOOLS_START, MF_BYCOMMAND | (running ? MF_GRAYED : MF_ENABLED));
     EnableMenuItem(menu, IDM_TOOLS_CANCEL, MF_BYCOMMAND | (running ? MF_ENABLED : MF_GRAYED));
     if (!elevated_) EnableMenuItem(menu, IDM_TOOLS_ELEVATE, MF_BYCOMMAND | (running ? MF_GRAYED : MF_ENABLED));
+    updateSaveMenu();
+}
+
+// Saving needs a finished (or cancelled) run's report and no run in progress.
+void MainWindow::updateSaveMenu() {
+    const UINT state = MF_BYCOMMAND | (report_ && !running_ ? MF_ENABLED : MF_GRAYED);
+    HMENU menu = GetMenu(hwnd_);
+    for (const UINT id : {IDM_FILE_SAVE, IDM_FILE_EXPORT_HTML, IDM_FILE_EXPORT_JSON, IDM_FILE_EXPORT_TEXT, IDM_FILE_COPY_TEXT})
+        EnableMenuItem(menu, id, state);
 }
 
 void MainWindow::setStatus(const std::wstring& text) {
