@@ -202,3 +202,17 @@ TEST_CASE("cpu report: every property the report emits has a display label") {
                 if (!labelled) std::wprintf(L"    unlabelled key: %ls\n", p.key.c_str());
             }
 }
+
+TEST_CASE("cpu report: an empty leaf 16h under a hypervisor says the hypervisor can hide it") {
+    // Real PC: i9-9900K with Hyper-V running; leaf 16h read as zeros.
+    CpuRaw raw = healthy();
+    CpuidDump d = intel(true);
+    for (auto& e : d.entries)
+        if (e.leaf == 0x16) e.regs = CpuidRegs{};
+    raw.cpuid = d;
+    const CpuReport r = buildCpuReport(raw);
+    const Component* c = component(r, L"cpu/processor");
+    const Value* v = c ? value(*c, L"cpu.max_boost_mhz") : nullptr;
+    CHECK(v && !isAvailable(*v));
+    if (v) CHECK(std::get<Unavailable>(*v).reason.find(L"hypervisor") != std::wstring::npos);
+}

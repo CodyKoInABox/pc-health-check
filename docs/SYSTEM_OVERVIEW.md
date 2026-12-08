@@ -59,7 +59,9 @@ not emit its own Secure Boot or BIOS-age finding.
   `HKLM\SYSTEM\CurrentControlSet\Control\SecureBoot\State`; when Windows publishes nothing it is
   unavailable. **TPM**: "no TPM" is a valid answer from TBS; a failing TBS is unavailable.
 - **Memory**: "installed" is the sum of SMBIOS module sizes and becomes unavailable if any slot
-  does not say whether it is populated. `rated_mhz` / `configured_mhz` are the slowest populated
+  does not say whether it is populated. `cpu.max_mhz` is SMBIOS type 4 Max Speed, which many boards fill with the
+  socket's limit (8300 MHz on a real Z370 with a 5 GHz i9-9900K), so it is labelled as the
+  firmware's figure, not the chip's. `rated_mhz` / `configured_mhz` are the slowest populated
   module's figures (values are SMBIOS MT/s) and are unavailable unless every populated module
   reports them.
 - **Not collected on purpose**: serial numbers and the machine UUID (identifying, and not needed

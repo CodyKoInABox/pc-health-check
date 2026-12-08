@@ -36,7 +36,7 @@ constexpr Label kLabels[] = {
     {L"cpu.vendor", L"Vendor"},
     {L"cpu.identifier", L"Identifier"},
     {L"cpu.nominal_mhz", L"Nominal clock"},
-    {L"cpu.max_mhz", L"Maximum clock (firmware)"},
+    {L"cpu.max_mhz", L"Maximum clock per firmware (often the socket's limit, not the chip's)"},
     {L"cpu.sockets", L"Sockets"},
     {L"cpu.cores", L"Cores"},
     {L"cpu.threads", L"Threads"},

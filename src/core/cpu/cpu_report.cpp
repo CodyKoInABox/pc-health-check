@@ -173,7 +173,10 @@ void addClocksAndLoad(const std::optional<CpuidInfo>& id, const std::wstring& cp
                                     kPowerInfo, L"MHz"));
 
     Value maxMhz = Unavailable{cpuidError};
-    if (id) maxMhz = id->maxMHz ? integer(*id->maxMHz) : Value(Unavailable{L"the processor does not report it (CPUID leaf 16h)"});
+    if (id && id->maxMHz) maxMhz = integer(*id->maxMHz);
+    else if (id && id->hypervisorPresent)  // Hyper-V (also with VBS or WSL2) passes leaf 16h through empty.
+        maxMhz = Unavailable{L"CPUID leaf 16h is empty under the running hypervisor, which can hide it"};
+    else if (id) maxMhz = Unavailable{L"the processor does not report it (CPUID leaf 16h)"};
     c.properties.push_back(prop(L"cpu.max_boost_mhz", std::move(maxMhz), L"CPUID leaf 16h", L"MHz"));
 
     const PerfSummary s = raw.perf ? summarizePerf(*raw.perf) : PerfSummary{};
