@@ -18,6 +18,9 @@ struct Failure {
 template <class T>
 class Result {
 public:
+    // Default state: nothing was collected. Lets raw-data structs be declared up front and
+    // filled in step by step; anything left untouched reads as "not collected".
+    Result() : v_(std::in_place_index<1>, Failure{L"not collected"}) {}
     Result(T value) : v_(std::in_place_index<0>, std::move(value)) {}  // NOLINT: implicit by design
     Result(Failure failure) : v_(std::in_place_index<1>, std::move(failure)) {}  // NOLINT
 

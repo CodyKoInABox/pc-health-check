@@ -70,3 +70,10 @@ TEST_CASE("Result dereference operators") {
     *s = L"x";
     CHECK(s.value() == L"x");
 }
+
+TEST_CASE("a default-constructed Result is a failure saying nothing was collected") {
+    Result<int> r;
+    CHECK(!r.ok() && r.error() == L"not collected");
+    r = Result<int>(3);
+    CHECK(r.ok() && *r == 3);
+}
