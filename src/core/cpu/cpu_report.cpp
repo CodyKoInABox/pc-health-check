@@ -257,8 +257,8 @@ CpuReport buildCpuReport(const CpuRaw& raw) {
 
     out.findings.push_back(finding(L"cpu.temperature", Category::Processor, Status::Unavailable, out.components.front().name,
                                    L"Processor temperature could not be read",
-                                   L"Nothing was guessed. The processor's own sensor can only be read from kernel mode, and this "
-                                   L"program never installs drivers. Reason: " + std::wstring(kNoDriver) + L".",
+                                   L"Nothing was guessed. The processor's own temperature sensor can only be read from kernel "
+                                   L"mode, which needs a kernel driver; this program never installs or ships one.",
                                    {}, L"Use the motherboard vendor's tool or the BIOS/UEFI hardware monitor to see it."));
     addAcpiZones(raw, out);
     addPowerPlan(raw, out);
