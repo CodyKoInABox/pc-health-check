@@ -16,6 +16,7 @@
 #include "core/export/report_export.h"
 #include "core/gpu/labels.h"
 #include "core/memory/memory_report.h"
+#include "core/os/labels.h"
 #include "core/overview/labels.h"
 #include "core/overview/system_overview.h"
 #include "core/rules/rules.h"
@@ -59,7 +60,7 @@ constexpr const wchar_t kDetailsHint[] =
     L"Select a category to filter the lists, or an item to see what it means, what you can do and the evidence.";
 
 const wchar_t* const kTabTitles[] = {L"Summary", L"System",    L"Findings", L"Processor",      L"Memory", L"Hardware",
-                                     L"Storage", L"GPU",       L"Devices",  L"Stability",      L"OS && Security", L"Log"};
+                                     L"Storage", L"GPU",       L"Devices",  L"Stability",      L"Windows && Security", L"Log"};
 
 HWND createChild(HWND parent, DWORD exStyle, const wchar_t* cls, const wchar_t* text, DWORD style, int id) {
     return CreateWindowExW(exStyle, cls, text, WS_CHILD | WS_VISIBLE | style, 0, 0, 0, 0, parent,
@@ -217,7 +218,10 @@ void MainWindow::createChildren() {
     }
     lists_[kDevices] = createDevicesList(hwnd_, kIdListBase + static_cast<int>(kDevices), dpi_);
     lists_[kStability] = createStabilityList(hwnd_, kIdListBase + static_cast<int>(kStability), dpi_);
-    for (int t : {kHardware, kStorage, kOsSecurity}) {
+    // Windows & Security values carry long reasons ("requires administrator"...), so Value is wider.
+    lists_[kOsSecurity] = createReportList(hwnd_, kIdListBase + static_cast<int>(kOsSecurity),
+                                           {{L"Area", 150}, {L"Property", 185}, {L"Value", 260}, {L"Source", 150}}, dpi_);
+    for (int t : {kHardware, kStorage}) {
         lists_[t] = createReportList(hwnd_, kIdListBase + static_cast<int>(t),
                                      {{L"Component", 160}, {L"Property", 160}, {L"Value", 170}, {L"Source", 190}},
                                      dpi_);
@@ -801,7 +805,9 @@ void MainWindow::populate(const Report& report) {
                 value += L" (" + u->reason + L")";
             else if (!p.unit.empty())
                 value += L" " + p.unit;
-            const std::wstring label(tab == kGpu ? gpu::propertyLabel(p.key) : overview::propertyLabel(p.key));
+            const std::wstring label = tab == kGpu          ? std::wstring(gpu::propertyLabel(p.key))
+                                       : tab == kOsSecurity && os::propertyLabel(p.key) != p.key ? os::propertyLabel(p.key)
+                                                            : std::wstring(overview::propertyLabel(p.key));
             addRow(lists_[tab], {c.name, label, value, p.source});
         }
     }
