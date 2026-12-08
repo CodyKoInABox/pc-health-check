@@ -303,8 +303,9 @@ Each PR is one concern, builds on both toolchains and keeps host tests green.
 13. **GPU** (done, see `docs/GPU.md`): DXGI adapters and VRAM use, SetupAPI driver and PCIe
     link, NVML sensors (dynamically loaded), GPU tab. AMD ADLX/ADL sensors still to do.
 14. **Battery & power**.
-15. **OS integrity & security**: pending reboot, DISM CheckHealth, WU history, Defender,
-    Secure Boot, TPM, BitLocker, VBS.
+15. **OS integrity & security** (done, see `docs/OS_SECURITY.md`): pending restart, CBS.log
+    sfc/DISM results, Windows Update history, Security Center and Defender, firewall, UAC,
+    core isolation, SMBv1, BitLocker, activation, restore points, Windows & Security tab.
 16. **Configuration & bottlenecks**: startup items, services, PCIe link, RAM speed,
     network adapter errors.
 17. **Compare reports**: open a previous JSON, show deltas.
