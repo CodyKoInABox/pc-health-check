@@ -23,3 +23,7 @@ if(TARGET pchc_platform)
     # dxgi.dll / d3d12.dll / nvml.dll are loaded at run time; SetupAPI is always present.
     target_link_libraries(pchc_platform PUBLIC setupapi)
 endif()
+
+if(TARGET pc-health-check)
+    target_sources(pc-health-check PRIVATE src/collectors/gpu_collector.cpp)
+endif()
