@@ -24,7 +24,7 @@ Category categoryForCollectorId(std::wstring_view id) {
         {L"system.", Category::System},        {L"cpu.", Category::Processor},   {L"memory.", Category::Memory},
         {L"storage.", Category::Storage},      {L"gpu.", Category::Graphics},    {L"battery.", Category::Battery},
         {L"thermal.", Category::Thermal},      {L"events.", Category::Stability}, {L"stability.", Category::Stability},
-        {L"devices.", Category::Stability},    {L"os.", Category::OsIntegrity},  {L"security.", Category::Security},
+        {L"devices.", Category::Configuration},    {L"os.", Category::OsIntegrity},  {L"security.", Category::Security},
         {L"config.", Category::Configuration}, {L"perf.", Category::Performance},
     };
     for (const Entry& e : kMap)

@@ -42,6 +42,8 @@ boundary, and nothing in it changes the PC.
 | `platform/display_devices.h` | `listDisplayDevices` (SetupAPI device properties) | Missing property = not reported; failed query = reason |
 | `platform/nvml.h` | `readNvidiaGpus` | `nvml.dll` from System32, else NVSMI under Program Files |
 | `platform/crash_dumps.h` | `dumpLocations`, `scanDumpFolder`, `scanDumpFile` | Read-only with full sharing; header bytes only; access denied becomes an error with the reason |
+| `core/devices/*.h` | Device Manager problem codes in plain language, device snapshots to components, link state from adapter rows, Devices tab rows (see `docs/DEVICES.md`) | Pure; privacy masking and hashed ids; missing data is `Unavailable` with a reason |
+| `platform/devices.h` | `enumeratePresentDevices`, `readDriverSignatures`, `readNetworkLinks`, `readSpeedSetting` | SetupAPI/CfgMgr32 read only; signatures and link state through WMI; the driver key is opened with `KEY_READ` |
 
 ## Example
 
