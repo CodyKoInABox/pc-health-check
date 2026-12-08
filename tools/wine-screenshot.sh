@@ -21,17 +21,20 @@ while [ $# -gt 0 ]; do
 done
 
 export WINEPREFIX=${WINEPREFIX:-$HOME/.wine-pchc}
+WINE=$(command -v wine || command -v wine64)  # Ubuntu's wine64 package has no "wine" command
+export WINE
+stop_server() { wineserver -k 2>/dev/null || "$WINE" wineserver -k 2>/dev/null || true; }
 export WINEDEBUG=-all WINEDLLOVERRIDES="mscoree,mshtml="
 fonts='HKLM\System\CurrentControlSet\Hardware Profiles\Current\Software\Fonts'
 
 # The server caches the DPI, so restart it (this prefix's server only) around the registry change.
-wine wineserver -k 2>/dev/null || true; sleep 2
-wine reg add "$fonts" /v LogPixels /t REG_DWORD /d "$dpi" /f >/dev/null 2>&1
-wine wineserver -k 2>/dev/null || true; sleep 2
+stop_server; sleep 2
+"$WINE" reg add "$fonts" /v LogPixels /t REG_DWORD /d "$dpi" /f >/dev/null 2>&1
+stop_server; sleep 2
 
 xvfb-run -a -s "-screen 0 ${screen}x24" bash -c '
   exe=$1; out=$2; run=$3; keys=$4
-  wine "$exe" >/dev/null 2>&1 &
+  "$WINE" "$exe" >/dev/null 2>&1 &
   wid=""
   for _ in $(seq 1 40); do
     wid=$(xdotool search --onlyvisible --name "Health Check" 2>/dev/null | head -1 || true)
@@ -48,5 +51,5 @@ xvfb-run -a -s "-screen 0 ${screen}x24" bash -c '
   for k in $keys; do xdotool key --window "$wid" "$k"; sleep 0.7; done
   sleep 1
   import -window root "$out"
-  wine wineserver -k 2>/dev/null || true
+  wineserver -k 2>/dev/null || "$WINE" wineserver -k 2>/dev/null || true
 ' _ "$exe" "$out" "$run" "$keys"
