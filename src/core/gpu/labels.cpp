@@ -14,6 +14,7 @@ constexpr Label kLabels[] = {
     {L"gpu.pci_ids", L"PCI IDs"},
     {L"gpu.pci_bus", L"PCI bus"},
     {L"gpu.luid", L"Adapter LUID"},
+    {L"gpu.dxgi_other_luid", L"Also listed by DXGI as LUID"},
     {L"gpu.dedicated_memory_mb", L"Dedicated video memory"},
     {L"gpu.shared_memory_mb", L"Shared system memory"},
     {L"gpu.vram_budget_mb", L"Video memory budget (per program)"},

@@ -195,3 +195,49 @@ TEST_CASE("gpu labels: every property the GPU tab shows has a label") {
         }
     CHECK(propertyLabel(L"gpu.something_new") == L"gpu.something_new");
 }
+
+TEST_CASE("gpu report: one GPU listed twice by DXGI is shown once") {
+    // Real PC: DXGI listed an RTX 4060 Ti under two LUIDs with identical ids and memory, SetupAPI
+    // and NVML one card; the second entry showed up as a card with no driver and "NVML did not
+    // list this GPU".
+    fake::reset();
+    GpuInputs in;
+    in.nowMs = kNow;
+    DxgiAdapter ghost = rtx();
+    ghost.luidLow = 0x4CA37;
+    in.adapters = std::vector<DxgiAdapter>{rtx(), ghost};
+    in.devices = std::vector<DisplayDevice>{rtxDevice()};
+    in.nvml = Result<NvmlSnapshot>(readNvml(fake::table()));
+    const auto cs = buildGpuComponents(in);
+    CHECK(cs.size() == 1);
+    if (cs.empty()) return;
+    CHECK(textOf(cs[0], L"gpu.luid") == L"0x0000000000001234");
+    CHECK(textOf(cs[0], L"gpu.dxgi_other_luid") == L"0x000000000004CA37");
+    CHECK(intOf(cs[0], fact::kGpuTemperatureC) == 54);
+}
+
+TEST_CASE("gpu report: identical cards with their own devices stay separate") {
+    fake::reset();
+    GpuInputs in;
+    in.nowMs = kNow;
+    DxgiAdapter second = rtx();
+    second.luidLow = 0x5678;
+    DisplayDevice dev2 = rtxDevice();
+    dev2.busNumber = 2;
+    in.adapters = std::vector<DxgiAdapter>{rtx(), second};
+    in.devices = std::vector<DisplayDevice>{rtxDevice(), dev2};
+    const auto cs = buildGpuComponents(in);
+    CHECK(cs.size() == 2);
+    if (cs.size() == 2) CHECK(prop(cs[0], L"gpu.dxgi_other_luid") == nullptr && intOf(cs[1], L"gpu.pci_bus") == 2);
+}
+
+TEST_CASE("gpu report: without device properties, duplicates cannot be proven and are kept") {
+    fake::reset();
+    GpuInputs in;
+    in.nowMs = kNow;
+    DxgiAdapter second = rtx();
+    second.luidLow = 0x5678;
+    in.adapters = std::vector<DxgiAdapter>{rtx(), second};
+    in.devices = Result<std::vector<DisplayDevice>>::fail(L"SetupAPI failed");
+    CHECK(buildGpuComponents(in).size() == 2);
+}
