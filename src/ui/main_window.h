@@ -1,0 +1,72 @@
+// Main window: classic menu, tab control with dense list views, Start/Cancel buttons,
+// segmented progress bar and status bar. Owns the diagnosis worker thread.
+#pragma once
+
+#include <windows.h>
+
+#include <array>
+#include <atomic>
+#include <memory>
+
+#include "core/model.h"
+#include "core/runner.h"
+#include "platform/thread.h"
+
+namespace pchc::ui {
+
+class MainWindow {
+public:
+    MainWindow() = default;
+    ~MainWindow();
+    MainWindow(const MainWindow&) = delete;
+    MainWindow& operator=(const MainWindow&) = delete;
+
+    bool create(HINSTANCE instance, int showCmd);
+    HWND hwnd() const { return hwnd_; }
+
+private:
+    enum Tab : int { kSummary, kFindings, kHardware, kStorage, kStability, kOsSecurity, kLog, kTabCount };
+
+    static LRESULT CALLBACK wndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp);
+    LRESULT handle(UINT msg, WPARAM wp, LPARAM lp);
+
+    void createChildren();
+    void layout();
+    void showTab(int tab);
+    void onCommand(int id);
+    void startDiagnosis();
+    void cancelDiagnosis();
+    void restartElevated();
+    void onProgress();
+    void onFinished();
+    void setRunning(bool running);
+    void setStatus(const std::wstring& text);
+    void populate(const Report& report);
+    void populateSummary(const Report* report);
+    int scale(int px) const { return MulDiv(px, dpi_, 96); }
+
+    HWND hwnd_ = nullptr;
+    HWND tabs_ = nullptr;
+    std::array<HWND, kTabCount> lists_{};
+    HWND startButton_ = nullptr;
+    HWND cancelButton_ = nullptr;
+    HWND progress_ = nullptr;
+    HWND statusBar_ = nullptr;
+    HFONT font_ = nullptr;
+    int dpi_ = 96;
+    bool elevated_ = false;
+
+    // Worker state. The worker writes `latest_` / `result_` under `mutex_` and posts a
+    // message; `progressPosted_` coalesces progress messages so the queue never floods.
+    platform::Thread worker_;
+    std::atomic<bool> cancel_{false};
+    std::atomic<bool> progressPosted_{false};
+    platform::SrwLock mutex_;
+    ProgressUpdate latest_;
+    std::unique_ptr<Report> result_;
+    bool running_ = false;
+    bool closeWhenDone_ = false;
+    std::unique_ptr<Report> report_;  // Last completed report (UI thread only).
+};
+
+}  // namespace pchc::ui

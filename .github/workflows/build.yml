@@ -1,0 +1,51 @@
+# CI workflow. To enable it, copy this file to .github/workflows/build.yml
+# (the bot's token cannot write under .github/workflows).
+name: build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-msvc:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake --preset msvc
+      - name: Build
+        run: cmake --build --preset msvc-release
+      - name: Unit tests
+        run: ctest --preset msvc-release
+      - name: Upload exe
+        uses: actions/upload-artifact@v4
+        with:
+          name: pc-health-check-msvc
+          path: build/msvc/Release/pc-health-check.exe
+          if-no-files-found: error
+
+  linux-cross:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install toolchain
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends mingw-w64 ninja-build
+      - name: Host unit tests
+        run: |
+          cmake --preset host-tests
+          cmake --build --preset host-tests
+          ctest --preset host-tests
+      - name: Cross-compile (mingw-w64)
+        run: |
+          cmake --preset mingw-release
+          cmake --build --preset mingw-release
+      - name: Upload exe
+        uses: actions/upload-artifact@v4
+        with:
+          name: pc-health-check-mingw
+          path: build/mingw-release/pc-health-check.exe
+          if-no-files-found: error

@@ -1,0 +1,49 @@
+# Building
+
+The output is a single static `pc-health-check.exe` (x64). It needs no runtime or installer.
+
+## Windows: Visual Studio 2022 (canonical release build)
+
+Requirements: VS 2022 with **Desktop development with C++** (MSVC v143, Windows 10/11 SDK,
+CMake tools). Tested with MSVC 14.44 and SDK 10.0.26100.
+
+**IDE:** *File → Open → Folder…* on the repo. VS picks up `CMakePresets.json`. Select the
+`Windows / Visual Studio 2022 (x64)` preset, then the `msvc-release` build preset, and build.
+
+**Command line** (Developer PowerShell for VS 2022):
+
+```powershell
+cmake --preset msvc
+cmake --build --preset msvc-release
+ctest --preset msvc-release
+# -> build\msvc\Release\pc-health-check.exe
+```
+
+## Linux: cross-compile with mingw-w64
+
+```bash
+sudo apt install mingw-w64 cmake ninja-build      # Debian/Ubuntu
+cmake --preset mingw-release
+cmake --build --preset mingw-release
+# -> build/mingw-release/pc-health-check.exe
+```
+
+Optional smoke run: `wine build/mingw-release/pc-health-check.exe`. Wine is good enough to
+check layout but not hardware data.
+
+## Core unit tests (any OS)
+
+The portable core (model, rules, exporters) has no Windows dependency:
+
+```bash
+cmake --preset host-tests
+cmake --build --preset host-tests
+ctest --preset host-tests
+```
+
+## Notes
+
+- Only the `msvc` preset adds `/DEPENDENTLOADFLAG:0x800` (static imports from System32
+  only). Use MSVC builds for releases.
+- mingw builds link `msvcrt.dll`, which ships with every Windows version, and nothing
+  that is not part of Windows.

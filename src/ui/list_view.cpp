@@ -1,0 +1,45 @@
+#include "ui/list_view.h"
+
+#include <commctrl.h>
+
+namespace pchc::ui {
+
+HWND createReportList(HWND parent, int id, std::initializer_list<Column> columns, int dpi) {
+    HWND list = CreateWindowExW(WS_EX_CLIENTEDGE, WC_LISTVIEWW, L"",
+                                WS_CHILD | WS_TABSTOP | WS_CLIPSIBLINGS | LVS_REPORT | LVS_SINGLESEL |
+                                    LVS_SHOWSELALWAYS,
+                                0, 0, 0, 0, parent, reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)),
+                                GetModuleHandleW(nullptr), nullptr);
+    ListView_SetExtendedListViewStyle(list, LVS_EX_FULLROWSELECT | LVS_EX_GRIDLINES | LVS_EX_DOUBLEBUFFER |
+                                                LVS_EX_LABELTIP);
+    int index = 0;
+    for (const Column& c : columns) {
+        LVCOLUMNW col{};
+        col.mask = LVCF_TEXT | LVCF_WIDTH | LVCF_SUBITEM;
+        col.pszText = const_cast<wchar_t*>(c.title);
+        col.cx = MulDiv(c.width, dpi, 96);
+        col.iSubItem = index;
+        ListView_InsertColumn(list, index, &col);
+        ++index;
+    }
+    return list;
+}
+
+void addRow(HWND list, std::initializer_list<std::wstring> cells) {
+    LVITEMW item{};
+    item.mask = LVIF_TEXT;
+    item.iItem = ListView_GetItemCount(list);
+    int sub = 0;
+    for (const std::wstring& text : cells) {
+        item.iSubItem = sub;
+        item.pszText = const_cast<wchar_t*>(text.c_str());
+        if (sub == 0) {
+            item.iItem = ListView_InsertItem(list, &item);
+        } else {
+            ListView_SetItem(list, &item);
+        }
+        ++sub;
+    }
+}
+
+}  // namespace pchc::ui
