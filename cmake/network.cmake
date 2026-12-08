@@ -14,3 +14,8 @@ if(TARGET pchc_core_tests)
         tests/network_report_tests.cpp
         tests/network_rules_tests.cpp)
 endif()
+
+if(TARGET pchc_platform)
+    target_sources(pchc_platform PRIVATE src/platform/network.cpp)
+    target_link_libraries(pchc_platform PUBLIC iphlpapi)
+endif()
