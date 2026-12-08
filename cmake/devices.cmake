@@ -1,0 +1,10 @@
+# Sources of the devices and drivers collector, kept apart from the main source lists so
+# parallel work on other collectors does not collide with them.
+# Included last from the top-level CMakeLists.txt, after the targets exist.
+target_sources(pchc_core PRIVATE
+    src/core/devices/problem_codes.cpp)
+
+if(TARGET pchc_core_tests)
+    target_sources(pchc_core_tests PRIVATE
+        tests/device_problem_codes_tests.cpp)
+endif()

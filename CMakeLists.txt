@@ -158,3 +158,6 @@ include(cmake/cpu.cmake)
 
 # Stability collector (see cmake/stability.cmake).
 include(cmake/stability.cmake)
+
+# Devices and drivers collector (see cmake/devices.cmake).
+include(cmake/devices.cmake)
