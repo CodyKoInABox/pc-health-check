@@ -57,6 +57,7 @@ inline constexpr const wchar_t* kMemCommitPct = L"memory.commit_pct";  // commit
 inline constexpr const wchar_t* kMemRatedMhz = L"memory.rated_mhz";            // SMBIOS type 17 Speed
 inline constexpr const wchar_t* kMemConfiguredMhz = L"memory.configured_mhz";  // Configured Memory Speed
 inline constexpr const wchar_t* kMemDiagnosticErrors = L"memory.diagnostic_errors";  // int, last test
+inline constexpr const wchar_t* kMemDiagnosticLastRun = L"memory.diagnostic_last_run";  // text, date of that test
 
 // --- Processor ---------------------------------------------------------------------------
 inline constexpr const wchar_t* kCpuThermalThrottling = L"cpu.thermal_throttling_observed";  // bool

@@ -98,7 +98,7 @@ finding shows its explanation, recommended action and evidence.
 | `storage.volume.free-space` | Storage | Free space on a volume | < 10 % free = possible; < 1 GiB free = confirmed | Heuristic |
 | `memory.commit` | Memory | Commit charge | >= 90 % of the commit limit = possible | Heuristic |
 | `memory.speed-below-rated` | Memory | Memory speed vs. rated speed | Configured speed below the modules' rated speed = possible | SMBIOS type 17 (Speed vs. Configured Memory Speed) |
-| `memory.diagnostic-errors` | Memory | Windows Memory Diagnostic result | > 0 errors in the last test = confirmed problem | Windows Memory Diagnostic results (event log) |
+| `memory.diagnostic-errors` | Memory | Windows Memory Diagnostic result | > 0 bad pages, or a failed result, in the newest test = confirmed problem | MemoryDiagnostics-Results events 1101/1201 (pass), 1102/1202 (hardware errors) |
 | `cpu.thermal-throttling` | Processor | Processor thermal throttling | `% Performance Limit` < 100 in at least half the samples = possible | Heuristic; Microsoft defines 100 % as not limited (Processor Information counters) |
 | `gpu.pcie-link-width` | Graphics | Graphics card PCIe link width | Current width below the card's maximum = possible | PCIe link status reported by the GPU driver |
 | `battery.wear` | Battery | Battery wear | wear = 1 - full / design; >= 20 % info, >= 40 % possible, >= 60 % confirmed | Battery's own reports; vendor service guidance (80 % rule) |
