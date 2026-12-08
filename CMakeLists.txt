@@ -52,6 +52,8 @@ if(WIN32)
         src/collectors/registry.cpp
         src/ui/main_window.cpp
         src/ui/list_view.cpp
+        src/ui/status_icons.cpp
+        src/platform/dpi.cpp
         src/platform/elevation.cpp
         src/platform/files.cpp
         src/platform/clipboard.cpp

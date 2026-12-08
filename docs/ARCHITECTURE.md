@@ -2,8 +2,8 @@
 
 A portable, single-file Windows program that runs a deep, **read-only** check-up of a PC
 (hardware health, wear, stability history, OS integrity, configuration, bottlenecks) and
-shows it in a deliberately retro Windows 2000/XP utility UI (CPU-Z, Everest/AIDA32,
-CrystalDiskInfo). Reports can be exported and compared later.
+shows it in a compact, slightly old-school Windows 7-era utility UI (CPU-Z, HWiNFO,
+CrystalDiskInfo 8: themed native controls, Segoe UI, dense tables). Reports can be exported and compared later.
 
 Guiding rules, in priority order:
 
@@ -23,15 +23,15 @@ Guiding rules, in priority order:
 **Native C++20 + raw Win32 API + Common Controls, built with CMake.** Release builds come
 from MSVC (Visual Studio 2022); the same tree cross-compiles from Linux with mingw-w64.
 
-| Option | Exe / runtime | Classic look | Hardware access | Verdict |
+| Option | Exe / runtime | Native look | Hardware access | Verdict |
 |---|---|---|---|---|
-| **C++ Win32 (chosen)** | ~0.2–1 MB, static CRT, no runtime | Native: the classic controls *are* the 2000/XP look | Direct: `DeviceIoControl`, SetupAPI, EvtQuery, COM/WMI, firmware tables, `LoadLibrary` of vendor DLLs | Best fit for every constraint |
+| **C++ Win32 (chosen)** | ~0.2–1 MB, static CRT, no runtime | Native: the themed Common Controls *are* the Windows 7 look | Direct: `DeviceIoControl`, SetupAPI, EvtQuery, COM/WMI, firmware tables, `LoadLibrary` of vendor DLLs | Best fit for every constraint |
 | C# WinForms, .NET Framework 4.8 | ~1–3 MB, but depends on the installed framework; P/Invoke for every IOCTL | Good (WinForms wraps the same controls) | Through P/Invoke marshalling; WMI is easy | Faster UI work, but heavier start-up, struct marshalling for SMART/NVMe is error prone, and Defender heuristics flag more often |
 | C# .NET 8 self-contained / NativeAOT | 15–70 MB, or AOT with limited WinForms support | OK | P/Invoke | Too big; WinForms + AOT is not supported |
 | Rust + windows-rs / Delphi / Qt | Fine / fine / 10+ MB | Varies; Qt is not native classic | Good | Rust is viable but slows Win32 UI work; Qt fights the look |
 
-Why it wins: the retro look is *free* and authentic (it is the real control set, not an
-imitation); every deep interface is a C API; the result is a tiny static exe that starts
+Why it wins: the Windows 7-era look is *free* and authentic (it is the real, themed control
+set, not an imitation); every deep interface is a C API; the result is a tiny static exe that starts
 instantly; and the user can build it from VS2022 with **Open Folder → CMakePresets** while
 CI/the dev box cross-compile it.
 
@@ -175,16 +175,31 @@ Typical admin-only data: ATA SMART / NVMe logs on most systems, the Security eve
 
 ## 7. UI
 
-- Main window: a classic menu (File, Tools, View, Help), a tab control (Summary, Findings,
-  Hardware, Storage, Stability, OS & Security, Log) with dense report-style list views
-  (grid lines, small status icons: green/yellow/red/grey), a bottom bar with
-  **Start Diagnosis**, Cancel and a classic segmented progress bar, and a status bar
+Visual direction: a **Windows 7-era utility** (CPU-Z, HWiNFO, CrystalDiskInfo 8, the Win7
+Explorer details view). Compact and dense, native controls, no cards, heavy rounding,
+web-style flat design or flashy gradients.
+
+- **Main window**: a menu (File, Tools, Help), a header strip, a tab control (Summary,
+  Findings, Hardware, Storage, Stability, OS & Security, Log) with dense report-style list
+  views, a bottom bar with **Start Diagnosis**, Cancel and a progress bar, and a status bar
   (current step · User/Administrator · version).
-- Classic rendering: Common Controls 6 with `SetThemeAppProperties(STAP_ALLOW_NONCLIENT)`
-  draws the client-area controls in the Windows 2000 style inside a normal window frame.
-  A **View → Visual styles** toggle comes later.
-- Font: Tahoma 8 pt (the XP dialog font), scaled for DPI. System-DPI-aware first,
-  per-monitor v2 later in the roadmap.
+- **Header strip**: one headline with the overall state ("3 possible problems found",
+  "Diagnosis in progress...") and four counters (problems, possible, not verified, OK).
+  It only restates finding counts: there is no invented score.
+- **Status indicators**: small round icons, green (OK), yellow (possible), red (confirmed
+  problem), gray (not verified / not checked) and blue (plain info). Each has a glyph (check,
+  `!`, x, `...`, `i`) so colour is never the only signal. They are drawn at run time at the
+  current DPI (`ui/status_icons`) and shown in the Summary, Findings and Log lists.
+- **Themed controls**: the manifest requests Common Controls 6, so tabs, buttons, the
+  smooth progress bar and the header pick up the user's Windows theme (Aero on Windows 7,
+  the current theme on Windows 10/11). List views use `SetWindowTheme(L"Explorer")` for
+  the hover and selection highlight, full-row select and light grid lines. If the user
+  turns themes off, Windows falls back to the classic controls by itself.
+- **Font**: the user's message font from `SPI_GETNONCLIENTMETRICS` (Segoe UI 9 pt on
+  Vista and later), never a hard-coded face.
+- **DPI**: per-monitor v2 (manifest `true/pm` + `PerMonitorV2`). Fonts, layout, list
+  columns and the status icons are rescaled on `WM_DPICHANGED`. The per-monitor APIs are
+  looked up at run time (`platform/dpi`), so older Windows keeps working at system DPI.
 - Every finding opens a details pane: explanation, recommendation, evidence with sources.
 
 ## 8. Reports
@@ -227,7 +242,7 @@ Each PR is one concern, builds on both toolchains and keeps host tests green.
 
 1. **Architecture + build scaffold + core model** (this PR): CMake/presets, mingw
    toolchain, manifest, version resource, model + collector interface, host tests, CI example.
-2. **Retro main window skeleton**: menu, tabs, list views, Start/Cancel, progress bar,
+2. **Main window skeleton**: menu, tabs, list views, Start/Cancel, progress bar,
    status bar, worker thread + `runDiagnosis` runner (with tests), admin detection and
    *Restart as Administrator*.
 3. **Report exporters**: JSON (schema v1) + HTML + text, File → Save; golden-file tests.

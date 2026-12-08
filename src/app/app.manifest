@@ -2,8 +2,8 @@
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
   <assemblyIdentity type="win32" name="CodyKoInABox.PCHealthCheck" version="1.0.0.0" processorArchitecture="amd64"/>
   <description>PC Health Check</description>
-  <!-- Common Controls 6: needed for list-view extended styles and SetWindowTheme. The classic
-       look is chosen at runtime (SetThemeAppProperties), not by loading the old v5 library. -->
+  <!-- Common Controls 6: themed controls (Windows 7 / Aero look), list-view extended styles
+       and SetWindowTheme("Explorer"). -->
   <dependency>
     <dependentAssembly>
       <assemblyIdentity type="win32" name="Microsoft.Windows.Common-Controls" version="6.0.0.0"
@@ -26,7 +26,10 @@
   </compatibility>
   <application xmlns="urn:schemas-microsoft-com:asm.v3">
     <windowsSettings>
-      <dpiAware xmlns="http://schemas.microsoft.com/SMI/2005/WindowsSettings">true</dpiAware>
+      <!-- Per-monitor DPI: layout and fonts are rescaled on WM_DPICHANGED. "true/pm" and
+           dpiAwareness are ignored by older Windows, which fall back to system DPI awareness. -->
+      <dpiAware xmlns="http://schemas.microsoft.com/SMI/2005/WindowsSettings">true/pm</dpiAware>
+      <dpiAwareness xmlns="http://schemas.microsoft.com/SMI/2016/WindowsSettings">PerMonitorV2,PerMonitor</dpiAwareness>
     </windowsSettings>
   </application>
 </assembly>

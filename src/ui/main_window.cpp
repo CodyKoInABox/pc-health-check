@@ -3,6 +3,7 @@
 #include <commctrl.h>
 #include <objbase.h>
 
+#include <algorithm>
 #include <span>
 #include <string>
 #include <vector>
@@ -12,10 +13,12 @@
 #include "collectors/registry.h"
 #include "core/export/report_export.h"
 #include "platform/clipboard.h"
+#include "platform/dpi.h"
 #include "platform/elevation.h"
 #include "platform/files.h"
 #include "ui/list_view.h"
 #include "ui/report_save.h"
+#include "ui/status_icons.h"
 
 namespace pchc::ui {
 namespace {
@@ -45,20 +48,22 @@ bool tabShows(int tab, Category c) {
     }
 }
 
-HFONT createUiFont(int dpi) {
-    // Tahoma 8 pt is the Windows 2000/XP dialog font.
-    LOGFONTW lf{};
-    lf.lfHeight = -MulDiv(8, dpi, 72);
-    lf.lfWeight = FW_NORMAL;
-    lf.lfCharSet = DEFAULT_CHARSET;
-    lf.lfQuality = DEFAULT_QUALITY;
-    wcscpy_s(lf.lfFaceName, L"Tahoma");
-    return CreateFontIndirectW(&lf);
-}
-
 HWND createChild(HWND parent, DWORD exStyle, const wchar_t* cls, const wchar_t* text, DWORD style, int id) {
     return CreateWindowExW(exStyle, cls, text, WS_CHILD | WS_VISIBLE | style, 0, 0, 0, 0, parent,
                            reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)), GetModuleHandleW(nullptr), nullptr);
+}
+
+// Run outcomes share the status icons. A collector that failed needs attention but is not a
+// finding about the PC, so it gets the yellow indicator, never the red "confirmed problem".
+Status outcomeStatus(RunOutcome o) {
+    switch (o) {
+        case RunOutcome::Completed: return Status::Ok;
+        case RunOutcome::Failed: return Status::Possible;
+        case RunOutcome::Partial:
+        case RunOutcome::Skipped:
+        case RunOutcome::Cancelled: return Status::Unavailable;
+    }
+    return Status::Unavailable;
 }
 
 std::wstring countText(std::size_t n) { return n ? std::to_wstring(n) : std::wstring(L"-"); }
@@ -70,6 +75,8 @@ MainWindow::~MainWindow() {
     cancel_ = true;
     worker_.join();
     if (font_) DeleteObject(font_);
+    if (boldFont_) DeleteObject(boldFont_);
+    if (icons_) ImageList_Destroy(icons_);
 }
 
 bool MainWindow::create(HINSTANCE instance, int showCmd) {
@@ -84,9 +91,7 @@ bool MainWindow::create(HINSTANCE instance, int showCmd) {
     wc.lpszClassName = kWindowClass;
     if (!RegisterClassExW(&wc)) return false;
 
-    HDC screen = GetDC(nullptr);
-    dpi_ = GetDeviceCaps(screen, LOGPIXELSY);
-    ReleaseDC(nullptr, screen);
+    dpi_ = platform::windowDpi(nullptr);  // Monitor of the first window; corrected after creation.
     elevated_ = platform::isProcessElevated();
 
     std::wstring title = PCHC_PRODUCT_WNAME L" " PCHC_VERSION_WSTRING;
@@ -94,6 +99,13 @@ bool MainWindow::create(HINSTANCE instance, int showCmd) {
     hwnd_ = CreateWindowExW(0, kWindowClass, title.c_str(), WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN, CW_USEDEFAULT,
                             CW_USEDEFAULT, scale(760), scale(560), nullptr, nullptr, instance, this);
     if (!hwnd_) return false;
+    if (const int actual = platform::windowDpi(hwnd_); actual != dpi_) {
+        RECT rc;
+        GetWindowRect(hwnd_, &rc);
+        rc.right = rc.left + MulDiv(rc.right - rc.left, actual, dpi_);
+        rc.bottom = rc.top + MulDiv(rc.bottom - rc.top, actual, dpi_);
+        applyDpi(actual, &rc);
+    }
     ShowWindow(hwnd_, showCmd);
     UpdateWindow(hwnd_);
     return true;
@@ -116,6 +128,14 @@ LRESULT MainWindow::handle(UINT msg, WPARAM wp, LPARAM lp) {
             SendMessageW(statusBar_, WM_SIZE, 0, 0);
             layout();
             return 0;
+        case WM_PAINT: {
+            PAINTSTRUCT ps;
+            HDC dc = BeginPaint(hwnd_, &ps);
+            paintStrip(dc);
+            EndPaint(hwnd_, &ps);
+            return 0;
+        }
+        case WM_DPICHANGED: applyDpi(HIWORD(wp), reinterpret_cast<const RECT*>(lp)); return 0;
         case WM_GETMINMAXINFO: {
             auto* mmi = reinterpret_cast<MINMAXINFO*>(lp);
             mmi->ptMinTrackSize = {scale(600), scale(420)};
@@ -143,7 +163,8 @@ LRESULT MainWindow::handle(UINT msg, WPARAM wp, LPARAM lp) {
 }
 
 void MainWindow::createChildren() {
-    font_ = createUiFont(dpi_);
+    font_ = platform::createMessageFont(dpi_);
+    boldFont_ = platform::createMessageFont(dpi_, true);
 
     tabs_ = createChild(hwnd_, 0, WC_TABCONTROLW, L"", WS_CLIPSIBLINGS | WS_TABSTOP, kIdTabs);
     for (int i = 0; i < kTabCount; ++i) {
@@ -154,7 +175,7 @@ void MainWindow::createChildren() {
     }
 
     lists_[kSummary] = createReportList(hwnd_, kIdListBase + static_cast<int>(kSummary),
-                                        {{L"Category", 140},
+                                        {{L"Category", 160},
                                          {L"Status", 120},
                                          {L"Problems", 70},
                                          {L"Possible", 70},
@@ -163,45 +184,92 @@ void MainWindow::createChildren() {
                                         dpi_);
     lists_[kFindings] = createReportList(
         hwnd_, kIdListBase + static_cast<int>(kFindings),
-        {{L"Status", 110}, {L"Category", 100}, {L"Subject", 170}, {L"Finding", 300}}, dpi_);
+        {{L"Status", 130}, {L"Category", 100}, {L"Subject", 170}, {L"Finding", 300}}, dpi_);
     for (int t : {kHardware, kStorage, kStability, kOsSecurity}) {
         lists_[t] = createReportList(hwnd_, kIdListBase + static_cast<int>(t),
                                      {{L"Component", 160}, {L"Property", 160}, {L"Value", 170}, {L"Source", 190}},
                                      dpi_);
     }
     lists_[kLog] = createReportList(hwnd_, kIdListBase + static_cast<int>(kLog),
-                                    {{L"Collector", 200}, {L"Outcome", 90}, {L"Time (ms)", 70}, {L"Details", 320}},
+                                    {{L"Collector", 220}, {L"Outcome", 90}, {L"Time (ms)", 70}, {L"Details", 320}},
                                     dpi_);
 
-    progress_ = createChild(hwnd_, 0, PROGRESS_CLASSW, L"", 0, kIdProgress);
+    updateIcons();
+
+    progress_ = createChild(hwnd_, 0, PROGRESS_CLASSW, L"", PBS_SMOOTH, kIdProgress);
     SendMessageW(progress_, PBM_SETRANGE32, 0, kProgressRange);
     startButton_ = createChild(hwnd_, 0, WC_BUTTONW, L"&Start Diagnosis", WS_TABSTOP | BS_DEFPUSHBUTTON, kIdStart);
     cancelButton_ = createChild(hwnd_, 0, WC_BUTTONW, L"&Cancel", WS_TABSTOP | WS_DISABLED, kIdCancel);
     statusBar_ = createChild(hwnd_, 0, STATUSCLASSNAMEW, L"", SBARS_SIZEGRIP, kIdStatus);
 
-    const int parts[] = {scale(430), scale(620), -1};
-    SendMessageW(statusBar_, SB_SETPARTS, 3, reinterpret_cast<LPARAM>(parts));
+    layoutStatusBar();
     SendMessageW(statusBar_, SB_SETTEXTW, 1,
                  reinterpret_cast<LPARAM>(elevated_ ? L"Administrator" : L"Standard user (limited data)"));
     SendMessageW(statusBar_, SB_SETTEXTW, 2, reinterpret_cast<LPARAM>(L"Version " PCHC_VERSION_WSTRING));
     setStatus(L"Ready. Press Start Diagnosis (F5) to begin a read-only check-up.");
 
-    EnumChildWindows(
-        hwnd_,
-        [](HWND child, LPARAM font) -> BOOL {
-            SendMessageW(child, WM_SETFONT, static_cast<WPARAM>(font), FALSE);
-            return TRUE;
-        },
-        reinterpret_cast<LPARAM>(font_));
+    updateFonts();
 
     if (elevated_) EnableMenuItem(GetMenu(hwnd_), IDM_TOOLS_ELEVATE, MF_BYCOMMAND | MF_GRAYED);
     populateSummary(nullptr);
     showTab(kSummary);
 }
 
+void MainWindow::updateFonts() {
+    EnumChildWindows(
+        hwnd_,
+        [](HWND child, LPARAM font) -> BOOL {
+            SendMessageW(child, WM_SETFONT, static_cast<WPARAM>(font), TRUE);
+            return TRUE;
+        },
+        reinterpret_cast<LPARAM>(font_));
+}
+
+void MainWindow::updateIcons() {
+    HIMAGELIST fresh = createStatusImageList(dpi_);
+    for (int t : {kSummary, kFindings, kLog}) ListView_SetImageList(lists_[t], fresh, LVSIL_SMALL);
+    if (icons_) ImageList_Destroy(icons_);
+    icons_ = fresh;
+}
+
+void MainWindow::layoutStatusBar() {
+    const int parts[] = {scale(430), scale(620), -1};
+    SendMessageW(statusBar_, SB_SETPARTS, 3, reinterpret_cast<LPARAM>(parts));
+}
+
+// Called when the window moves to a monitor with a different DPI (and once at start-up if
+// the first guess was wrong). `suggested` is the window rectangle Windows proposes.
+void MainWindow::applyDpi(int dpi, const RECT* suggested) {
+    if (dpi <= 0) return;
+    const int oldDpi = dpi_;
+    dpi_ = dpi;
+
+    HFONT oldFont = font_;
+    HFONT oldBold = boldFont_;
+    font_ = platform::createMessageFont(dpi_);
+    boldFont_ = platform::createMessageFont(dpi_, true);
+    updateFonts();
+    if (oldFont) DeleteObject(oldFont);
+    if (oldBold) DeleteObject(oldBold);
+
+    for (HWND list : lists_) {
+        HWND header = ListView_GetHeader(list);
+        for (int i = 0, n = Header_GetItemCount(header); i < n; ++i)
+            ListView_SetColumnWidth(list, i, MulDiv(ListView_GetColumnWidth(list, i), dpi_, oldDpi));
+    }
+    layoutStatusBar();
+    updateIcons();
+    if (suggested)
+        SetWindowPos(hwnd_, nullptr, suggested->left, suggested->top, suggested->right - suggested->left,
+                     suggested->bottom - suggested->top, SWP_NOZORDER | SWP_NOACTIVATE);
+    layout();
+}
+
 void MainWindow::layout() {
     RECT rc;
     GetClientRect(hwnd_, &rc);
+    RECT strip{0, 0, rc.right, stripHeight()};
+    InvalidateRect(hwnd_, &strip, FALSE);
     RECT sb;
     GetWindowRect(statusBar_, &sb);
     const int statusH = sb.bottom - sb.top;
@@ -215,10 +283,11 @@ void MainWindow::layout() {
     const int width = rc.right - 2 * margin;
 
     HDWP dwp = BeginDeferWindowPos(4 + kTabCount);
-    const int tabH = bottomY - 2 * margin + scale(2);
-    dwp = DeferWindowPos(dwp, tabs_, nullptr, margin, margin, width, tabH, SWP_NOZORDER);
+    const int tabTop = stripHeight() + margin;
+    const int tabH = bottomY - margin - tabTop + scale(2);
+    dwp = DeferWindowPos(dwp, tabs_, nullptr, margin, tabTop, width, tabH, SWP_NOZORDER);
 
-    RECT page{margin, margin, margin + width, margin + tabH};
+    RECT page{margin, tabTop, margin + width, tabTop + tabH};
     TabCtrl_AdjustRect(tabs_, FALSE, &page);
     for (HWND list : lists_)
         dwp = DeferWindowPos(dwp, list, HWND_TOP, page.left, page.top, page.right - page.left, page.bottom - page.top,
@@ -231,6 +300,85 @@ void MainWindow::layout() {
     dwp = DeferWindowPos(dwp, startButton_, nullptr, startX, bottomY, buttonW, buttonH, SWP_NOZORDER);
     dwp = DeferWindowPos(dwp, cancelButton_, nullptr, cancelX, bottomY, buttonW, buttonH, SWP_NOZORDER);
     EndDeferWindowPos(dwp);
+}
+
+// The header strip: one headline with the overall state on the left, counters on the right.
+// No score is computed: it only restates counts of findings.
+void MainWindow::paintStrip(HDC dc) {
+    RECT rc;
+    GetClientRect(hwnd_, &rc);
+    const RECT strip{0, 0, rc.right, stripHeight()};
+    FillRect(dc, &strip, GetSysColorBrush(COLOR_WINDOW));
+    const RECT line{0, strip.bottom - 1, strip.right, strip.bottom};
+    FillRect(dc, &line, GetSysColorBrush(COLOR_3DLIGHT));
+
+    int iconW = 0, iconH = 0;
+    if (icons_) ImageList_GetIconSize(icons_, &iconW, &iconH);
+    const int iconY = (strip.bottom - 1 - iconH) / 2;
+    const int pad = scale(10);
+    SetBkMode(dc, TRANSPARENT);
+
+    // Counters, right to left.
+    int right = strip.right - pad;
+    if (strip_.hasReport) {
+        SelectObject(dc, font_);
+        struct Counter {
+            Status status;
+            std::size_t n;
+            const wchar_t* one;
+            const wchar_t* many;
+        };
+        const Counter counters[] = {{Status::Ok, strip_.ok, L"OK", L"OK"},
+                                    {Status::Unavailable, strip_.unavailable, L"not verified", L"not verified"},
+                                    {Status::Possible, strip_.possible, L"possible", L"possible"},
+                                    {Status::Confirmed, strip_.confirmed, L"problem", L"problems"}};
+        for (const Counter& c : counters) {
+            const std::wstring text = std::to_wstring(c.n) + L" " + (c.n == 1 ? c.one : c.many);
+            SIZE size{};
+            GetTextExtentPoint32W(dc, text.c_str(), static_cast<int>(text.size()), &size);
+            right -= size.cx;
+            SetTextColor(dc, GetSysColor(c.n ? COLOR_WINDOWTEXT : COLOR_GRAYTEXT));
+            TextOutW(dc, right, (strip.bottom - 1 - size.cy) / 2, text.c_str(), static_cast<int>(text.size()));
+            right -= scale(4) + iconW;
+            if (icons_) ImageList_Draw(icons_, statusIcon(c.status), dc, right, iconY, ILD_NORMAL);
+            right -= pad;
+        }
+    }
+
+    // Headline.
+    Status headStatus = Status::Unavailable;
+    std::wstring head = L"Ready. Start a diagnosis to check this PC.";
+    if (running_) {
+        headStatus = Status::Info;
+        head = L"Diagnosis in progress...";
+    } else if (strip_.hasReport) {
+        const auto plural = [](std::size_t n, const wchar_t* one, const wchar_t* many) {
+            return std::to_wstring(n) + L" " + (n == 1 ? one : many);
+        };
+        if (strip_.confirmed) {
+            headStatus = Status::Confirmed;
+            head = plural(strip_.confirmed, L"confirmed problem found", L"confirmed problems found");
+        } else if (strip_.possible) {
+            headStatus = Status::Possible;
+            head = plural(strip_.possible, L"possible problem found", L"possible problems found");
+        } else if (strip_.ok == 0 && strip_.unavailable == 0) {
+            head = L"No results yet: no checks are available in this build.";
+        } else if (strip_.unavailable) {
+            head = L"No problems found; " + plural(strip_.unavailable, L"item", L"items") + L" could not be verified.";
+            headStatus = Status::Info;
+        } else {
+            headStatus = Status::Ok;
+            head = L"No problems found.";
+        }
+    }
+    if (icons_) ImageList_Draw(icons_, statusIcon(headStatus), dc, pad, iconY, ILD_NORMAL);
+    SelectObject(dc, boldFont_);
+    SetTextColor(dc, GetSysColor(COLOR_WINDOWTEXT));
+    SIZE size{};
+    GetTextExtentPoint32W(dc, head.c_str(), static_cast<int>(head.size()), &size);
+    RECT textRc{pad + iconW + scale(6), 0, std::max(right, pad + iconW + scale(6)), strip.bottom - 1};
+    DrawTextW(dc, head.c_str(), static_cast<int>(head.size()), &textRc,
+              DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS | DT_NOPREFIX);
 }
 
 void MainWindow::showTab(int tab) {
@@ -284,6 +432,7 @@ void MainWindow::startDiagnosis() {
     cancel_ = false;
     progressPosted_ = false;
     for (HWND list : lists_) ListView_DeleteAllItems(list);
+    populateSummary(nullptr);  // Back to "Not checked" and an empty header strip.
     SendMessageW(progress_, PBM_SETPOS, 0, 0);
     setRunning(true);
     setStatus(L"Starting diagnosis...");
@@ -381,6 +530,8 @@ void MainWindow::onFinished() {
 
 void MainWindow::setRunning(bool running) {
     running_ = running;
+    const RECT stripRc{0, 0, scale(4000), stripHeight()};
+    InvalidateRect(hwnd_, &stripRc, FALSE);
     EnableWindow(startButton_, !running);
     EnableWindow(cancelButton_, running);
     HMENU menu = GetMenu(hwnd_);
@@ -406,13 +557,25 @@ void MainWindow::populateSummary(const Report* report) {
     HWND list = lists_[kSummary];
     ListView_DeleteAllItems(list);
     const auto summary = summarize(report ? report->findings : std::vector<Finding>{});
+    strip_ = {};
+    strip_.hasReport = report != nullptr;
+    for (const CategorySummary& c : summary) {
+        strip_.confirmed += c.confirmed;
+        strip_.possible += c.possible;
+        strip_.unavailable += c.unavailable;
+        strip_.ok += c.ok;
+    }
+    const RECT stripRc{0, 0, scale(4000), stripHeight()};
+    InvalidateRect(hwnd_, &stripRc, FALSE);
     for (const CategorySummary& s : summary) {
         if (!s.checked()) {
-            addRow(list, {std::wstring(toString(s.category)), L"Not checked", L"-", L"-", L"-", L"-"});
+            addRow(list, {std::wstring(toString(s.category)), L"Not checked", L"-", L"-", L"-", L"-"},
+                   statusIcon(Status::Unavailable));
             continue;
         }
         addRow(list, {std::wstring(toString(s.category)), std::wstring(toString(s.worst)), countText(s.confirmed),
-                      countText(s.possible), countText(s.unavailable), countText(s.ok)});
+                      countText(s.possible), countText(s.unavailable), countText(s.ok)},
+               statusIcon(s.worst));
     }
 }
 
@@ -421,7 +584,8 @@ void MainWindow::populate(const Report& report) {
 
     for (const Finding& f : report.findings)
         addRow(lists_[kFindings],
-               {std::wstring(toString(f.status)), std::wstring(toString(f.category)), f.subject, f.title});
+               {std::wstring(toString(f.status)), std::wstring(toString(f.category)), f.subject, f.title},
+               statusIcon(f.status));
 
     for (int t : {kHardware, kStorage, kStability, kOsSecurity}) {
         for (const Component& c : report.components) {
@@ -439,7 +603,8 @@ void MainWindow::populate(const Report& report) {
 
     for (const CollectorRun& r : report.runs)
         addRow(lists_[kLog],
-               {r.name, std::wstring(toString(r.outcome)), std::to_wstring(r.durationMs), r.message});
+               {r.name, std::wstring(toString(r.outcome)), std::to_wstring(r.durationMs), r.message},
+               statusIcon(outcomeStatus(r.outcome)));
 }
 
 }  // namespace pchc::ui

@@ -2,8 +2,8 @@
 
 A portable, single-exe Windows utility that runs a deep, **read-only** health check-up of a PC:
 hardware sensors and wear (SMART/NVMe, battery, GPU), stability history (WHEA, crashes,
-unexpected shutdowns), OS integrity, configuration and bottlenecks. The UI is a deliberately
-retro Windows 2000/XP utility in the spirit of CPU-Z, Everest/AIDA32 and CrystalDiskInfo.
+unexpected shutdowns), OS integrity, configuration and bottlenecks. The UI is a compact,
+slightly old-school Windows 7-era utility in the spirit of CPU-Z, HWiNFO and CrystalDiskInfo.
 
 - No installer, runtime, internet or account.
 - Never changes system settings. Stress tests are opt-in and clearly labeled.
