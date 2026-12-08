@@ -1,5 +1,3 @@
-# CI workflow. To enable it, copy this file to .github/workflows/build.yml
-# (the bot's token cannot write under .github/workflows).
 name: build
 
 on:
@@ -13,6 +11,7 @@ permissions:
 jobs:
   windows-msvc:
     runs-on: windows-2022
+    timeout-minutes: 20  # Normally under 1 minute.
     steps:
       - uses: actions/checkout@v4
       - name: Configure
@@ -30,10 +29,20 @@ jobs:
 
   linux-cross:
     runs-on: ubuntu-24.04
+    # Normally under 1 minute. GitHub's Ubuntu runners sometimes sit on a slow or stalling
+    # apt mirror for 20+ minutes, so bound the job and the install step instead of letting
+    # them run toward the 6-hour default.
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - name: Install toolchain
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends mingw-w64 ninja-build
+        timeout-minutes: 8
+        # These timeouts only catch a mirror that goes silent, not one that trickles data.
+        # The step timeout above covers that case.
+        run: |
+          APT_OPTS="-o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30"
+          sudo apt-get $APT_OPTS update
+          sudo apt-get $APT_OPTS install -y --no-install-recommends mingw-w64 ninja-build
       - name: Host unit tests
         run: |
           cmake --preset host-tests

@@ -68,7 +68,7 @@ src/
   app/             wWinMain, manifest, resources, elevation relaunch
 tests/             host unit tests (+ fixtures: captured SMART pages, event XML)
 docs/              architecture, building, rule catalogue
-ci/                CI workflow to be installed under .github/workflows by the owner
+.github/workflows/ CI workflow: MSVC build + tests, mingw cross build
 ```
 
 Data flow:
@@ -213,7 +213,7 @@ Typical admin-only data: ATA SMART / NVMe logs on most systems, the Security eve
 - Windows 10 1607+ and Windows 11 (x64). Windows 7/8.1 are not targeted.
 - Unsigned at first. Signing and a SHA-256 next to each release reduce SmartScreen
   friction.
-- See `docs/BUILDING.md` for commands and `ci/windows-build.yml.example` for CI.
+- See `docs/BUILDING.md` for commands and `.github/workflows/build.yml` for CI.
 
 ---
 
