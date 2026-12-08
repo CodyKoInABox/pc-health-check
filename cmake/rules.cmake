@@ -5,11 +5,13 @@ target_sources(pchc_core PRIVATE
     src/core/rules/facts.cpp
     src/core/rules/rule.cpp
     src/core/rules/storage.cpp
-    src/core/rules/hardware.cpp)
+    src/core/rules/hardware.cpp
+    src/core/rules/stability.cpp)
 
 if(TARGET pchc_core_tests)
     target_sources(pchc_core_tests PRIVATE
         tests/facts_tests.cpp
         tests/storage_rules_tests.cpp
-        tests/hardware_rules_tests.cpp)
+        tests/hardware_rules_tests.cpp
+        tests/stability_rules_tests.cpp)
 endif()
