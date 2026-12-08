@@ -177,3 +177,6 @@ include(cmake/config.cmake)
 
 # Report comparison (see cmake/compare.cmake).
 include(cmake/compare.cmake)
+
+# DPI polish (see cmake/dpi.cmake).
+include(cmake/dpi.cmake)
