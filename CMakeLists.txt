@@ -163,3 +163,6 @@ include(cmake/stability.cmake)
 include(cmake/gpu.cmake)
 # Devices and drivers collector (see cmake/devices.cmake).
 include(cmake/devices.cmake)
+
+# Battery and power collector (see cmake/power.cmake).
+include(cmake/power.cmake)
