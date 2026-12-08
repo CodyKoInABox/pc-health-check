@@ -284,7 +284,8 @@ Each PR is one concern, builds on both toolchains and keeps host tests green.
 6. **Rules engine + Summary tab** (done, see `docs/RULES.md`): fact schema, storage, memory,
    battery, stability, OS, security and configuration rules, cross-source correlation, run
    coverage, thresholds in one table, Summary sections and details pane.
-7. **CPU collector**: CPUID/topology/clocks, power plan, throttling counters, ACPI zones.
+7. **CPU collector** (done, see `docs/CPU.md`): CPUID/topology/caches/clocks, power plan,
+   throttling counters, microcode, ACPI zones, Processor tab.
 8. **Memory collector**: SMBIOS 17, usage/commit/pagefile, rated vs configured speed.
 9. **Storage I** (done): enumeration, descriptors, NVMe health log and Identify,
    temperatures, volumes/free space, device TRIM support. ATA/USB health plugs in as another

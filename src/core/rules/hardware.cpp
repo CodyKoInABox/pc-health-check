@@ -16,8 +16,10 @@ constexpr RuleInfo kRules[] = {
      L"SMBIOS type 17 (Speed vs. Configured Memory Speed)"},
     {L"memory.diagnostic-errors", Category::Memory, L"Windows Memory Diagnostic result", L"memory.diagnostic_errors",
      L"> 0 errors in the last test = confirmed problem", L"Windows Memory Diagnostic results (event log)"},
-    {L"cpu.thermal-throttling", Category::Processor, L"Processor thermal throttling", L"cpu.thermal_throttling_observed",
-     L"Throttling observed = possible", L"Processor performance-limit counters"},
+    {L"cpu.thermal-throttling", Category::Processor, L"Processor thermal throttling",
+     L"cpu.thermal_throttling_observed, cpu.performance_limit_pct",
+     L"% Performance Limit < 100 in at least half the samples = possible",
+     L"Heuristic; Microsoft defines 100 % as not limited (Processor Information counters)"},
     {L"gpu.pcie-link-width", Category::Graphics, L"Graphics card PCIe link width",
      L"gpu.pcie_link_width, gpu.pcie_max_link_width", L"Current width below the card's maximum = possible",
      L"PCIe link status reported by the GPU driver"},
@@ -106,6 +108,7 @@ void throttling(const Component& c, const Facts& f, std::vector<Finding>& out) {
     FindingParts p;
     p.tags = TagSet{Tag::Bottleneck};
     p.evidence = evidenceFrom({t.property});
+    if (const auto limit = f.number(fact::kCpuPerformanceLimitPct); limit.present()) p.evidence.push_back(evidenceOf(*limit.property));
     if (t.value) {
         p.status = Status::Possible;
         p.title = L"The processor was held below its speed by temperature or power limits";

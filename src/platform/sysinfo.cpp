@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <vector>
 
+#include "platform/cpu.h"
 #include "platform/dll.h"
 #include "platform/files.h"
 #include "platform/firmware.h"
@@ -40,13 +41,6 @@ constexpr UINT32 kTbsSuccess = 0;
 constexpr UINT32 kTbsTpmNotFound = 0x8028400F;
 using TbsiGetDeviceInfo = UINT32(WINAPI*)(UINT32 size, void* info);
 
-// PROCESSOR_RELATIONSHIP.EfficiencyClass is the byte right after Flags (documented layout). Older
-// MinGW headers (the CI cross-compiler) still call it Reserved[0], so read it by position.
-BYTE efficiencyClass(const PROCESSOR_RELATIONSHIP& core) {
-    static_assert(offsetof(PROCESSOR_RELATIONSHIP, Flags) == 0, "Flags is the first member");
-    return reinterpret_cast<const BYTE*>(&core.Flags)[1];
-}
-
 }  // namespace
 
 std::int64_t nowUnixMs() {
@@ -60,39 +54,10 @@ std::int64_t nowUnixMs() {
 std::int64_t uptimeMs() { return static_cast<std::int64_t>(GetTickCount64()); }
 
 Result<CpuTopology> cpuTopology() {
-    DWORD length = 0;
-    GetLogicalProcessorInformationEx(RelationAll, nullptr, &length);
-    if (GetLastError() != ERROR_INSUFFICIENT_BUFFER || length == 0)
-        return Result<CpuTopology>::fail(L"GetLogicalProcessorInformationEx: " + win32ErrorMessage(GetLastError()));
-    std::vector<std::uint8_t> buffer(length);
-    if (!GetLogicalProcessorInformationEx(RelationAll, reinterpret_cast<PSYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX>(buffer.data()), &length))
-        return Result<CpuTopology>::fail(L"GetLogicalProcessorInformationEx: " + win32ErrorMessage(GetLastError()));
-
-    CpuTopology t;
-    std::vector<BYTE> classes;  // Efficiency class of every physical core.
-    for (std::size_t offset = 0; offset + sizeof(DWORD) * 2 <= length;) {
-        const auto* info = reinterpret_cast<const SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX*>(buffer.data() + offset);
-        if (info->Size == 0 || offset + info->Size > length) break;  // Corrupt entry: stop, keep what we have.
-        if (info->Relationship == RelationProcessorPackage) {
-            ++t.packages;
-        } else if (info->Relationship == RelationProcessorCore) {
-            ++t.physicalCores;
-            classes.push_back(efficiencyClass(info->Processor));
-            for (WORD g = 0; g < info->Processor.GroupCount; ++g)
-                t.logicalProcessors += static_cast<std::uint32_t>(std::popcount(static_cast<std::uint64_t>(info->Processor.GroupMask[g].Mask)));
-        }
-        offset += info->Size;
-    }
-    if (t.physicalCores == 0 || t.logicalProcessors == 0)
-        return Result<CpuTopology>::fail(L"GetLogicalProcessorInformationEx returned no processor cores");
-    BYTE best = 0, lowest = 255;
-    for (BYTE c : classes) {
-        best = c > best ? c : best;
-        lowest = c < lowest ? c : lowest;
-    }
-    if (best != lowest)  // More than one efficiency class: a hybrid CPU.
-        for (BYTE c : classes) (c == best ? t.performanceCores : t.efficientCores)++;
-    return t;
+    const auto t = processorTopology();
+    if (!t) return Result<CpuTopology>::fail(t.error());
+    if (t->cores == 0 || t->logical == 0) return Result<CpuTopology>::fail(L"GetLogicalProcessorInformationEx returned no processor cores");
+    return CpuTopology{t->packages, t->cores, t->logical, t->performanceCores, t->efficientCores};
 }
 
 Result<overview::MemoryStatus> memoryStatus() {

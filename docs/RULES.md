@@ -99,7 +99,7 @@ finding shows its explanation, recommended action and evidence.
 | `memory.commit` | Memory | Commit charge | >= 90 % of the commit limit = possible | Heuristic |
 | `memory.speed-below-rated` | Memory | Memory speed vs. rated speed | Configured speed below the modules' rated speed = possible | SMBIOS type 17 (Speed vs. Configured Memory Speed) |
 | `memory.diagnostic-errors` | Memory | Windows Memory Diagnostic result | > 0 errors in the last test = confirmed problem | Windows Memory Diagnostic results (event log) |
-| `cpu.thermal-throttling` | Processor | Processor thermal throttling | Throttling observed = possible | Processor performance-limit counters |
+| `cpu.thermal-throttling` | Processor | Processor thermal throttling | `% Performance Limit` < 100 in at least half the samples = possible | Heuristic; Microsoft defines 100 % as not limited (Processor Information counters) |
 | `gpu.pcie-link-width` | Graphics | Graphics card PCIe link width | Current width below the card's maximum = possible | PCIe link status reported by the GPU driver |
 | `battery.wear` | Battery | Battery wear | wear = 1 - full / design; >= 20 % info, >= 40 % possible, >= 60 % confirmed | Battery's own reports; vendor service guidance (80 % rule) |
 | `stability.whea` | Stability | Uncorrected hardware errors reported by Windows (WHEA) | > 0 = confirmed problem | Microsoft-Windows-WHEA-Logger events at Error or Critical level |

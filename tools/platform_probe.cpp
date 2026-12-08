@@ -2,6 +2,7 @@
 //
 //   pchc_platform_probe                 overview: registry, SMBIOS, firmware, WMI samples
 //   pchc_platform_probe --system       the system overview collector's components and findings
+//   pchc_platform_probe --cpu          the processor collector's components and findings
 //   pchc_platform_probe --smoke         self-checks with PASS/FAIL, exit code 0 when all pass
 //   pchc_platform_probe --wmi "<WQL>"   run a WQL query and print every row
 //   pchc_platform_probe --reg <HKLM|HKCU>\<key> [value]   read a registry key or value
@@ -12,12 +13,14 @@
 #include <cstdio>
 #include <string>
 
+#include "core/cpu/cpu_report.h"
 #include "core/events/classify.h"
 #include "core/overview/labels.h"
 #include "core/overview/system_overview.h"
 #include "core/smbios.h"
 #include "core/text.h"
 #include "platform/com.h"
+#include "platform/cpu.h"
 #include "platform/crash_dumps.h"
 #include "platform/dll.h"
 #include "platform/eventlog.h"
@@ -156,10 +159,9 @@ int runOverview() {
     return 0;
 }
 
-// What the system overview collector produces on this machine, exactly as the app would show it.
-int runSystem() {
-    const ::pchc::overview::SystemOverview built = ::pchc::overview::buildSystemOverview(gatherSystemRaw());
-    for (const Component& c : built.components) {
+// Components and findings exactly as the app would show them, with keys and sources.
+void printBuilt(const std::vector<Component>& components, const std::vector<Finding>& findings) {
+    for (const Component& c : components) {
         out(L"== " + c.name + L"  [" + c.id + L", " + std::wstring(toString(c.category)) + L"]");
         for (const Property& p : c.properties) {
             std::wstring text = formatValue(p.value);
@@ -169,10 +171,24 @@ int runSystem() {
         }
     }
     out(L"== Findings");
-    for (const Finding& f : built.findings) {
+    for (const Finding& f : findings) {
         out(L"  " + std::wstring(toString(f.status)) + L"  " + f.subject + L": " + f.title);
         out(L"      " + f.explanation);
     }
+}
+
+// What the system overview collector produces on this machine.
+int runSystem() {
+    const ::pchc::overview::SystemOverview built = ::pchc::overview::buildSystemOverview(gatherSystemRaw());
+    printBuilt(built.components, built.findings);
+    return 0;
+}
+
+// What the processor collector produces on this machine (samples the counters for ~2.5 s).
+int runCpu() {
+    ComApartment com;
+    const ::pchc::cpu::CpuReport built = ::pchc::cpu::buildCpuReport(gatherCpuRaw({}, {}));
+    printBuilt(built.components, built.findings);
     return 0;
 }
 
@@ -348,6 +364,27 @@ int smoke() {
                 (d.ata->data.ok() ? L"read via " + d.ata->transport : d.ata->data.error()));
     }
 
+    // Processor: identity and topology come from instructions/APIs every x86 Windows has.
+    {
+        const auto raw = gatherCpuRaw({2, 250}, {});  // COM is already initialised above.
+        const auto id = raw.cpuid ? ::pchc::cpu::decodeCpuid(*raw.cpuid) : std::nullopt;
+        check(id && !id->vendor.empty(), L"cpu: CPUID vendor", id ? id->vendor : std::wstring(L"no CPUID data"));
+        const DWORD active = GetActiveProcessorCount(ALL_PROCESSOR_GROUPS);
+        check(raw.topology && raw.topology->logical == active && raw.topology->cores > 0, L"cpu: topology matches the active processor count",
+              raw.topology ? std::to_wstring(raw.topology->cores) + L" cores, " + std::to_wstring(raw.topology->logical) + L" threads, " +
+                                 std::to_wstring(active) + L" active"
+                           : raw.topology.error());
+        const ::pchc::cpu::CpuReport built = ::pchc::cpu::buildCpuReport(raw);
+        bool cpuReasonsOk = !built.components.empty();
+        for (const Component& c : built.components)
+            for (const Property& p : c.properties) {
+                const auto* u = std::get_if<Unavailable>(&p.value);
+                if (p.source.empty() || (u && u->reason.empty())) cpuReasonsOk = false;
+            }
+        check(cpuReasonsOk, L"cpu: every property has a source and every unavailable one a reason");
+        out(L"INFO  cpu: performance counters: " + (raw.perf ? std::to_wstring(raw.perf->size()) + L" sample(s)" : raw.perf.error()));
+        out(L"INFO  cpu: ACPI zones: " + (raw.acpiZones ? std::to_wstring(raw.acpiZones->size()) : raw.acpiZones.error()));
+    }
     // Event log: a query on the System log works for any user; an unknown log fails with a reason.
     const auto kp = readEvents(L"System", events::eventQueries(90)[1].xpath);
     check(kp.ok(), L"eventlog: query the System log", kp ? std::to_wstring(kp->records.size()) + L" Kernel-Power 41 record(s)" : kp.error());
@@ -364,12 +401,13 @@ int wmain(int argc, wchar_t** argv) {
     SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32);
     if (argc >= 2 && std::wstring(argv[1]) == L"--smoke") return smoke();
     if (argc >= 2 && std::wstring(argv[1]) == L"--system") return runSystem();
+    if (argc >= 2 && std::wstring(argv[1]) == L"--cpu") return runCpu();
     if (argc >= 3 && std::wstring(argv[1]) == L"--wmi") return runWmi(argv[2]);
     if (argc >= 2 && std::wstring(argv[1]) == L"--storage") return runStorage();
     if (argc >= 2 && std::wstring(argv[1]) == L"--events") return runEvents();
     if (argc >= 3 && std::wstring(argv[1]) == L"--reg") return runReg(argv[2], argc >= 4 ? argv[3] : L"");
     if (argc >= 2) {
-        out(L"usage: pchc_platform_probe [--smoke | --system | --storage | --events | --wmi \"<WQL>\" | --reg <hive\\key> [value]]");
+        out(L"usage: pchc_platform_probe [--smoke | --system | --cpu | --storage | --events | --wmi \"<WQL>\" | --reg <hive\\key> [value]]");
         return 2;
     }
     return runOverview();

@@ -1,4 +1,4 @@
-// Human-readable labels for the overview's fact keys, shown in the System tab. The keys stay
+// Human-readable labels for fact keys, shown in the component tabs. The keys stay
 // stable (they are the data contract); the labels may be reworded freely.
 #pragma once
 
