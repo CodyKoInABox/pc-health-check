@@ -11,8 +11,8 @@ set -uo pipefail
 
 probe=${1:?probe exe}
 log=${2:-smoke.log}
-WINE=${WINE:-$(command -v wine || command -v wine64)}
-: "${WINE:?wine not found}"
+# shellcheck source=wine-env.sh
+. "$(dirname "${BASH_SOURCE[0]}")/wine-env.sh"
 
 # Checks whose failure is expected under Wine (pattern matches the text after "FAIL  ").
 known_wine_limitations=(

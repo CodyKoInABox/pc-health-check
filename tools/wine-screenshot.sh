@@ -21,9 +21,9 @@ while [ $# -gt 0 ]; do
 done
 
 export WINEPREFIX=${WINEPREFIX:-$HOME/.wine-pchc}
-WINE=$(command -v wine || command -v wine64)  # Ubuntu's wine64 package has no "wine" command
-export WINE
-stop_server() { wineserver -k 2>/dev/null || "$WINE" wineserver -k 2>/dev/null || true; }
+# shellcheck source=wine-env.sh
+. "$(dirname "${BASH_SOURCE[0]}")/wine-env.sh"
+export -f stop_server
 export WINEDEBUG=-all WINEDLLOVERRIDES="mscoree,mshtml="
 fonts='HKLM\System\CurrentControlSet\Hardware Profiles\Current\Software\Fonts'
 
@@ -51,5 +51,5 @@ xvfb-run -a -s "-screen 0 ${screen}x24" bash -c '
   for k in $keys; do xdotool key --window "$wid" "$k"; sleep 0.7; done
   sleep 1
   import -window root "$out"
-  wineserver -k 2>/dev/null || "$WINE" wineserver -k 2>/dev/null || true
+  stop_server
 ' _ "$exe" "$out" "$run" "$keys"
