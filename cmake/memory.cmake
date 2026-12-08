@@ -13,3 +13,8 @@ if(TARGET pchc_core_tests)
         tests/memory_diagnostics_tests.cpp
         tests/memory_report_tests.cpp)
 endif()
+
+if(TARGET pchc_platform)
+    target_sources(pchc_platform PRIVATE src/platform/memory.cpp)
+    target_link_libraries(pchc_platform PUBLIC psapi)
+endif()
