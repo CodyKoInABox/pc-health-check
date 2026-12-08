@@ -383,3 +383,18 @@ TEST_CASE("diff: sorting puts problems first and notable items before minor ones
     }
     CHECK(headline(c) == L"1 new problem, 1 value got worse.");
 }
+
+#include "core/compare/report_reader.h"
+#include "core/export/report_export.h"
+#include "sample_report.h"
+
+TEST_CASE("diff: a report saved as JSON and read back compares equal to itself") {
+    const Report original = pchc::test::makeSampleReport();
+    auto loaded = readReportJson(exporting::toJson(original));
+    CHECK(loaded.ok());
+    if (!loaded) return;
+    const Comparison c = compareReports(original, *loaded);
+    CHECK(c.changes.empty());
+    CHECK(c.warnings.empty() || !hasWarning(c, L"cannot be compared"));
+    CHECK(c.intervalMs == std::nullopt);  // Same start time: no rate can be computed.
+}
