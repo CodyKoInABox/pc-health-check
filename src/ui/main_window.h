@@ -27,7 +27,7 @@ public:
     HWND hwnd() const { return hwnd_; }
 
 private:
-    enum Tab : int { kSummary, kSystem, kFindings, kProcessor, kMemory, kHardware, kStorage, kGpu, kDevices, kStability, kOsSecurity, kLog, kTabCount };
+    enum Tab : int { kSummary, kSystem, kFindings, kProcessor, kMemory, kHardware, kStorage, kGpu, kDevices, kStability, kOsSecurity, kConfig, kLog, kTabCount };
 
     // The component tab that lists a component's properties.
     static Tab tabFor(const Component& c);

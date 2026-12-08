@@ -12,6 +12,8 @@
 #include "app/version.h"
 #include "collectors/registry.h"
 #include "core/cpu/cpu_report.h"
+#include "core/config/config_report.h"
+#include "core/config/labels.h"
 #include "core/devices/devices_view.h"
 #include "core/export/report_export.h"
 #include "core/gpu/labels.h"
@@ -60,7 +62,8 @@ constexpr const wchar_t kDetailsHint[] =
     L"Select a category to filter the lists, or an item to see what it means, what you can do and the evidence.";
 
 const wchar_t* const kTabTitles[] = {L"Summary", L"System",    L"Findings", L"Processor",      L"Memory", L"Hardware",
-                                     L"Storage", L"GPU",       L"Devices",  L"Stability",      L"Windows && Security", L"Log"};
+                                     L"Storage", L"GPU",       L"Devices",  L"Stability",      L"Windows && Security",
+                                     L"Configuration", L"Log"};
 
 HWND createChild(HWND parent, DWORD exStyle, const wchar_t* cls, const wchar_t* text, DWORD style, int id) {
     return CreateWindowExW(exStyle, cls, text, WS_CHILD | WS_VISIBLE | style, 0, 0, 0, 0, parent,
@@ -221,6 +224,9 @@ void MainWindow::createChildren() {
     // Windows & Security values carry long reasons ("requires administrator"...), so Value is wider.
     lists_[kOsSecurity] = createReportList(hwnd_, kIdListBase + static_cast<int>(kOsSecurity),
                                            {{L"Area", 150}, {L"Property", 185}, {L"Value", 260}, {L"Source", 150}}, dpi_);
+    // Startup entries are full command lines, so the Configuration tab's Value column is the widest.
+    lists_[kConfig] = createReportList(hwnd_, kIdListBase + static_cast<int>(kConfig),
+                                       {{L"Area", 160}, {L"Property", 190}, {L"Value", 330}, {L"Source", 150}}, dpi_);
     for (int t : {kHardware, kStorage}) {
         lists_[t] = createReportList(hwnd_, kIdListBase + static_cast<int>(t),
                                      {{L"Component", 160}, {L"Property", 160}, {L"Value", 170}, {L"Source", 190}},
@@ -766,6 +772,7 @@ MainWindow::Tab MainWindow::tabFor(const Component& c) {
     if (devices::isDeviceComponent(c)) return kDevices;
     if (std::wstring_view(c.id).substr(0, cpu::kCpuIdPrefix.size()) == cpu::kCpuIdPrefix) return kProcessor;
     if (std::wstring_view(c.id).substr(0, memory::kMemoryIdPrefix.size()) == memory::kMemoryIdPrefix) return kMemory;
+    if (std::wstring_view(c.id).starts_with(config::kConfigIdPrefix)) return kConfig;
     switch (c.category) {
         case Category::Storage: return kStorage;
         case Category::Stability: return kStability;
@@ -807,6 +814,7 @@ void MainWindow::populate(const Report& report) {
                 value += L" " + p.unit;
             const std::wstring label = tab == kGpu          ? std::wstring(gpu::propertyLabel(p.key))
                                        : tab == kOsSecurity && os::propertyLabel(p.key) != p.key ? os::propertyLabel(p.key)
+                                       : tab == kConfig && config::propertyLabel(p.key) != p.key ? config::propertyLabel(p.key)
                                                             : std::wstring(overview::propertyLabel(p.key));
             addRow(lists_[tab], {c.name, label, value, p.source});
         }
