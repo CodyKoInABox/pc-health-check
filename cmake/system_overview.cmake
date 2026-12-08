@@ -6,7 +6,8 @@ target_sources(pchc_core PRIVATE
     src/core/overview/os_identity.cpp
     src/core/overview/machine_identity.cpp
     src/core/overview/hardware_summary.cpp
-    src/core/overview/system_overview.cpp)
+    src/core/overview/system_overview.cpp
+    src/core/overview/labels.cpp)
 
 if(TARGET pchc_core_tests)
     target_sources(pchc_core_tests PRIVATE
@@ -14,7 +15,8 @@ if(TARGET pchc_core_tests)
         tests/os_identity_tests.cpp
         tests/machine_identity_tests.cpp
         tests/hardware_summary_tests.cpp
-        tests/system_overview_tests.cpp)
+        tests/system_overview_tests.cpp
+        tests/labels_tests.cpp)
 endif()
 
 if(TARGET pchc_platform)
