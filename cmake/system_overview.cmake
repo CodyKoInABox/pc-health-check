@@ -16,3 +16,8 @@ if(TARGET pchc_core_tests)
         tests/hardware_summary_tests.cpp
         tests/system_overview_tests.cpp)
 endif()
+
+if(TARGET pchc_platform)
+    target_sources(pchc_platform PRIVATE
+        src/platform/sysinfo.cpp)
+endif()
