@@ -38,7 +38,11 @@ Result<memory::PerformanceInfo> performanceInfo() {
 Result<std::vector<std::wstring>> pagingFiles() {
     const auto key = RegKey::open(RegHive::LocalMachine, L"SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Memory Management");
     if (!key) return Result<std::vector<std::wstring>>::fail(key.error());
-    return key->readMultiString(L"PagingFiles");
+    auto multi = key->readMultiString(L"PagingFiles");
+    if (multi) return multi;
+    // Some systems (and Wine) store a single entry as REG_SZ.
+    if (auto single = key->readString(L"PagingFiles")) return std::vector<std::wstring>{*single};
+    return multi;
 }
 
 std::uint32_t mb(const WmiRow& row, const wchar_t* name) {
