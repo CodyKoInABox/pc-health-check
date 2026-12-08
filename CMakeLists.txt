@@ -133,3 +133,6 @@ if(WIN32 AND PCHC_BUILD_TOOLS)
         add_test(NAME platform_smoke COMMAND pchc_platform_probe --smoke)
     endif()
 endif()
+
+# Rules engine and summary model (see cmake/rules.cmake).
+include(cmake/rules.cmake)

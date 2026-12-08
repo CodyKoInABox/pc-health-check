@@ -1,0 +1,124 @@
+// The fact schema: the property keys collectors write and the rules read.
+//
+// A *fact* is a `Property` on a `Component`. The rules never talk to Windows; they only
+// read these keys. That keeps every judgement testable on Linux with synthetic components,
+// and it makes the contract between collectors and rules explicit: a collector that wants
+// a rule to apply writes the key with the documented type and unit, or writes
+// `Unavailable{reason}` when it could not measure it (the rule then reports "could not
+// verify" with that reason instead of silently skipping the check).
+//
+// A key that is absent means "this collector does not provide the fact": no finding.
+#pragma once
+
+#include <optional>
+#include <string>
+#include <string_view>
+
+#include "core/model.h"
+
+namespace pchc::rules {
+
+namespace fact {
+
+// --- Storage devices (Component category Storage; one component per physical disk) ------
+inline constexpr const wchar_t* kDiskMediaType = L"disk.media_type";  // text: HDD, SSD, NVMe
+inline constexpr const wchar_t* kDiskTemperatureC = L"disk.temperature_c";
+inline constexpr const wchar_t* kSmartOverallPassed = L"smart.overall_passed";  // bool
+
+// NVMe SMART / Health Information log (NVM Express base spec, log page 02h).
+inline constexpr const wchar_t* kNvmeCriticalWarning = L"nvme.critical_warning";  // int, bit field
+inline constexpr const wchar_t* kNvmePercentageUsed = L"nvme.percentage_used";    // int, percent
+inline constexpr const wchar_t* kNvmeAvailableSparePct = L"nvme.available_spare_pct";
+inline constexpr const wchar_t* kNvmeSpareThresholdPct = L"nvme.available_spare_threshold_pct";
+inline constexpr const wchar_t* kNvmeMediaErrors = L"nvme.media_errors";  // int, cumulative
+inline constexpr const wchar_t* kNvmeWarningTempC = L"nvme.warning_temp_c";    // from Identify
+inline constexpr const wchar_t* kNvmeCriticalTempC = L"nvme.critical_temp_c";  // from Identify
+
+// ATA SMART attributes (raw values; vendors differ in encoding, only these well-known
+// counters are interpreted).
+inline constexpr const wchar_t* kAtaReallocatedSectors = L"ata.reallocated_sectors";      // ID 5
+inline constexpr const wchar_t* kAtaReportedUncorrectable = L"ata.reported_uncorrectable";  // ID 187
+inline constexpr const wchar_t* kAtaPendingSectors = L"ata.pending_sectors";              // ID 197
+inline constexpr const wchar_t* kAtaOfflineUncorrectable = L"ata.offline_uncorrectable";  // ID 198
+inline constexpr const wchar_t* kAtaCrcErrors = L"ata.crc_errors";                        // ID 199
+// Names of attributes whose normalized value is at or below the drive's own threshold
+// (comma separated; empty text means none).
+inline constexpr const wchar_t* kAtaFailingAttributes = L"ata.failing_attributes";
+
+// --- Volumes (Component category Storage, one per mounted volume) ------------------------
+inline constexpr const wchar_t* kVolumeFreePct = L"volume.free_pct";
+inline constexpr const wchar_t* kVolumeFreeBytes = L"volume.free_bytes";
+
+// --- Memory (Component category Memory) --------------------------------------------------
+inline constexpr const wchar_t* kMemCommitPct = L"memory.commit_pct";  // commit charge / limit
+inline constexpr const wchar_t* kMemRatedMhz = L"memory.rated_mhz";            // SMBIOS type 17 Speed
+inline constexpr const wchar_t* kMemConfiguredMhz = L"memory.configured_mhz";  // Configured Memory Speed
+inline constexpr const wchar_t* kMemDiagnosticErrors = L"memory.diagnostic_errors";  // int, last test
+
+// --- Processor ---------------------------------------------------------------------------
+inline constexpr const wchar_t* kCpuThermalThrottling = L"cpu.thermal_throttling_observed";  // bool
+
+// --- Event history (Component id "events", category Stability) ---------------------------
+// Counts of events inside the scanned window.
+inline constexpr const wchar_t* kEventsWindowDays = L"events.window_days";
+inline constexpr const wchar_t* kEventsWhea = L"events.whea_hardware_errors";
+inline constexpr const wchar_t* kEventsBugchecks = L"events.bugchecks";
+inline constexpr const wchar_t* kEventsUnexpectedShutdowns = L"events.unexpected_shutdowns";
+inline constexpr const wchar_t* kEventsDiskErrors = L"events.disk_errors";
+inline constexpr const wchar_t* kEventsFsCorruption = L"events.filesystem_corruption";
+inline constexpr const wchar_t* kEventsGpuResets = L"events.gpu_driver_resets";
+
+// --- Battery (Component category Battery) ------------------------------------------------
+inline constexpr const wchar_t* kBatteryDesignMwh = L"battery.design_capacity_mwh";
+inline constexpr const wchar_t* kBatteryFullMwh = L"battery.full_charge_capacity_mwh";
+
+// --- Graphics ----------------------------------------------------------------------------
+inline constexpr const wchar_t* kGpuPcieWidth = L"gpu.pcie_link_width";
+inline constexpr const wchar_t* kGpuPcieMaxWidth = L"gpu.pcie_max_link_width";
+
+// --- OS integrity, security, configuration -----------------------------------------------
+inline constexpr const wchar_t* kOsPendingReboot = L"os.pending_reboot";  // bool
+inline constexpr const wchar_t* kOsComponentStoreCorrupt = L"os.component_store_corrupt";  // bool
+inline constexpr const wchar_t* kSecDefenderRealtime = L"security.defender_realtime";  // bool
+inline constexpr const wchar_t* kSecFirewallAllProfiles = L"security.firewall_all_profiles";  // bool
+inline constexpr const wchar_t* kSecSecureBoot = L"security.secure_boot";  // bool
+inline constexpr const wchar_t* kPowerPlanGuid = L"power.plan_guid";       // text, lower-case GUID
+inline constexpr const wchar_t* kPowerPlanName = L"power.plan_name";       // text, display only
+inline constexpr const wchar_t* kPowerOnAc = L"power.on_ac";               // bool
+inline constexpr const wchar_t* kBiosAgeYears = L"bios.age_years";         // number
+
+}  // namespace fact
+
+enum class FactState { Missing, Unavailable, Present };
+
+template <class T>
+struct Fact {
+    FactState state = FactState::Missing;
+    T value{};
+    std::wstring reason;                // Set when Unavailable.
+    const Property* property = nullptr;  // The source property, for evidence.
+
+    bool present() const { return state == FactState::Present; }
+    bool unavailable() const { return state == FactState::Unavailable; }
+};
+
+// Typed, read-only access to one component's properties.
+class Facts {
+public:
+    explicit Facts(const Component& component) : component_(component) {}
+
+    const Component& component() const { return component_; }
+
+    Fact<double> number(std::wstring_view key) const;  // Accepts integer and floating point values.
+    Fact<bool> flag(std::wstring_view key) const;
+    Fact<std::wstring> text(std::wstring_view key) const;
+
+private:
+    const Property* find(std::wstring_view key) const;
+    const Component& component_;
+};
+
+// "key = value unit", attributed to the interface the collector named.
+Evidence evidenceOf(const Property& property);
+
+}  // namespace pchc::rules
