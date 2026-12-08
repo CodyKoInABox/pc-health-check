@@ -15,6 +15,11 @@
 
 namespace pchc::platform {
 
+// Every RegKey error for a key or value that does not exist ends with this text, so callers
+// can tell "not set" apart from "could not be read".
+inline constexpr std::wstring_view kRegistryMissing = L"does not exist";
+inline bool isRegistryMissing(std::wstring_view reason) { return reason.ends_with(kRegistryMissing); }
+
 enum class RegHive { LocalMachine, CurrentUser, ClassesRoot, Users };
 
 // Which registry view to read on 64-bit Windows. Wow64_64 (default) is the real 64-bit
