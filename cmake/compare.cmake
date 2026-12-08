@@ -10,5 +10,6 @@ target_sources(pchc_core PRIVATE
 if(TARGET pchc_core_tests)
     target_sources(pchc_core_tests PRIVATE
         tests/json_value_tests.cpp
-        tests/report_reader_tests.cpp)
+        tests/report_reader_tests.cpp
+        tests/diff_tests.cpp)
 endif()
