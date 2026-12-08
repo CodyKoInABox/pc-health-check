@@ -8,6 +8,7 @@
 #include "app/version.h"
 #include "core/export/timefmt.h"
 #include "platform/files.h"
+#include "platform/win_error.h"
 
 namespace pchc::ui {
 namespace {
@@ -108,7 +109,7 @@ bool saveReport(HWND owner, const Report& report, std::optional<ReportFormat> on
     const DWORD error = platform::writeFileAtomically(path, bytes);
     if (error != 0) {
         const std::wstring message = L"The report could not be saved to:\n" + path + L"\n\n" +
-                                     platform::systemErrorMessage(error);
+                                     platform::win32ErrorMessage(error);
         MessageBoxW(owner, message.c_str(), PCHC_PRODUCT_WNAME, MB_OK | MB_ICONERROR);
         return false;
     }

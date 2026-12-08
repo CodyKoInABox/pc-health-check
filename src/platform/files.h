@@ -16,7 +16,4 @@ std::wstring computerName();
 // success or the Win32 error code.
 DWORD writeFileAtomically(const std::wstring& path, std::string_view bytes);
 
-// "Access is denied." style text for a Win32 error code, without the trailing newline.
-std::wstring systemErrorMessage(DWORD error);
-
 }  // namespace pchc::platform
