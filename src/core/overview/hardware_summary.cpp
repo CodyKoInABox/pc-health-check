@@ -1,6 +1,7 @@
 #include "core/overview/hardware_summary.h"
 
 #include <algorithm>
+#include <cmath>
 
 #include "core/format.h"
 #include "core/text.h"
@@ -89,7 +90,14 @@ MemorySummary summarizeMemory(const MemoryRaw& raw) {
         m.usableGiB = bytesToGiB(raw.status->totalPhysicalBytes);
         m.availableGiB = bytesToGiB(raw.status->availablePhysicalBytes);
         m.loadPercent = static_cast<std::int64_t>(raw.status->loadPercent);
+        if (raw.status->commitLimitBytes > 0 && raw.status->commitAvailableBytes <= raw.status->commitLimitBytes) {
+            const double used = static_cast<double>(raw.status->commitLimitBytes - raw.status->commitAvailableBytes);
+            m.commitPercent = std::round(used / static_cast<double>(raw.status->commitLimitBytes) * 1000.0) / 10.0;
+        } else {
+            m.commitPercent = Result<double>::fail(L"Windows reported no usable commit limit");
+        }
     } else {
+        m.commitPercent = Result<double>::fail(raw.status.error());
         m.usableGiB = m.availableGiB = Result<double>::fail(raw.status.error());
         m.loadPercent = Result<std::int64_t>::fail(raw.status.error());
     }
@@ -99,6 +107,7 @@ MemorySummary summarizeMemory(const MemoryRaw& raw) {
     m.slotsTotal = m.slotsPopulated = Result<std::int64_t>::fail(noSmbios);
     m.type = m.speed = Result<std::wstring>::fail(noSmbios);
     m.ecc = Result<bool>::fail(noSmbios);
+    m.ratedMTs = m.configuredMTs = Result<std::int64_t>::fail(noSmbios);
     if (!raw.smbios) return m;
 
     const auto devices = memoryDevices(*raw.smbios);
@@ -109,6 +118,7 @@ MemorySummary summarizeMemory(const MemoryRaw& raw) {
         m.slotsTotal = m.slotsPopulated = Result<std::int64_t>::fail(why);
         m.type = m.speed = Result<std::wstring>::fail(why);
         m.ecc = Result<bool>::fail(why);
+        m.ratedMTs = m.configuredMTs = Result<std::int64_t>::fail(why);
         return m;
     }
 
@@ -151,8 +161,30 @@ MemorySummary summarizeMemory(const MemoryRaw& raw) {
         const std::wstring why = L"no populated memory module reported by the firmware";
         m.type = m.speed = Result<std::wstring>::fail(why);
         m.ecc = Result<bool>::fail(why);
+        m.ratedMTs = m.configuredMTs = Result<std::int64_t>::fail(why);
         return m;
     }
+
+    // The slowest module sets the pace, so compare the slowest rated with the slowest running
+    // speed. If any module does not report the figure, say so instead of using a partial one.
+    auto slowest = [&](auto member, const wchar_t* what) {
+        std::int64_t best = 0;
+        std::size_t missing = 0;
+        for (const SmbiosMemoryDevice* d : populated) {
+            const auto& v = d->*member;
+            if (!v || *v == 0) {
+                ++missing;
+            } else if (best == 0 || static_cast<std::int64_t>(*v) < best) {
+                best = static_cast<std::int64_t>(*v);
+            }
+        }
+        if (missing > 0 || best == 0)
+            return Result<std::int64_t>::fail(std::wstring(what) + L" is not reported by " + std::to_wstring(missing) +
+                                              L" of " + std::to_wstring(populated.size()) + L" populated module(s)");
+        return Result<std::int64_t>(best);
+    };
+    m.ratedMTs = slowest(&SmbiosMemoryDevice::speedMTs, L"The rated speed");
+    m.configuredMTs = slowest(&SmbiosMemoryDevice::configuredSpeedMTs, L"The configured speed");
     if (types.empty()) m.type = Result<std::wstring>::fail(L"the firmware does not report the memory type");
     else m.type = types.size() == 1 ? types[0] : L"Mixed: " + joinAnd(types);
     if (speeds.empty()) m.speed = Result<std::wstring>::fail(L"the firmware does not report the memory speed");

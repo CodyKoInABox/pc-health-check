@@ -44,6 +44,9 @@ struct MemoryStatus {
     std::uint64_t totalPhysicalBytes = 0;  // What Windows can use (installed minus hardware-reserved).
     std::uint64_t availablePhysicalBytes = 0;
     std::uint32_t loadPercent = 0;
+    // Commit limit (RAM + page files) and how much of it is still free, from GlobalMemoryStatusEx.
+    std::uint64_t commitLimitBytes = 0;
+    std::uint64_t commitAvailableBytes = 0;
 };
 
 struct MemoryRaw {
@@ -60,6 +63,10 @@ struct MemorySummary {
     Result<std::wstring> type;    // "DDR4"
     Result<std::wstring> speed;   // "3200 MT/s"
     Result<bool> ecc;
+    // Facts for the rules engine (memory.commit_pct, memory.rated_mhz, memory.configured_mhz).
+    Result<double> commitPercent;          // Commit charge as a share of the commit limit, one decimal.
+    Result<std::int64_t> ratedMTs;         // Slowest rated speed among the populated modules.
+    Result<std::int64_t> configuredMTs;    // Slowest speed the modules actually run at.
 };
 
 MemorySummary summarizeMemory(const MemoryRaw& raw);

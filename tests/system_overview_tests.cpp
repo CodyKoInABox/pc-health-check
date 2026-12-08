@@ -29,7 +29,7 @@ SystemRaw sampleRaw() {
     r.machine.registry.biosReleaseDate = std::wstring(L"08/16/2022");
     r.cpu.brand = std::wstring(L"Contoso Core 9");
     r.cpu.topology = CpuTopology{1, 8, 16, 0, 0};
-    r.memory.status = MemoryStatus{17163091968ull, 8581545984ull, 50};
+    r.memory.status = MemoryStatus{17163091968ull, 8581545984ull, 50, 32ull << 30, 16ull << 30};
     r.firmwareMode = FirmwareMode::Uefi;
     r.uefiSecureBootEnabled = std::int64_t{1};
     r.tpm = TpmInfo{true, 2};

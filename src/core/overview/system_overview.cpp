@@ -178,6 +178,9 @@ SystemOverview buildSystemOverview(const SystemRaw& raw) {
                        prop(L"memory.slots_populated", mem.slotsPopulated, smbiosMem),
                        prop(L"memory.type", mem.type, smbiosMem),
                        prop(L"memory.speed", mem.speed, smbiosMem),
+                       prop(L"memory.rated_mhz", mem.ratedMTs, smbiosMem, L"MT/s"),
+                       prop(L"memory.configured_mhz", mem.configuredMTs, smbiosMem, L"MT/s"),
+                       prop(L"memory.commit_pct", mem.commitPercent, kMemApi, L"%"),
                        prop(L"memory.ecc", mem.ecc, smbiosMem)};
     out.components.push_back(std::move(memC));
 

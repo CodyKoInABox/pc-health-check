@@ -91,7 +91,8 @@ Result<overview::MemoryStatus> memoryStatus() {
     MEMORYSTATUSEX m{};
     m.dwLength = sizeof m;
     if (!GlobalMemoryStatusEx(&m)) return Result<overview::MemoryStatus>::fail(L"GlobalMemoryStatusEx: " + win32ErrorMessage(GetLastError()));
-    return overview::MemoryStatus{m.ullTotalPhys, m.ullAvailPhys, m.dwMemoryLoad};
+    // ullTotalPageFile is the commit limit (RAM plus page files), ullAvailPageFile what is left of it.
+    return overview::MemoryStatus{m.ullTotalPhys, m.ullAvailPhys, m.dwMemoryLoad, m.ullTotalPageFile, m.ullAvailPageFile};
 }
 
 Result<overview::TpmInfo> tpmInfo() {

@@ -100,13 +100,27 @@ TEST_CASE("CPU: a clock of 0 MHz is not a clock") {
 
 TEST_CASE("Memory: OS numbers and SMBIOS inventory") {
     MemoryRaw raw;
-    raw.status = MemoryStatus{17163091968ull, 8581545984ull, 50};
+    raw.status = MemoryStatus{17163091968ull, 8581545984ull, 50, 40ull << 30, 10ull << 30};
     raw.smbios = tableOf({memArray(4), dimm(8192, 0x1A, 3200, 3200), dimm(8192, 0x1A, 3200, 3000), dimm(0, 0x02, 0, 0), dimm(0, 0x02, 0, 0)});
     const MemorySummary m = summarizeMemory(raw);
     CHECK(*m.usableGiB == 16.0 && *m.availableGiB == 8.0 && *m.loadPercent == 50);
     CHECK(*m.installedGiB == 16.0 && *m.slotsTotal == 4 && *m.slotsPopulated == 2);
     CHECK(*m.type == L"DDR4" && *m.speed == L"3200 and 3000 MT/s (mixed)");
     CHECK(m.ecc && *m.ecc == false);
+    CHECK(*m.commitPercent == 75.0);          // 30 of 40 GiB committed.
+    CHECK(*m.ratedMTs == 3200 && *m.configuredMTs == 3000);  // Slowest module sets the pace.
+}
+
+TEST_CASE("Memory: rated/configured speed facts are all-or-nothing and commit needs a limit") {
+    MemoryRaw raw;
+    raw.status = MemoryStatus{8ull << 30, 4ull << 30, 40, 0, 0};
+    raw.smbios = tableOf({dimm(8192, 0x1A, 3200, 0), dimm(8192, 0x1A, 3200, 3200)});  // One module lacks the configured speed.
+    const MemorySummary m = summarizeMemory(raw);
+    CHECK(*m.ratedMTs == 3200);
+    CHECK(!m.configuredMTs && m.configuredMTs.error().find(L"1 of 2") != std::wstring::npos);
+    CHECK(!m.commitPercent && m.commitPercent.error().find(L"commit limit") != std::wstring::npos);
+    raw.status = MemoryStatus{8ull << 30, 4ull << 30, 40, 10, 20};  // Available above the limit: inconsistent.
+    CHECK(!summarizeMemory(raw).commitPercent);
 }
 
 TEST_CASE("Memory: ECC, mixed types and unknown module sizes") {
@@ -125,7 +139,7 @@ TEST_CASE("Memory: ECC, mixed types and unknown module sizes") {
 
 TEST_CASE("Memory: SMBIOS unreadable or empty leaves every inventory field unavailable") {
     MemoryRaw raw;
-    raw.status = MemoryStatus{8ull << 30, 4ull << 30, 40};
+    raw.status = MemoryStatus{8ull << 30, 4ull << 30, 40, 0, 0};
     raw.smbios = Result<SmbiosTable>::fail(L"firmware table unreadable");
     MemorySummary m = summarizeMemory(raw);
     CHECK(*m.usableGiB == 8.0);

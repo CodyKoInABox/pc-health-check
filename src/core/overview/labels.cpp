@@ -48,6 +48,9 @@ constexpr Label kLabels[] = {
     {L"memory.slots_total", L"Slots"},
     {L"memory.slots_populated", L"Slots in use"},
     {L"memory.type", L"Type"},
+    {L"memory.rated_mhz", L"Rated speed (slowest module)"},
+    {L"memory.configured_mhz", L"Running speed (slowest module)"},
+    {L"memory.commit_pct", L"Commit charge"},
     {L"memory.speed", L"Speed"},
     {L"memory.ecc", L"Error correction (ECC)"},
 };
