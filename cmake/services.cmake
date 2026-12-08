@@ -14,3 +14,7 @@ if(TARGET pchc_core_tests)
         tests/services_report_tests.cpp
         tests/services_rules_tests.cpp)
 endif()
+
+if(TARGET pchc_platform)
+    target_sources(pchc_platform PRIVATE src/platform/services.cpp)
+endif()

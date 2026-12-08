@@ -49,7 +49,7 @@ void addService(Builder& b, const ServiceSnapshot& s) {
         return;
     }
     b.add(fact::kSvcStartType, Value{startTypeLabel(*s.config)}, kSrcConfig);
-    if (s.state == RunState::Stopped && s.win32ExitCode != 0) {
+    if (s.state == RunState::Stopped && s.win32ExitCode != 0 && s.win32ExitCode != kExitNeverStarted) {
         b.add(fact::kSvcExitCode, Value{std::int64_t{s.win32ExitCode}}, kSrcEnum);
         if (!s.exitText.empty()) b.add(L"service.exit_text", Value{s.exitText}, kSrcEnum);
         if (s.specificExitCode != 0) b.add(L"service.specific_exit_code", Value{std::int64_t{s.specificExitCode}}, kSrcEnum);
