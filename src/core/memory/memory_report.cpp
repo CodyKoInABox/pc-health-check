@@ -109,7 +109,10 @@ void addModulesAndLayout(const MemoryRaw& raw, MemoryReport& out) {
     if (slots == 0) slots = static_cast<unsigned>(devices.size());
 
     auto& p = layout.properties;
-    p.push_back(prop(L"memory.modules_installed", static_cast<std::int64_t>(populated.size()), kSmbios17));
+    p.push_back(prop(L"memory.modules_installed",
+                     devices.empty() ? Value(Unavailable{L"the SMBIOS table has no memory device structures"})
+                                     : Value(static_cast<std::int64_t>(populated.size())),
+                     kSmbios17));
     p.push_back(prop(L"memory.slots_total", slots ? Value(static_cast<std::int64_t>(std::max<std::size_t>(slots, populated.size())))
                                                    : Value(Unavailable{L"not reported by the firmware"}),
                      kSmbios16));
@@ -170,8 +173,12 @@ void addCommitAndPageFile(const MemoryRaw& raw, MemoryReport& out) {
         const auto& pi = *raw.performance;
         p.push_back(prop(L"memory.commit_used_gib", gib(pi.commitTotalBytes), kPerfInfo, L"GiB"));
         p.push_back(prop(L"memory.commit_limit_gib", gib(pi.commitLimitBytes), kPerfInfo, L"GiB"));
-        p.push_back(prop(L"memory.commit_peak_gib", gib(pi.commitPeakBytes), kPerfInfo, L"GiB"));
-        if (pi.commitLimitBytes > 0) {
+        // A peak below the current charge means the system does not track it (seen under Wine).
+        const bool peakValid = pi.commitPeakBytes >= pi.commitTotalBytes && pi.commitPeakBytes > 0;
+        p.push_back(prop(L"memory.commit_peak_gib",
+                         peakValid ? gib(pi.commitPeakBytes) : Value(Unavailable{L"the reported peak is below the current charge, so it is not tracked here"}),
+                         kPerfInfo, L"GiB"));
+        if (peakValid && pi.commitLimitBytes > 0) {
             const double peakPct = std::round(1000.0 * static_cast<double>(pi.commitPeakBytes) / static_cast<double>(pi.commitLimitBytes)) / 10.0;
             p.push_back(prop(L"memory.commit_peak_pct", peakPct, kPerfInfo, L"%"));
             if (peakPct >= rules::threshold::kCommitPctPossible)
@@ -238,8 +245,10 @@ void addCommitAndPageFile(const MemoryRaw& raw, MemoryReport& out) {
     } else {
         std::wstring text;
         for (const auto& u : *raw.pageFileUsage)
-            text += (text.empty() ? L"" : L"; ") + u.path + L": " + std::to_wstring(u.currentMB) + L" of " +
-                    std::to_wstring(u.allocatedMB) + L" MB in use (peak " + std::to_wstring(u.peakMB) + L" MB)";
+            text += (text.empty() ? L"" : L"; ") + u.path + L": " +
+                    (u.allocatedMB == 0 ? std::wstring(L"size not reported")
+                                        : std::to_wstring(u.currentMB) + L" of " + std::to_wstring(u.allocatedMB) +
+                                              L" MB in use (peak " + std::to_wstring(u.peakMB) + L" MB)");
         p.push_back(prop(L"memory.pagefile_usage", text, kPageUsage));
     }
     out.components.push_back(std::move(c));

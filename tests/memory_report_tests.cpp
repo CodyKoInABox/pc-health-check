@@ -153,6 +153,18 @@ TEST_CASE("memory report: diagnostic results feed the rule, failures without cou
           std::wstring::npos);
 }
 
+TEST_CASE("memory report: values the system does not track are not shown as zero") {
+    MemoryRaw raw = desktop();
+    raw.performance = PerformanceInfo{16 * kGiB, 4 * kGiB, 16 * kGiB, 0};  // No peak tracking.
+    raw.pageFileUsage = std::vector<PageFileUsage>{{L"c:\\pagefile.sys", 0, 0, 0}};
+    raw.smbios->devices.clear();
+    const MemoryReport r = buildMemoryReport(raw);
+    const Component* c = component(r, L"memory/commit");
+    CHECK(!isAvailable(*value(*c, L"memory.commit_peak_gib")) && value(*c, L"memory.commit_peak_pct") == nullptr);
+    CHECK(formatValue(*value(*c, L"memory.pagefile_usage")) == L"c:\\pagefile.sys: size not reported");
+    CHECK(!isAvailable(*value(*component(r, L"memory/layout"), L"memory.modules_installed")));
+}
+
 TEST_CASE("memory report: read failures keep their reasons") {
     MemoryRaw raw;
     raw.smbios = Result<SmbiosMemory>::fail(L"no SMBIOS");
