@@ -16,7 +16,8 @@ if(TARGET pchc_core_tests)
         tests/machine_identity_tests.cpp
         tests/hardware_summary_tests.cpp
         tests/system_overview_tests.cpp
-        tests/labels_tests.cpp)
+        tests/labels_tests.cpp
+        tests/system_overview_rules_tests.cpp)
 endif()
 
 if(TARGET pchc_platform)
