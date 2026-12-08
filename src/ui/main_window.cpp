@@ -23,6 +23,7 @@
 #include "platform/files.h"
 #include "ui/list_view.h"
 #include "ui/report_save.h"
+#include "ui/stability_list.h"
 #include "ui/status_icons.h"
 
 namespace pchc::ui {
@@ -207,7 +208,8 @@ void MainWindow::createChildren() {
         lists_[t] = createReportList(hwnd_, kIdListBase + static_cast<int>(t),
                                      {{L"Component", 110}, {L"Property", 165}, {L"Value", 270}, {L"Source", 150}}, dpi_);
     }
-    for (int t : {kHardware, kStorage, kStability, kOsSecurity}) {
+    lists_[kStability] = createStabilityList(hwnd_, kIdListBase + static_cast<int>(kStability), dpi_);
+    for (int t : {kHardware, kStorage, kOsSecurity}) {
         lists_[t] = createReportList(hwnd_, kIdListBase + static_cast<int>(t),
                                      {{L"Component", 160}, {L"Property", 160}, {L"Value", 170}, {L"Source", 190}},
                                      dpi_);
@@ -253,7 +255,7 @@ void MainWindow::updateFonts() {
 
 void MainWindow::updateIcons() {
     HIMAGELIST fresh = createStatusImageList(dpi_);
-    for (int t : {kSummary, kFindings, kLog}) ListView_SetImageList(lists_[t], fresh, LVSIL_SMALL);
+    for (int t : {kSummary, kFindings, kStability, kLog}) ListView_SetImageList(lists_[t], fresh, LVSIL_SMALL);
     ListView_SetImageList(sections_, fresh, LVSIL_SMALL);
     if (icons_) ImageList_Destroy(icons_);
     icons_ = fresh;
@@ -319,9 +321,9 @@ void MainWindow::layout() {
     const int pageW = page.right - page.left;
     const int pageH = page.bottom - page.top;
 
-    // The Summary and Findings tabs share a details pane along the bottom.
+    // The Summary, Findings and Stability tabs share a details pane along the bottom.
     const int tab = TabCtrl_GetCurSel(tabs_);
-    const bool hasDetails = tab == kSummary || tab == kFindings;
+    const bool hasDetails = tab == kSummary || tab == kFindings || tab == kStability;
     const int detailsH = hasDetails ? std::clamp(pageH * 3 / 10, scale(90), scale(220)) : 0;
     const int paneGap = hasDetails ? scale(6) : 0;
     const int topH = pageH - detailsH - paneGap;
@@ -431,9 +433,12 @@ void MainWindow::paintStrip(HDC dc) {
 }
 
 void MainWindow::showTab(int tab) {
+    const bool leavingStability = tab != kStability && IsWindowVisible(lists_[kStability]);
     for (int i = 0; i < kTabCount; ++i) ShowWindow(lists_[i], i == tab ? SW_SHOW : SW_HIDE);
     ShowWindow(sections_, tab == kSummary ? SW_SHOW : SW_HIDE);
-    ShowWindow(details_, tab == kSummary || tab == kFindings ? SW_SHOW : SW_HIDE);
+    ShowWindow(details_, tab == kSummary || tab == kFindings || tab == kStability ? SW_SHOW : SW_HIDE);
+    if (tab == kStability) showDetails(stabilityDetailsHint());
+    else if (leavingStability) showDetails(kDetailsHint);
     TabCtrl_SetCurSel(tabs_, tab);
     layout();
 }
@@ -720,6 +725,10 @@ void MainWindow::onSelectionChanged(HWND list, int item) {
         showDetails(section.title + L" (" + std::to_wstring(section.items.size()) + L")\r\n\r\n" + section.meaning);
         return;
     }
+    if (list == lists_[kStability] && report_) {
+        showDetails(describeStabilityRow(*report_, row.lParam));
+        return;
+    }
     if ((list == sections_ || list == lists_[kFindings]) && report_ && row.lParam >= 0 &&
         static_cast<std::size_t>(row.lParam) < report_->findings.size())
         showDetails(describeFinding(report_->findings[static_cast<std::size_t>(row.lParam)]));
@@ -757,15 +766,17 @@ void MainWindow::populate(const Report& report) {
                statusIcon(f.status), static_cast<LPARAM>(i));
     }
 
+    populateStabilityList(lists_[kStability], report);
     for (const Component& c : report.components) {
-        HWND list = lists_[tabFor(c)];
+        const Tab tab = tabFor(c);
+        if (tab == kStability) continue;  // The Stability tab has its own event view.
         for (const Property& p : c.properties) {
             std::wstring value = formatValue(p.value);
             if (const auto* u = std::get_if<Unavailable>(&p.value); u && !u->reason.empty())
                 value += L" (" + u->reason + L")";
             else if (!p.unit.empty())
                 value += L" " + p.unit;
-            addRow(list, {c.name, std::wstring(overview::propertyLabel(p.key)), value, p.source});
+            addRow(lists_[tab], {c.name, std::wstring(overview::propertyLabel(p.key)), value, p.source});
         }
     }
 

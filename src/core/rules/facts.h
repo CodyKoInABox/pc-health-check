@@ -63,12 +63,19 @@ inline constexpr const wchar_t* kCpuPerformanceLimitPct = L"cpu.performance_limi
 // --- Event history (Component id "events", category Stability) ---------------------------
 // Counts of events inside the scanned window.
 inline constexpr const wchar_t* kEventsWindowDays = L"events.window_days";
-inline constexpr const wchar_t* kEventsWhea = L"events.whea_hardware_errors";
+inline constexpr const wchar_t* kEventsWhea = L"events.whea_hardware_errors";  // Fatal / uncorrected only.
+inline constexpr const wchar_t* kEventsWheaCorrected = L"events.whea_corrected_errors";
 inline constexpr const wchar_t* kEventsBugchecks = L"events.bugchecks";
 inline constexpr const wchar_t* kEventsUnexpectedShutdowns = L"events.unexpected_shutdowns";
 inline constexpr const wchar_t* kEventsDiskErrors = L"events.disk_errors";
 inline constexpr const wchar_t* kEventsFsCorruption = L"events.filesystem_corruption";
 inline constexpr const wchar_t* kEventsGpuResets = L"events.gpu_driver_resets";
+inline constexpr const wchar_t* kEventsAppCrashes = L"events.app_crashes";
+inline constexpr const wchar_t* kEventsAppHangs = L"events.app_hangs";
+// Reliability Monitor's latest system stability index (1.0 - 10.0, Windows' own score).
+inline constexpr const wchar_t* kEventsReliabilityIndex = L"events.reliability_index";
+// Optional details for any count key K above: K.count_90d (int), K.first_seen / K.last_seen
+// (text), K.recent.N (text, one record each). Rules show them as evidence.
 
 // --- Battery (Component category Battery) ------------------------------------------------
 inline constexpr const wchar_t* kBatteryDesignMwh = L"battery.design_capacity_mwh";
