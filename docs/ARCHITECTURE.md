@@ -328,7 +328,7 @@ Each PR is one concern, builds on both toolchains and keeps host tests green.
     keys, Startup folders, logon tasks), display refresh rate and scaling, Game Mode / GPU
     scheduling / visual effects, NVMe PCIe links, very old firmware, small fixed page file,
     Bottlenecks summary section, Configuration tab. Services (`docs/SERVICES.md`) and network
-    adapter errors have their own collectors.
+    adapter errors (`docs/NETWORK.md`) have their own collectors.
 17. **Compare reports** (done): File > Open / Compare, a Compare window, HTML/text export and
     `--compare a.json b.json --out diff.html`; see [COMPARE.md](COMPARE.md).
 18. **Opt-in active tests** (done, see `docs/ACTIVE-TESTS.md`): Tools > Active Tests window
