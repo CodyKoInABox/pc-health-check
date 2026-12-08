@@ -174,7 +174,8 @@ TEST_CASE("power: charge cycles are info from 500, possible from 1000, quiet whe
     CHECK(find(cycles(499), L"battery.cycle-count")->status == Status::Ok);
     CHECK(find(cycles(500), L"battery.cycle-count")->status == Status::Info);
     CHECK(find(cycles(999), L"battery.cycle-count")->status == Status::Info);
-    const Finding* many = find(cycles(1000), L"battery.cycle-count");
+    const auto thousand = cycles(1000);
+    const Finding* many = find(thousand, L"battery.cycle-count");
     CHECK(many && many->status == Status::Possible && many->tags.has(Tag::Wear));
     CHECK(many && many->explanation.find(L"rule of thumb") != std::wstring::npos);
     CHECK(find(cycles(0), L"battery.cycle-count") == nullptr);
@@ -217,7 +218,8 @@ TEST_CASE("power: a processor cap on mains power is possible; 100 percent is fin
         return evaluate(powerSettingsComponent(s));
     };
     CHECK(find(cap(100), L"power.cpu-max-state")->status == Status::Ok);
-    const Finding* f = find(cap(80), L"power.cpu-max-state");
+    const auto capped = cap(80);
+    const Finding* f = find(capped, L"power.cpu-max-state");
     CHECK(f && f->status == Status::Possible && f->tags.has(Tag::Bottleneck) && f->title.find(L"80 %") != std::wstring::npos);
     CHECK(f && !f->recommendation.empty());
 }
@@ -229,7 +231,8 @@ TEST_CASE("power: Fast Startup is info only when on") {
         s.fastStartup = on;
         return evaluate(powerSettingsComponent(s));
     };
-    const Finding* f = find(fs(true), L"power.fast-startup");
+    const auto on = fs(true);
+    const Finding* f = find(on, L"power.fast-startup");
     CHECK(f && f->status == Status::Info);
     CHECK(find(fs(false), L"power.fast-startup") == nullptr);
 }
