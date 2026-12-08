@@ -81,3 +81,18 @@ TEST_CASE("devices view: the details text explains the finding and lists every f
     CHECK(describeDevice(dev(L"devices/2", L"Fine", L"Net")).find(L"OK: Windows reports no problem") != std::wstring::npos);
     CHECK(d.find(L"\r\nProblem: ") == d.rfind(L"\r\nProblem: "));  // The finding is not repeated in a summary line.
 }
+
+TEST_CASE("devices view: the roll-up belongs to the Devices tab and becomes a line of text") {
+    Component s = component(Category::Configuration, L"Devices and drivers",
+                            {{L"devices.total", i(312)}, {L"devices.problem_count", i(2)},
+                             {L"devices.signature_check", t(L"Driver signatures read from Windows")}});
+    s.id = L"devices/summary";
+    CHECK(isDevicesTabComponent(s) && !isDeviceComponent(s));
+    CHECK(isDevicesTabComponent(dev(L"devices/1", L"X", L"Net")));
+    CHECK(summaryText(report({s})) == L"312 devices checked, 2 with problems. Driver signatures read from Windows.");
+
+    s.properties = {{L"devices.total", std::int64_t{1}, L"", L""}, {L"devices.problem_count", std::int64_t{0}, L"", L""},
+                    {L"devices.signature_check", Value{Unavailable{L"WMI is not available"}}, L"", L""}};
+    CHECK(summaryText(report({s})) == L"1 device checked, none with problems. Driver signatures could not be read: WMI is not available");
+    CHECK(summaryText(report({dev(L"devices/1", L"X", L"Net")})).empty());
+}

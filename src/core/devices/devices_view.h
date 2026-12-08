@@ -37,6 +37,14 @@ bool isDeviceComponent(const Component& c);
 // Details pane text: the device's findings in plain language, then its facts with sources.
 std::wstring describeDevice(const Component& c);
 
+// True for every component the Devices tab owns: the devices and the roll-up. The roll-up has no
+// rows of its own; the tab shows it as a line of text (`summaryText`).
+bool isDevicesTabComponent(const Component& c);
+
+// "312 devices checked, 2 with problems. Driver signatures read from Windows." for the details
+// pane; empty when there is no roll-up. When signatures could not be read the reason is shown.
+std::wstring summaryText(const Report& report);
+
 const wchar_t* devicesDetailsHint();
 
 }  // namespace pchc::devices
