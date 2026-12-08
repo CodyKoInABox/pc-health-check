@@ -1,0 +1,118 @@
+# Rule catalogue
+
+How PC Health Check turns collected facts into findings. The rules live in
+`src/core/rules/`, are pure functions (no Windows calls, no clock) and are unit-tested on
+Linux with synthetic evidence (`tests/*_rules_tests.cpp`).
+
+## What a status means
+
+| Status | Meaning |
+|---|---|
+| **Confirmed** (shown as *Problem*) | The drive, Windows or the hardware itself reported it, or two independent sources agree. |
+| **Possible** | The evidence suggests a problem but does not prove it. Heuristic limits only ever produce *possible*, never *confirmed*. |
+| **Unavailable** | The check did not run or could not read its data. The reason is shown verbatim and nothing is claimed either way. |
+| **Ok** | Checked, and the evidence says healthy. This is a statement about the moment of the check. |
+| **Info** | A neutral fact, or a note without a verdict (for example firmware age). |
+
+Tags add a second question without adding statuses: **wear**, **maintenance**,
+**bottleneck**, **configuration**, **security**.
+
+## How a rule works
+
+1. A collector writes *facts*: properties on components with a documented key, type and unit
+   (`src/core/rules/facts.h`). A value it could not read is `Unavailable{reason}`.
+2. A rule reads only those keys. A **missing** key means "this collector does not provide it":
+   no finding. An **unavailable** key produces a *could not verify* finding with the collector's
+   reason. A value of the wrong type is treated as missing, never guessed.
+3. Every finding carries the properties it was based on as **evidence** (source and raw value).
+4. Correlation rules combine findings from different sources (for example event-log disk
+   errors plus drive-reported damage).
+5. Collector runs that were skipped, failed, cancelled or partial become *could not verify*
+   findings in their category (`coverage.collector`). Opt-in active tests that were not
+   selected are not reported as unverified.
+
+There is **no score**. A category shows the counts of its findings; the Summary tab regroups
+findings by status and tag (see below). Any future number must be a documented function of
+findings.
+
+## Thresholds
+
+All limits are in `src/core/rules/thresholds.h`, each labelled *spec* (defined by a standard or by
+the drive itself), *vendor* (typical data-sheet limits) or *heuristic* (rule of thumb, no
+authoritative limit). Highlights:
+
+- NVMe: any critical-warning bit, available spare at or below the drive's own threshold, or
+  100 % endurance used is **confirmed** (NVMe base spec). 80 % used is a heuristic early warning.
+- ATA: any non-zero reallocated, pending, offline-uncorrectable or reported-uncorrectable count
+  is **possible** (Backblaze's drive statistics, heuristic). An attribute beyond the drive's own
+  threshold is **confirmed**.
+- Temperature: the drive's own warning and critical temperatures when published; otherwise 60 C
+  for hard drives and 70 C for SSDs (vendor data sheets).
+- Free space: under 10 % is **possible**, under 1 GiB **confirmed** (heuristic).
+- Crash counts: one is **possible**, three or more **confirmed** (heuristic). WHEA hardware
+  errors are **confirmed** from the first one.
+- Battery wear is `(design - full charge) / design`, from the battery's own two figures: 20 %
+  info, 40 % possible, 60 % confirmed.
+
+## Summary tab sections
+
+Each section is a regrouping of findings, nothing more:
+
+| Section | Contents |
+|---|---|
+| Problems | Findings with status *Confirmed* |
+| Needs attention | Findings with status *Possible* |
+| Wear | Findings tagged *wear*, any status except unavailable, worst first |
+| Recommended actions | The distinct recommendations of confirmed, possible and info findings, worst first, with the subjects they apply to |
+| Could not verify | Findings with status *Unavailable* (including checks that did not complete) |
+| Working fine | Findings with status *Ok* |
+
+Selecting a category in the overview filters these sections to that category; selecting a
+finding shows its explanation, recommended action and evidence.
+
+## Adding a rule
+
+1. Add the fact key to `facts.h` (type, unit, source in the comment).
+2. Add the limit to `thresholds.h` with its source.
+3. Add a `RuleInfo` row and the rule function in the right family file.
+4. Add tests with synthetic facts for every boundary and for the unavailable case.
+5. Add the row to the table below (a test fails if a rule id is missing here).
+
+## Rules
+
+| Rule id | Category | Checks | Decision | Source |
+|---|---|---|---|---|
+| `storage.smart.overall` | Storage | Drive SMART self-assessment | Failed = confirmed problem | The drive's own overall-health verdict (ATA SMART / NVMe) |
+| `storage.nvme.critical-warning` | Storage | NVMe critical warning flags | Any of bits 0-5 set = confirmed problem | NVMe base spec, SMART / Health log (02h), Critical Warning |
+| `storage.nvme.percentage-used` | Storage | NVMe endurance used | >= 80 % possible, >= 100 % confirmed (rated endurance consumed) | NVMe base spec, Percentage Used; 80 % is a heuristic early warning |
+| `storage.nvme.available-spare` | Storage | NVMe spare capacity | Spare at or below the drive's threshold = confirmed problem | NVMe base spec, Available Spare / Available Spare Threshold |
+| `storage.nvme.media-errors` | Storage | NVMe media and data integrity errors | > 0 = possible problem | NVMe base spec, Media and Data Integrity Errors counter |
+| `storage.ata.reallocated-sectors` | Storage | Reallocated sectors | > 0 = possible problem | ATA SMART attribute 5; Backblaze drive statistics (heuristic) |
+| `storage.ata.reported-uncorrectable` | Storage | Reported uncorrectable errors | > 0 = possible problem | ATA SMART attribute 187; Backblaze drive statistics (heuristic) |
+| `storage.ata.pending-sectors` | Storage | Pending (unstable) sectors | > 0 = possible problem | ATA SMART attribute 197; Backblaze drive statistics (heuristic) |
+| `storage.ata.offline-uncorrectable` | Storage | Offline uncorrectable sectors | > 0 = possible problem | ATA SMART attribute 198; Backblaze drive statistics (heuristic) |
+| `storage.ata.crc-errors` | Storage | Interface CRC errors | > 0 = possible problem (cable or connector, not the media) | ATA SMART attribute 199 (heuristic) |
+| `storage.ata.failing-attributes` | Storage | SMART attributes beyond their threshold | Any attribute at or below its own threshold = confirmed problem | ATA SMART: normalized value vs. the drive's threshold |
+| `storage.temperature` | Storage | Drive temperature | >= drive critical temp = confirmed; >= drive warning temp (or 60 C HDD / 70 C SSD) = possible | NVMe Identify (WCTEMP/CCTEMP); vendor data sheets for the fallback limits |
+| `storage.volume.free-space` | Storage | Free space on a volume | < 10 % free = possible; < 1 GiB free = confirmed | Heuristic |
+| `memory.commit` | Memory | Commit charge | >= 90 % of the commit limit = possible | Heuristic |
+| `memory.speed-below-rated` | Memory | Memory speed vs. rated speed | Configured speed below the modules' rated speed = possible | SMBIOS type 17 (Speed vs. Configured Memory Speed) |
+| `memory.diagnostic-errors` | Memory | Windows Memory Diagnostic result | > 0 errors in the last test = confirmed problem | Windows Memory Diagnostic results (event log) |
+| `cpu.thermal-throttling` | Processor | Processor thermal throttling | Throttling observed = possible | Processor performance-limit counters |
+| `gpu.pcie-link-width` | Graphics | Graphics card PCIe link width | Current width below the card's maximum = possible | PCIe link status reported by the GPU driver |
+| `battery.wear` | Battery | Battery wear | wear = 1 - full / design; >= 20 % info, >= 40 % possible, >= 60 % confirmed | Battery's own reports; vendor service guidance (80 % rule) |
+| `stability.whea` | Stability | Hardware errors reported by Windows (WHEA) | > 0 = confirmed problem | Windows Hardware Error Architecture events (Microsoft-Windows-WHEA-Logger) |
+| `stability.bugchecks` | Stability | Blue screens (bug checks) | >= 1 possible, >= 3 confirmed | Event 1001 (BugCheck); count threshold is a heuristic |
+| `stability.unexpected-shutdowns` | Stability | Unexpected shutdowns | >= 1 possible, >= 3 confirmed | Kernel-Power 41 / EventLog 6008; count threshold is a heuristic |
+| `stability.disk-errors` | Stability | Disk errors in the event log | > 0 = possible | Disk events 7, 51, 153 and similar |
+| `stability.filesystem-corruption` | Stability | File system corruption reports | > 0 = confirmed problem | NTFS events 55 and 98 |
+| `stability.gpu-resets` | Stability | Graphics driver resets | >= 1 possible, >= 3 confirmed | Display event 4101 (TDR); count threshold is a heuristic |
+| `stability.correlation.disk-errors-and-drive-damage` | Stability | Disk errors that match drive-reported damage | Both present = confirmed problem | Two independent sources agreeing |
+| `os.pending-reboot` | OS Integrity | Pending restart | Restart pending = possible (maintenance) | Windows servicing / Windows Update pending-restart markers |
+| `os.component-store` | OS Integrity | Windows component store health | Corrupt = confirmed problem | DISM CheckHealth (read-only) |
+| `security.defender` | Security | Microsoft Defender real-time protection | Off = possible (another antivirus may be active) | Windows Security status |
+| `security.firewall` | Security | Windows Firewall | Any profile off = possible | Windows Firewall profile settings |
+| `security.secure-boot` | Security | Secure Boot | Off = possible | UEFI Secure Boot state |
+| `config.power-plan` | Configuration | Power plan on mains power | Power saver while on mains power = possible | Microsoft power scheme GUIDs |
+| `config.bios-age` | Configuration | Firmware age | >= 5 years = information (maintenance) | Heuristic; SMBIOS BIOS release date |
+| `coverage.collector` | System | A check did not complete | Skipped, failed, cancelled or partial = could not verify | The diagnosis runner's own bookkeeping |

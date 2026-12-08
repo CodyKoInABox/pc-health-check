@@ -20,5 +20,7 @@ if(TARGET pchc_core_tests)
         tests/stability_rules_tests.cpp
         tests/system_rules_tests.cpp
         tests/rules_engine_tests.cpp
-        tests/summary_tests.cpp)
+        tests/summary_tests.cpp
+        tests/rules_doc_tests.cpp)
+    target_compile_definitions(pchc_core_tests PRIVATE PCHC_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 endif()
