@@ -49,6 +49,7 @@ if(WIN32)
     add_library(pchc_platform STATIC
         src/platform/com.cpp
         src/platform/dll.cpp
+        src/platform/firmware.cpp
         src/platform/registry.cpp
         src/platform/win_error.cpp)
     target_include_directories(pchc_platform PUBLIC src)
