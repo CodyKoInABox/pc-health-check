@@ -1,6 +1,7 @@
 #include "platform/sysinfo.h"
 
 #include <bit>
+#include <cstddef>
 #include <vector>
 
 #include "platform/dll.h"
@@ -39,6 +40,13 @@ constexpr UINT32 kTbsSuccess = 0;
 constexpr UINT32 kTbsTpmNotFound = 0x8028400F;
 using TbsiGetDeviceInfo = UINT32(WINAPI*)(UINT32 size, void* info);
 
+// PROCESSOR_RELATIONSHIP.EfficiencyClass is the byte right after Flags (documented layout). Older
+// MinGW headers (the CI cross-compiler) still call it Reserved[0], so read it by position.
+BYTE efficiencyClass(const PROCESSOR_RELATIONSHIP& core) {
+    static_assert(offsetof(PROCESSOR_RELATIONSHIP, Flags) == 0, "Flags is the first member");
+    return reinterpret_cast<const BYTE*>(&core.Flags)[1];
+}
+
 }  // namespace
 
 std::int64_t nowUnixMs() {
@@ -69,7 +77,7 @@ Result<CpuTopology> cpuTopology() {
             ++t.packages;
         } else if (info->Relationship == RelationProcessorCore) {
             ++t.physicalCores;
-            classes.push_back(info->Processor.EfficiencyClass);
+            classes.push_back(efficiencyClass(info->Processor));
             for (WORD g = 0; g < info->Processor.GroupCount; ++g)
                 t.logicalProcessors += static_cast<std::uint32_t>(std::popcount(static_cast<std::uint64_t>(info->Processor.GroupMask[g].Mask)));
         }
