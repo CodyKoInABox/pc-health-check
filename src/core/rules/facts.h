@@ -57,6 +57,8 @@ inline constexpr const wchar_t* kMemDiagnosticErrors = L"memory.diagnostic_error
 
 // --- Processor ---------------------------------------------------------------------------
 inline constexpr const wchar_t* kCpuThermalThrottling = L"cpu.thermal_throttling_observed";  // bool
+// Lowest "% Performance Limit" seen while sampling (100 = not limited). Evidence for the above.
+inline constexpr const wchar_t* kCpuPerformanceLimitPct = L"cpu.performance_limit_pct";  // number, percent
 
 // --- Event history (Component id "events", category Stability) ---------------------------
 // Counts of events inside the scanned window.
