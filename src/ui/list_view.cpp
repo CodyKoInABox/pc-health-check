@@ -29,9 +29,10 @@ HWND createReportList(HWND parent, int id, std::initializer_list<Column> columns
     return list;
 }
 
-void addRow(HWND list, std::initializer_list<std::wstring> cells) {
+void addRow(HWND list, std::initializer_list<std::wstring> cells, int image) {
     LVITEMW item{};
-    item.mask = LVIF_TEXT;
+    item.mask = LVIF_TEXT | (image >= 0 ? LVIF_IMAGE : 0);
+    item.iImage = image;
     item.iItem = ListView_GetItemCount(list);
     int sub = 0;
     for (const std::wstring& text : cells) {
@@ -39,6 +40,7 @@ void addRow(HWND list, std::initializer_list<std::wstring> cells) {
         item.pszText = const_cast<wchar_t*>(text.c_str());
         if (sub == 0) {
             item.iItem = ListView_InsertItem(list, &item);
+            item.mask = LVIF_TEXT;  // Only the first cell carries the image.
         } else {
             ListView_SetItem(list, &item);
         }
