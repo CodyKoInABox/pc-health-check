@@ -18,6 +18,7 @@
 #include "core/memory/memory_report.h"
 #include "core/os/labels.h"
 #include "core/overview/labels.h"
+#include "core/power/labels.h"
 #include "core/overview/system_overview.h"
 #include "core/rules/rules.h"
 #include "core/summary.h"
@@ -59,8 +60,8 @@ constexpr bool isSectionHeader(LPARAM param) { return param <= kSectionHeaderBas
 constexpr const wchar_t kDetailsHint[] =
     L"Select a category to filter the lists, or an item to see what it means, what you can do and the evidence.";
 
-const wchar_t* const kTabTitles[] = {L"Summary", L"System",    L"Findings", L"Processor",      L"Memory", L"Hardware",
-                                     L"Storage", L"GPU",       L"Devices",  L"Stability",      L"Windows && Security", L"Log"};
+const wchar_t* const kTabTitles[] = {L"Summary", L"System",  L"Findings", L"Processor", L"Memory",    L"Hardware", L"Storage",
+                                     L"GPU",     L"Power",   L"Devices",  L"Stability", L"Windows && Security", L"Log"};
 
 HWND createChild(HWND parent, DWORD exStyle, const wchar_t* cls, const wchar_t* text, DWORD style, int id) {
     return CreateWindowExW(exStyle, cls, text, WS_CHILD | WS_VISIBLE | style, 0, 0, 0, 0, parent,
@@ -226,6 +227,9 @@ void MainWindow::createChildren() {
                                      {{L"Component", 160}, {L"Property", 160}, {L"Value", 170}, {L"Source", 190}},
                                      dpi_);
     }
+    // The Power tab's labels are long ("Processor maximum state, battery"), so Property gets the width.
+    lists_[kPower] = createReportList(hwnd_, kIdListBase + static_cast<int>(kPower),
+                                      {{L"Component", 150}, {L"Property", 230}, {L"Value", 200}, {L"Source", 240}}, dpi_);
     lists_[kLog] = createReportList(hwnd_, kIdListBase + static_cast<int>(kLog),
                                     {{L"Collector", 220}, {L"Outcome", 90}, {L"Time (ms)", 70}, {L"Details", 320}},
                                     dpi_);
@@ -764,6 +768,7 @@ bool MainWindow::tabHasDetails(int tab) {
 MainWindow::Tab MainWindow::tabFor(const Component& c) {
     if (overview::isOverviewComponent(c.id)) return kSystem;
     if (devices::isDeviceComponent(c)) return kDevices;
+    if (power::isPowerComponent(c)) return kPower;
     if (std::wstring_view(c.id).substr(0, cpu::kCpuIdPrefix.size()) == cpu::kCpuIdPrefix) return kProcessor;
     if (std::wstring_view(c.id).substr(0, memory::kMemoryIdPrefix.size()) == memory::kMemoryIdPrefix) return kMemory;
     switch (c.category) {
@@ -806,6 +811,7 @@ void MainWindow::populate(const Report& report) {
             else if (!p.unit.empty())
                 value += L" " + p.unit;
             const std::wstring label = tab == kGpu          ? std::wstring(gpu::propertyLabel(p.key))
+                                       : tab == kPower      ? std::wstring(power::propertyLabel(p.key))
                                        : tab == kOsSecurity && os::propertyLabel(p.key) != p.key ? os::propertyLabel(p.key)
                                                             : std::wstring(overview::propertyLabel(p.key));
             addRow(lists_[tab], {c.name, label, value, p.source});
