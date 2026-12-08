@@ -80,6 +80,8 @@ TEST_CASE("healthy facts give Ok findings, unreadable facts give 'could not veri
     const auto good = rules::evaluateRules(reportOf(ok));
     CHECK(find(good, L"security.secure-boot")->status == Status::Ok);
     CHECK(find(good, L"memory.speed-below-rated")->status == Status::Ok);
+    // Real PC: "rated speed (2400 MHz)" on an XMP kit; the units are MT/s and the claim is narrower now.
+    CHECK(find(good, L"memory.speed-below-rated")->title == L"Memory runs at the speed its modules report (3200 MT/s)");
     CHECK(find(good, L"memory.commit")->status == Status::Ok);
 
     SystemRaw legacy = rawWith(3200, 3200);

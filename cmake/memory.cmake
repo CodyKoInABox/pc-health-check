@@ -3,6 +3,7 @@
 target_sources(pchc_core PRIVATE
     src/core/memory/channels.cpp
     src/core/memory/pagefile.cpp
+    src/core/memory/part_number.cpp
     src/core/memory/diagnostics.cpp
     src/core/memory/memory_report.cpp)
 
@@ -10,6 +11,7 @@ if(TARGET pchc_core_tests)
     target_sources(pchc_core_tests PRIVATE
         tests/memory_channels_tests.cpp
         tests/memory_pagefile_tests.cpp
+        tests/memory_part_number_tests.cpp
         tests/memory_diagnostics_tests.cpp
         tests/memory_report_tests.cpp)
 endif()
