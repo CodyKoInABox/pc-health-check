@@ -4,11 +4,13 @@
 target_sources(pchc_core PRIVATE
     src/core/network/adapter_info.cpp
     src/core/network/network_events.cpp
-    src/core/network/network_report.cpp)
+    src/core/network/network_report.cpp
+    src/core/rules/network.cpp)
 
 if(TARGET pchc_core_tests)
     target_sources(pchc_core_tests PRIVATE
         tests/network_events_tests.cpp
         tests/network_info_tests.cpp
-        tests/network_report_tests.cpp)
+        tests/network_report_tests.cpp
+        tests/network_rules_tests.cpp)
 endif()
