@@ -240,6 +240,22 @@ void addCommitAndPageFile(const MemoryRaw& raw, MemoryReport& out) {
         std::wstring text;
         for (const auto& s : *settings) text += (text.empty() ? L"" : L"; ") + describeSetting(s);
         p.push_back(prop(L"memory.pagefile_config", text, kPagingKey));
+        // Only fixed sizes can be judged; Windows grows a system-managed page file as needed.
+        const bool allCustom = std::all_of(settings->begin(), settings->end(), [](const PageFileSetting& s) { return s.sizing == PageFileSizing::Custom; });
+        std::uint64_t maxMB = 0;
+        for (const auto& s : *settings) maxMB += s.maximumMB;
+        if (allCustom && raw.performance && raw.performance->physicalTotalBytes > 0) {
+            const double ramMB = static_cast<double>(raw.performance->physicalTotalBytes) / (1024.0 * 1024.0);
+            if (static_cast<double>(maxMB) < ramMB * rules::threshold::kPageFileRamFractionPossible)
+                out.findings.push_back(finding(
+                    L"memory.pagefile-small", Status::Possible, TagSet{Tag::Misconfiguration}, L"Commit and page file",
+                    L"The page file is fixed at " + std::to_wstring(maxMB) + L" MB, small for " + formatDecimal(ramMB / 1024.0, 1) +
+                        L" GiB of RAM",
+                    L"A fixed page file this small keeps the commit limit close to the installed RAM, so programs can run out "
+                    L"of memory early, and it is likely too small for Windows to save a kernel crash dump.",
+                    {{kPagingKey, text}},
+                    L"In System Properties > Advanced > Performance > Virtual memory, choose \"Automatically manage paging file size\"."));
+        }
     }
 
     if (!raw.pageFileUsage) {

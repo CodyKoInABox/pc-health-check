@@ -68,6 +68,9 @@ inline constexpr double kVolumeFreeBytesConfirmed = 1.0 * 1024 * 1024 * 1024;
 // [heuristic] Commit charge above 90 % of the commit limit means allocations will start
 // failing soon; Windows warns the user near this level as well.
 inline constexpr double kCommitPctPossible = 90.0;
+// [heuristic] A fixed-size page file whose maximum is below this fraction of RAM leaves the
+// commit limit close to RAM and is likely too small for a kernel crash dump.
+inline constexpr double kPageFileRamFractionPossible = 0.125;
 
 // --- Graphics ------------------------------------------------------------------------------
 // GPU temperature is judged only against the limits the GPU reports (NVML slowdown /
