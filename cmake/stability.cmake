@@ -30,5 +30,6 @@ endif()
 
 if(TARGET pc-health-check)
     target_sources(pc-health-check PRIVATE
-        src/collectors/stability_collector.cpp)
+        src/collectors/stability_collector.cpp
+        src/ui/stability_list.cpp)
 endif()
