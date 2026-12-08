@@ -29,7 +29,9 @@ endif()
 # so it compiles and unit-tests on any host (including the Linux dev box).
 # ---------------------------------------------------------------------------
 add_library(pchc_core STATIC
+    src/core/cim.cpp
     src/core/model.cpp
+    src/core/registry_data.cpp
     src/core/runner.cpp
     src/core/smbios.cpp
     src/core/text.cpp)
@@ -76,7 +78,7 @@ endif()
 # ---------------------------------------------------------------------------
 if(PCHC_BUILD_TESTS)
     enable_testing()
-    add_executable(pchc_core_tests tests/main.cpp tests/core_tests.cpp tests/runner_tests.cpp tests/text_tests.cpp tests/smbios_tests.cpp)
+    add_executable(pchc_core_tests tests/main.cpp tests/core_tests.cpp tests/runner_tests.cpp tests/text_tests.cpp tests/smbios_tests.cpp tests/data_tests.cpp)
     target_link_libraries(pchc_core_tests PRIVATE pchc_core)
     add_test(NAME core COMMAND pchc_core_tests)
 endif()
