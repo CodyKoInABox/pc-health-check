@@ -82,7 +82,8 @@ inline constexpr const wchar_t* kOsComponentStoreCorrupt = L"os.component_store_
 inline constexpr const wchar_t* kSecDefenderRealtime = L"security.defender_realtime";  // bool
 inline constexpr const wchar_t* kSecFirewallAllProfiles = L"security.firewall_all_profiles";  // bool
 inline constexpr const wchar_t* kSecSecureBoot = L"security.secure_boot";  // bool
-inline constexpr const wchar_t* kPowerPlanName = L"power.plan_name";       // text
+inline constexpr const wchar_t* kPowerPlanGuid = L"power.plan_guid";       // text, lower-case GUID
+inline constexpr const wchar_t* kPowerPlanName = L"power.plan_name";       // text, display only
 inline constexpr const wchar_t* kPowerOnAc = L"power.on_ac";               // bool
 inline constexpr const wchar_t* kBiosAgeYears = L"bios.age_years";         // number
 

@@ -29,6 +29,12 @@ Finding unavailableFinding(const RuleInfo& rule, const Component& component, con
     return makeFinding(rule, component, std::move(parts));
 }
 
+const RuleInfo& lookup(std::span<const RuleInfo> table, std::wstring_view id) {
+    for (const RuleInfo& r : table)
+        if (id == r.id) return r;
+    return table.front();  // Unreachable for literal ids; keeps the function total.
+}
+
 std::vector<Evidence> evidenceFrom(std::initializer_list<const Property*> properties) {
     std::vector<Evidence> out;
     for (const Property* p : properties)

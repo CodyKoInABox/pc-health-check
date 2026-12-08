@@ -44,6 +44,19 @@ Finding makeFinding(const RuleInfo& rule, const Component& component, FindingPar
 Finding unavailableFinding(const RuleInfo& rule, const Component& component, const std::wstring& what,
                            const std::wstring& reason, const Property* property);
 
+// Finds `id` in a family's rule table. Ids are literals checked by the tests.
+const RuleInfo& lookup(std::span<const RuleInfo> table, std::wstring_view id);
+
+// If `fact` is unavailable, appends the 'could not verify' finding and returns true, so a
+// rule can `if (noteUnavailable(...)) return;` and otherwise go on to judge the value.
+template <class T>
+bool noteUnavailable(const Fact<T>& fact, const RuleInfo& rule, const Component& component, const wchar_t* what,
+                     std::vector<Finding>& out) {
+    if (!fact.unavailable()) return false;
+    out.push_back(unavailableFinding(rule, component, what, fact.reason, fact.property));
+    return true;
+}
+
 // Evidence list from the properties that a decision was based on (null entries skipped).
 std::vector<Evidence> evidenceFrom(std::initializer_list<const Property*> properties);
 

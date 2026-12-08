@@ -42,12 +42,7 @@ constexpr RuleInfo kRules[] = {
      L"< 10 % free = possible; < 1 GiB free = confirmed", L"Heuristic"},
 };
 
-// Rules are looked up by id so the table stays the single source of text.
-const RuleInfo& rule(std::wstring_view id) {
-    for (const RuleInfo& r : kRules)
-        if (id == r.id) return r;
-    return kRules[0];  // Unreachable: ids are literals checked by the tests.
-}
+const RuleInfo& rule(std::wstring_view id) { return lookup(kRules, id); }
 
 constexpr TagSet kWear{Tag::Wear};
 constexpr TagSet kMaintenance{Tag::Maintenance};
@@ -57,13 +52,10 @@ bool isNvme(const Facts& f) {
     return t.present() && t.value == L"NVMe";
 }
 
-// Emits the 'could not verify' finding when `fact` is unavailable. Returns true if handled.
 template <class T>
 bool handleUnavailable(const Fact<T>& fact, std::wstring_view ruleId, const Component& c, const wchar_t* what,
                        std::vector<Finding>& out) {
-    if (!fact.unavailable()) return false;
-    out.push_back(unavailableFinding(rule(ruleId), c, what, fact.reason, fact.property));
-    return true;
+    return noteUnavailable(fact, rule(ruleId), c, what, out);
 }
 
 void smartOverall(const Component& c, const Facts& f, std::vector<Finding>& out) {
