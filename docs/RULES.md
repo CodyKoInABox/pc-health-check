@@ -134,4 +134,10 @@ finding shows its explanation, recommended action and evidence.
 | `security.bitlocker` | Security | BitLocker on the Windows drive | Shown for information only | BitLocker status of the system drive |
 | `config.power-plan` | Configuration | Power plan on mains power | Power saver while on mains power = possible | Microsoft power scheme GUIDs |
 | `config.bios-age` | Configuration | Firmware age | >= 5 years = information (maintenance) | Heuristic; SMBIOS BIOS release date |
+| `devices.problem-code` | Configuration | Device Manager problem codes | Code Windows says means the device does not work = confirmed; incomplete or transient = possible; disabled by user or firmware = info | Microsoft, Device Manager error codes (CM_PROB_*); see `src/core/devices/problem_codes.cpp` |
+| `devices.no-driver` | Configuration | Devices with no driver installed | Problem code 28 = possible problem | Microsoft, Device Manager error code 28 (CM_PROB_FAILED_INSTALL) |
+| `devices.driver-age` | Configuration | Old vendor drivers for key device classes | >= 5 years old for network, storage, USB or chipset devices = possible; Microsoft inbox drivers and graphics (see the graphics checks) are not judged | Heuristic |
+| `devices.driver-unsigned` | Configuration | Drivers Windows reports as unsigned | signed = false = possible problem | Win32_PnPSignedDriver.IsSigned |
+| `devices.network-link` | Configuration | Wired network link speed and duplex | Negotiated speed below the fastest speed the driver offers, or half duplex = possible | MSFT_NetAdapter link state; the driver's own `*SpeedDuplex` setting list (Microsoft standardized INF keywords) |
+| `devices.overall` | Configuration | Devices without problems | No device with a possible or confirmed problem code = ok; unreadable signatures = could not verify | CM_Get_DevNode_Status over every present device |
 | `coverage.collector` | System | A check did not complete | Skipped, failed, cancelled or partial = could not verify | The diagnosis runner's own bookkeeping |

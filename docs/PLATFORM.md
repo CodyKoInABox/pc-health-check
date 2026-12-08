@@ -45,6 +45,8 @@ boundary, and nothing in it changes the PC.
 | `platform/os_state.h` | `readPendingRestart`, `readServiceStartType`, `readUacValues`, `readCbsLogTail`, `measureFolder` | `KEY_READ` only; CBS.log read-only with full sharing; folder walk capped |
 | `platform/security_com.h` | `readUpdateHistory` (WUA, offline), `readFirewallProfiles` (INetFwPolicy2 getters), `readBitLockerFromShell` | Getters only; the shell query runs on its own STA thread |
 | `platform/crash_dumps.h` | `dumpLocations`, `scanDumpFolder`, `scanDumpFile` | Read-only with full sharing; header bytes only; access denied becomes an error with the reason |
+| `core/devices/*.h` | Device Manager problem codes in plain language, device snapshots to components, link state from adapter rows, Devices tab rows (see `docs/DEVICES.md`) | Pure; privacy masking and hashed ids; missing data is `Unavailable` with a reason |
+| `platform/devices.h` | `enumeratePresentDevices`, `readDriverSignatures`, `readNetworkLinks`, `readSpeedSetting` | SetupAPI/CfgMgr32 read only; signatures and link state through WMI; the driver key is opened with `KEY_READ` |
 
 ## Example
 
