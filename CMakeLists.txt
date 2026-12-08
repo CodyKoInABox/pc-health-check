@@ -32,7 +32,9 @@ add_library(pchc_core STATIC
     src/core/model.cpp
     src/core/runner.cpp
     src/core/export/encoding.cpp
-    src/core/export/timefmt.cpp)
+    src/core/export/timefmt.cpp
+    src/core/export/report_export.cpp
+    src/core/export/json_export.cpp)
 target_include_directories(pchc_core PUBLIC src)
 target_link_libraries(pchc_core PUBLIC pchc_options)
 
@@ -78,7 +80,9 @@ if(PCHC_BUILD_TESTS)
     enable_testing()
     add_executable(pchc_core_tests tests/main.cpp tests/core_tests.cpp tests/runner_tests.cpp
         tests/encoding_tests.cpp
-        tests/timefmt_tests.cpp)
+        tests/timefmt_tests.cpp
+        tests/json_export_tests.cpp)
+    target_include_directories(pchc_core_tests PRIVATE tests)
     target_link_libraries(pchc_core_tests PRIVATE pchc_core)
     add_test(NAME core COMMAND pchc_core_tests)
 endif()
