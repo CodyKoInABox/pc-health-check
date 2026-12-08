@@ -169,3 +169,5 @@ include(cmake/devices.cmake)
 
 # OS integrity and security collector (see cmake/os_security.cmake).
 include(cmake/os_security.cmake)
+# Battery and power collector (see cmake/power.cmake).
+include(cmake/power.cmake)
