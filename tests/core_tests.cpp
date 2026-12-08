@@ -50,4 +50,3 @@ TEST_CASE("every category has a display name") {
     for (std::size_t i = 0; i < kCategoryCount; ++i) CHECK(toString(static_cast<Category>(i)) != L"?");
 }
 
-int main() { return pchc::test::runAll(); }

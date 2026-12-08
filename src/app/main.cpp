@@ -1,24 +1,10 @@
-// Entry point. This scaffold only proves the toolchain end to end (static exe, manifest,
-// version resource, classic controls); the real main window arrives in the next PR.
+// Entry point: process-wide hardening and UI setup, then the main window's message loop.
 #include <windows.h>
 #include <commctrl.h>
 #include <uxtheme.h>
 
-#include "app/version.h"
-
-namespace {
-
-constexpr wchar_t kWindowClass[] = L"PcHealthCheckMainWindow";
-
-LRESULT CALLBACK wndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
-    if (msg == WM_DESTROY) {
-        PostQuitMessage(0);
-        return 0;
-    }
-    return DefWindowProcW(hwnd, msg, wp, lp);
-}
-
-}  // namespace
+#include "app/resource_ids.h"
+#include "ui/main_window.h"
 
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCmd) {
     // A portable exe usually runs from Downloads: never let LoadLibrary pick up DLLs
@@ -32,25 +18,13 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCmd) {
     // Classic (Windows 2000-style) controls inside a normal window frame.
     SetThemeAppProperties(STAP_ALLOW_NONCLIENT);
 
-    WNDCLASSEXW wc{};
-    wc.cbSize = sizeof(wc);
-    wc.lpfnWndProc = wndProc;
-    wc.hInstance = instance;
-    wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
-    wc.hIcon = LoadIconW(nullptr, IDI_APPLICATION);
-    wc.hbrBackground = GetSysColorBrush(COLOR_BTNFACE);
-    wc.lpszClassName = kWindowClass;
-    if (!RegisterClassExW(&wc)) return 1;
+    pchc::ui::MainWindow window;
+    if (!window.create(instance, showCmd)) return 1;
 
-    HWND hwnd = CreateWindowExW(0, kWindowClass, PCHC_PRODUCT_WNAME L" " PCHC_VERSION_WSTRING,
-                                WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, 760, 560, nullptr, nullptr,
-                                instance, nullptr);
-    if (!hwnd) return 1;
-    ShowWindow(hwnd, showCmd);
-    UpdateWindow(hwnd);
-
+    HACCEL accelerators = LoadAcceleratorsW(instance, MAKEINTRESOURCEW(IDR_ACCELERATORS));
     MSG msg;
     while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
+        if (TranslateAcceleratorW(window.hwnd(), accelerators, &msg)) continue;
         TranslateMessage(&msg);
         DispatchMessageW(&msg);
     }

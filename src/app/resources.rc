@@ -1,5 +1,6 @@
 #include <winres.h>
 #include "app/version.h"
+#include "app/resource_ids.h"
 
 #ifdef PCHC_RC_EMBED_MANIFEST
 CREATEPROCESS_MANIFEST_RESOURCE_ID RT_MANIFEST "app.manifest"
@@ -32,4 +33,32 @@ BEGIN
     BEGIN
         VALUE "Translation", 0x0409, 1200
     END
+END
+
+IDR_MAINMENU MENU
+BEGIN
+    POPUP "&File"
+    BEGIN
+        MENUITEM "&Save Report...\tCtrl+S", IDM_FILE_SAVE, GRAYED
+        MENUITEM SEPARATOR
+        MENUITEM "E&xit", IDM_FILE_EXIT
+    END
+    POPUP "&Tools"
+    BEGIN
+        MENUITEM "&Start Diagnosis\tF5", IDM_TOOLS_START
+        MENUITEM "&Cancel Diagnosis\tEsc", IDM_TOOLS_CANCEL, GRAYED
+        MENUITEM SEPARATOR
+        MENUITEM "Restart as &Administrator...", IDM_TOOLS_ELEVATE
+    END
+    POPUP "&Help"
+    BEGIN
+        MENUITEM "&About PC Health Check...", IDM_HELP_ABOUT
+    END
+END
+
+IDR_ACCELERATORS ACCELERATORS
+BEGIN
+    VK_F5, IDM_TOOLS_START, VIRTKEY
+    VK_ESCAPE, IDM_TOOLS_CANCEL, VIRTKEY
+    "S", IDM_FILE_SAVE, VIRTKEY, CONTROL
 END

@@ -29,7 +29,8 @@ endif()
 # so it compiles and unit-tests on any host (including the Linux dev box).
 # ---------------------------------------------------------------------------
 add_library(pchc_core STATIC
-    src/core/model.cpp)
+    src/core/model.cpp
+    src/core/runner.cpp)
 target_include_directories(pchc_core PUBLIC src)
 target_link_libraries(pchc_core PUBLIC pchc_options)
 
@@ -41,11 +42,15 @@ if(WIN32)
 
     add_executable(pc-health-check WIN32
         src/app/main.cpp
-        src/app/resources.rc)
+        src/app/resources.rc
+        src/collectors/registry.cpp
+        src/ui/main_window.cpp
+        src/ui/list_view.cpp
+        src/platform/elevation.cpp)
     target_include_directories(pc-health-check PRIVATE src ${CMAKE_CURRENT_BINARY_DIR}/generated)
     target_compile_definitions(pc-health-check PRIVATE
         UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX _WIN32_WINNT=0x0A00 NTDDI_VERSION=0x0A000000)
-    target_link_libraries(pc-health-check PRIVATE pchc_core comctl32 uxtheme)
+    target_link_libraries(pc-health-check PRIVATE pchc_core comctl32 uxtheme ole32 shell32)
 
     if(MSVC)
         # MSVC merges .manifest sources into the embedded manifest.
@@ -69,7 +74,7 @@ endif()
 # ---------------------------------------------------------------------------
 if(PCHC_BUILD_TESTS)
     enable_testing()
-    add_executable(pchc_core_tests tests/core_tests.cpp)
+    add_executable(pchc_core_tests tests/main.cpp tests/core_tests.cpp tests/runner_tests.cpp)
     target_link_libraries(pchc_core_tests PRIVATE pchc_core)
     add_test(NAME core COMMAND pchc_core_tests)
 endif()

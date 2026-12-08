@@ -119,6 +119,9 @@ the findings.
 - **Start Diagnosis** launches one worker thread that runs `runDiagnosis(collectors,
   options, cancelFlag, progressFn)`, a synchronous, testable function.
 - The worker initializes COM (MTA) for WMI and vendor APIs.
+- Threads and locks are thin Win32 wrappers (`platform/thread.h`: `CreateThread`, SRW
+  locks). With static libstdc++, `std::thread` drags in `system_error`, locales and
+  iostreams, about 1 MB.
 - Progress is coalesced: the worker writes the latest `ProgressUpdate` into a
   mutex-guarded slot and posts `WM_APP_PROGRESS` only if none is pending. The UI never
   falls behind, and no heap payloads travel through the message queue.
