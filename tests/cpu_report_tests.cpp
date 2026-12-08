@@ -1,5 +1,8 @@
 #include "core/cpu/cpu_report.h"
+#include "core/overview/labels.h"
 #include "core/rules/rules.h"
+
+#include <cwchar>
 #include "test_support.h"
 
 using namespace pchc;
@@ -180,4 +183,21 @@ TEST_CASE("cpu report: throttling and power-plan rules read the emitted facts") 
     CHECK(t && t->status == Status::Possible && t->evidence.size() == 2);
     const Finding* p = findingFor(findings, L"config.power-plan");
     CHECK(p && p->status == Status::Possible);
+}
+
+TEST_CASE("cpu report: every property the report emits has a display label") {
+    CpuRaw hybrid = healthy();
+    Topology t = sixCores();
+    t.performanceCores = 4, t.efficientCores = 2;
+    hybrid.topology = t;
+    hybrid.cpuid = intel(true);
+    CpuRaw failed = healthy();
+    failed.topology = Result<Topology>::fail(L"x");
+    for (const CpuRaw& raw : {healthy(), hybrid, failed})
+        for (const Component& c : buildCpuReport(raw).components)
+            for (const Property& p : c.properties) {
+                const bool labelled = overview::propertyLabel(p.key) != p.key;
+                CHECK(labelled);
+                if (!labelled) std::wprintf(L"    unlabelled key: %ls\n", p.key.c_str());
+            }
 }
