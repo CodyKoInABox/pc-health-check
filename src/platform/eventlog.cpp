@@ -82,7 +82,9 @@ std::wstring formatMessage(EVT_HANDLE publisher, EVT_HANDLE event, std::vector<w
 
 Result<EventReadResult> readEvents(const wchar_t* channel, const std::wstring& xpath, const EventReadOptions& options) {
     clearLastError();
-    EvtHandle query(EvtQuery(nullptr, channel, xpath.c_str(), EvtQueryChannelPath | EvtQueryReverseDirection));
+    EvtHandle query(EvtQuery(nullptr, channel, xpath.c_str(),
+                             static_cast<DWORD>(EvtQueryChannelPath) |
+                                 (options.oldestFirst ? 0u : static_cast<DWORD>(EvtQueryReverseDirection))));
     if (!query) {
         return Result<EventReadResult>::fail(L"EvtQuery on the " + std::wstring(channel) + L" log failed: " +
                                              failureText(GetLastError()));
@@ -129,6 +131,17 @@ Result<EventReadResult> readEvents(const wchar_t* channel, const std::wstring& x
         if (out.capped) break;
     }
     return out;
+}
+
+Result<std::int64_t> oldestEventUnixMs(const wchar_t* channel) {
+    EventReadOptions options;
+    options.maxRecords = 1;
+    options.formatMessages = false;
+    options.oldestFirst = true;
+    auto read = readEvents(channel, L"*", options);
+    if (!read) return Result<std::int64_t>::fail(read.error());
+    if (read->records.empty()) return Result<std::int64_t>::fail(L"The " + std::wstring(channel) + L" log is empty");
+    return read->records.front().timeUnixMs;
 }
 
 }  // namespace pchc::platform

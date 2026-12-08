@@ -17,6 +17,7 @@ struct EventReadOptions {
     std::size_t maxRecords = 5000;      // Newest first; the rest is reported as capped.
     std::uint32_t batchTimeoutMs = 10000;  // Per EvtNext call.
     bool formatMessages = true;            // Render the publisher's message text (first line kept).
+    bool oldestFirst = false;              // Read from the oldest record instead of the newest.
     const std::atomic<bool>* cancel = nullptr;
 };
 
@@ -30,5 +31,8 @@ struct EventReadResult {
 // Failures (log missing, access denied, invalid query) come back with the system's reason.
 Result<EventReadResult> readEvents(const wchar_t* channel, const std::wstring& xpath,
                                    const EventReadOptions& options = {});
+
+// Time of the oldest record still in a channel: where its retention window begins.
+Result<std::int64_t> oldestEventUnixMs(const wchar_t* channel);
 
 }  // namespace pchc::platform
