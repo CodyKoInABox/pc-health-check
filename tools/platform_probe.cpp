@@ -3,6 +3,7 @@
 //   pchc_platform_probe                 overview: registry, SMBIOS, firmware, WMI samples
 //   pchc_platform_probe --system       the system overview collector's components and findings
 //   pchc_platform_probe --cpu          the processor collector's components and findings
+//   pchc_platform_probe --memory       the memory collector's components and findings
 //   pchc_platform_probe --smoke         self-checks with PASS/FAIL, exit code 0 when all pass
 //   pchc_platform_probe --wmi "<WQL>"   run a WQL query and print every row
 //   pchc_platform_probe --reg <HKLM|HKCU>\<key> [value]   read a registry key or value
@@ -15,6 +16,7 @@
 
 #include "core/cpu/cpu_report.h"
 #include "core/events/classify.h"
+#include "core/memory/memory_report.h"
 #include "core/overview/labels.h"
 #include "core/overview/system_overview.h"
 #include "core/smbios.h"
@@ -22,6 +24,7 @@
 #include "platform/com.h"
 #include "platform/cpu.h"
 #include "platform/crash_dumps.h"
+#include "platform/memory.h"
 #include "platform/dll.h"
 #include "platform/eventlog.h"
 #include "platform/firmware.h"
@@ -188,6 +191,14 @@ int runSystem() {
 int runCpu() {
     ComApartment com;
     const ::pchc::cpu::CpuReport built = ::pchc::cpu::buildCpuReport(gatherCpuRaw({}, {}));
+    printBuilt(built.components, built.findings);
+    return 0;
+}
+
+// What the memory collector produces on this machine.
+int runMemory() {
+    ComApartment com;
+    const ::pchc::memory::MemoryReport built = ::pchc::memory::buildMemoryReport(gatherMemoryRaw(nullptr));
     printBuilt(built.components, built.findings);
     return 0;
 }
@@ -391,6 +402,27 @@ int smoke() {
     const auto noLog = readEvents(L"pchc-no-such-log", L"*");
     check(!noLog.ok(), L"eventlog: unknown log gives a reason", noLog.error());
 
+    // Memory: commit figures exist on every Windows; SMBIOS and the event log may not (VMs, Wine).
+    {
+        const auto raw = gatherMemoryRaw(nullptr);  // COM is already initialised above.
+        check(raw.performance && raw.performance->commitLimitBytes >= raw.performance->commitTotalBytes &&
+                  raw.performance->physicalTotalBytes > 0,
+              L"memory: commit charge within the commit limit",
+              raw.performance ? std::to_wstring(raw.performance->commitTotalBytes >> 20) + L" of " +
+                                    std::to_wstring(raw.performance->commitLimitBytes >> 20) + L" MiB"
+                              : raw.performance.error());
+        const ::pchc::memory::MemoryReport built = ::pchc::memory::buildMemoryReport(raw);
+        bool memReasonsOk = !built.components.empty();
+        for (const Component& c : built.components)
+            for (const Property& p : c.properties) {
+                const auto* u = std::get_if<Unavailable>(&p.value);
+                if (p.source.empty() || (u && u->reason.empty())) memReasonsOk = false;
+            }
+        check(memReasonsOk, L"memory: every property has a source and every unavailable one a reason");
+        out(L"INFO  memory: modules: " + (raw.smbios ? std::to_wstring(raw.smbios->devices.size()) + L" SMBIOS device(s)" : raw.smbios.error()));
+        out(L"INFO  memory: test results: " + (raw.diagnosticEvents ? std::to_wstring(raw.diagnosticEvents->size()) + L" event(s)" : raw.diagnosticEvents.error()));
+    }
+
     out(failures == 0 ? L"ALL CHECKS PASSED" : std::to_wstring(failures) + L" CHECK(S) FAILED");
     return failures == 0 ? 0 : 1;
 }
@@ -402,12 +434,13 @@ int wmain(int argc, wchar_t** argv) {
     if (argc >= 2 && std::wstring(argv[1]) == L"--smoke") return smoke();
     if (argc >= 2 && std::wstring(argv[1]) == L"--system") return runSystem();
     if (argc >= 2 && std::wstring(argv[1]) == L"--cpu") return runCpu();
+    if (argc >= 2 && std::wstring(argv[1]) == L"--memory") return runMemory();
     if (argc >= 3 && std::wstring(argv[1]) == L"--wmi") return runWmi(argv[2]);
     if (argc >= 2 && std::wstring(argv[1]) == L"--storage") return runStorage();
     if (argc >= 2 && std::wstring(argv[1]) == L"--events") return runEvents();
     if (argc >= 3 && std::wstring(argv[1]) == L"--reg") return runReg(argv[2], argc >= 4 ? argv[3] : L"");
     if (argc >= 2) {
-        out(L"usage: pchc_platform_probe [--smoke | --system | --cpu | --storage | --events | --wmi \"<WQL>\" | --reg <hive\\key> [value]]");
+        out(L"usage: pchc_platform_probe [--smoke | --system | --cpu | --memory | --storage | --events | --wmi \"<WQL>\" | --reg <hive\\key> [value]]");
         return 2;
     }
     return runOverview();
