@@ -174,3 +174,6 @@ include(cmake/power.cmake)
 
 # Configuration and bottlenecks collector (see cmake/config.cmake).
 include(cmake/config.cmake)
+
+# Opt-in active tests (see cmake/active_tests.cmake).
+include(cmake/active_tests.cmake)
