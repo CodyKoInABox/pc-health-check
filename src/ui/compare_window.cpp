@@ -15,6 +15,7 @@
 #include "platform/win_error.h"
 #include "ui/compare_files.h"
 #include "ui/list_view.h"
+#include "ui/window_placement.h"
 
 namespace pchc::ui {
 namespace {
@@ -61,6 +62,7 @@ public:
             rc.bottom = rc.top + MulDiv(rc.bottom - rc.top, actual, dpi_);
             applyDpi(actual, &rc);
         }
+        fitToWorkArea(hwnd_);
         ShowWindow(hwnd_, SW_SHOWNORMAL);
         UpdateWindow(hwnd_);
         return true;
@@ -80,6 +82,7 @@ private:
         if (msg == WM_NCCREATE) {
             auto* self = static_cast<CompareWindow*>(reinterpret_cast<CREATESTRUCTW*>(lp)->lpCreateParams);
             self->hwnd_ = hwnd;
+            platform::enableNonClientDpiScaling(hwnd);
             SetWindowLongPtrW(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(self));
         }
         auto* self = reinterpret_cast<CompareWindow*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));

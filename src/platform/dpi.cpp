@@ -27,6 +27,12 @@ int windowDpi(HWND hwnd) {
     return systemDpi();
 }
 
+void enableNonClientDpiScaling(HWND hwnd) {
+    using Fn = BOOL(WINAPI*)(HWND);
+    static const Fn enable = user32Proc<Fn>("EnableNonClientDpiScaling");
+    if (enable) enable(hwnd);
+}
+
 HFONT createMessageFont(int dpi, bool bold) {
     using Fn = BOOL(WINAPI*)(UINT, UINT, PVOID, UINT, UINT);
     static const Fn spiForDpi = user32Proc<Fn>("SystemParametersInfoForDpi");
