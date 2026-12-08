@@ -7,7 +7,9 @@ target_sources(pchc_core PRIVATE
     src/core/rules/storage.cpp
     src/core/rules/hardware.cpp
     src/core/rules/stability.cpp
-    src/core/rules/system.cpp)
+    src/core/rules/system.cpp
+    src/core/rules/coverage.cpp
+    src/core/rules/rules.cpp)
 
 if(TARGET pchc_core_tests)
     target_sources(pchc_core_tests PRIVATE
@@ -15,5 +17,6 @@ if(TARGET pchc_core_tests)
         tests/storage_rules_tests.cpp
         tests/hardware_rules_tests.cpp
         tests/stability_rules_tests.cpp
-        tests/system_rules_tests.cpp)
+        tests/system_rules_tests.cpp
+        tests/rules_engine_tests.cpp)
 endif()
