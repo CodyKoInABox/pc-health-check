@@ -10,7 +10,8 @@ slightly old-school Windows 7-era utility in the spirit of CPU-Z, HWiNFO and Cry
 - Never invents numbers: each result is a **confirmed problem**, a **possible problem**,
   **OK**, or **unavailable** (with the reason), and shows the source it came from.
 - Exports HTML, JSON and text reports (File > Save Report) so you can compare runs over time;
-  see [docs/REPORT-FORMAT.md](docs/REPORT-FORMAT.md).
+  see [docs/REPORT-FORMAT.md](docs/REPORT-FORMAT.md). File > Open / Compare Reports shows what
+  changed between two saved reports; see [docs/COMPARE.md](docs/COMPARE.md).
 
 > Status: early development. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design
 > and roadmap, and [docs/BUILDING.md](docs/BUILDING.md) to build it.

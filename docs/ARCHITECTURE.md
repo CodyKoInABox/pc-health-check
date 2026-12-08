@@ -61,7 +61,7 @@ src/
     events/          event XML, classification, incidents, dump headers (docs/STABILITY.md)
     summary.*        findings -> Summary tab sections, category headlines, details text
     export/          JSON (schema-versioned), HTML (self-contained), text
-    compare.*        diff two JSON reports
+    compare/         read a saved JSON report, diff two reports, export the diff (docs/COMPARE.md)
     result.h         Result<T>: a value or the reason it is unavailable
     text.*           UTF-8/UTF-16, hex, parsing helpers
     smbios.*         SMBIOS table parser + typed views (pure, tested on blobs)
@@ -313,7 +313,8 @@ Each PR is one concern, builds on both toolchains and keeps host tests green.
     scheduling / visual effects, NVMe PCIe links, very old firmware, small fixed page file,
     Bottlenecks summary section, Configuration tab. Services and network adapter errors are
     not read yet.
-17. **Compare reports**: open a previous JSON, show deltas.
+17. **Compare reports** (done): File > Open / Compare, a Compare window, HTML/text export and
+    `--compare a.json b.json --out diff.html`; see [COMPARE.md](COMPARE.md).
 18. **Opt-in active tests** (done, see `docs/ACTIVE-TESTS.md`): Tools > Active Tests window
     with CPU sustained load (known-answer workload, clock and throttle watch, temperature guard),
     user-space memory pattern test and read-only disk speed test (temp file only). GPU stress: TODO.

@@ -137,7 +137,8 @@ TEST_CASE("memory report: a fixed page file far smaller than RAM is a possible m
     MemoryRaw raw = desktop();
     raw.performance = PerformanceInfo{32 * kGiB, 9 * kGiB, 33 * kGiB, 12 * kGiB};
     raw.pagingFiles = std::vector<std::wstring>{L"C:\\pagefile.sys 512 1024"};
-    const Finding* f = findingFor(buildMemoryReport(raw).findings, L"memory.pagefile-small");
+    const MemoryReport small = buildMemoryReport(raw);  // Keep the report alive while `f` points into it.
+    const Finding* f = findingFor(small.findings, L"memory.pagefile-small");
     CHECK(f && f->status == Status::Possible && f->tags.has(Tag::Misconfiguration));
 
     raw.pagingFiles = std::vector<std::wstring>{L"C:\\pagefile.sys 4096 8192"};
