@@ -22,3 +22,6 @@ if(TARGET pc-health-check)
     target_sources(pc-health-check PRIVATE src/collectors/power_collector.cpp)
 endif()
 
+if(TARGET pchc_platform_probe)
+    target_sources(pchc_platform_probe PRIVATE src/collectors/power_collector.cpp)
+endif()
