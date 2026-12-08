@@ -6,7 +6,8 @@ target_sources(pchc_core PRIVATE
     src/core/events/event_record.cpp
     src/core/events/classify.cpp
     src/core/events/aggregate.cpp
-    src/core/events/dump_header.cpp)
+    src/core/events/dump_header.cpp
+    src/core/events/stability_report.cpp)
 
 if(TARGET pchc_core_tests)
     target_sources(pchc_core_tests PRIVATE
@@ -14,5 +15,6 @@ if(TARGET pchc_core_tests)
         tests/event_record_tests.cpp
         tests/event_classify_tests.cpp
         tests/event_aggregate_tests.cpp
-        tests/dump_header_tests.cpp)
+        tests/dump_header_tests.cpp
+        tests/stability_report_tests.cpp)
 endif()
