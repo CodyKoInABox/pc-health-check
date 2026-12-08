@@ -12,6 +12,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 
 option(PCHC_BUILD_TESTS "Build the portable core unit tests" OFF)
+option(PCHC_BUILD_TOOLS "Build developer tools (platform probe + Windows smoke test)" OFF)
 
 # ---------------------------------------------------------------------------
 # Shared compiler settings
@@ -97,4 +98,20 @@ if(PCHC_BUILD_TESTS)
     add_executable(pchc_core_tests tests/main.cpp tests/core_tests.cpp tests/runner_tests.cpp tests/text_tests.cpp tests/smbios_tests.cpp tests/data_tests.cpp)
     target_link_libraries(pchc_core_tests PRIVATE pchc_core)
     add_test(NAME core COMMAND pchc_core_tests)
+endif()
+
+# ---------------------------------------------------------------------------
+# Developer tools (not shipped): exercises the Windows helpers against the real OS.
+# ---------------------------------------------------------------------------
+if(WIN32 AND PCHC_BUILD_TOOLS)
+    add_executable(pchc_platform_probe tools/platform_probe.cpp)
+    target_link_libraries(pchc_platform_probe PRIVATE pchc_platform)
+    if(MSVC)
+        target_link_options(pchc_platform_probe PRIVATE /DEPENDENTLOADFLAG:0x800)
+    else()
+        target_link_options(pchc_platform_probe PRIVATE -municode -static -static-libgcc -static-libstdc++)
+    endif()
+    if(PCHC_BUILD_TESTS)
+        add_test(NAME platform_smoke COMMAND pchc_platform_probe --smoke)
+    endif()
 endif()

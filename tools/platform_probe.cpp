@@ -1,0 +1,231 @@
+// Developer/diagnostic console tool for the platform layer. Not part of the shipped app.
+//
+//   pchc_platform_probe                 overview: registry, SMBIOS, firmware, WMI samples
+//   pchc_platform_probe --smoke         self-checks with PASS/FAIL, exit code 0 when all pass
+//   pchc_platform_probe --wmi "<WQL>"   run a WQL query and print every row
+//   pchc_platform_probe --reg <HKLM|HKCU>\<key> [value]   read a registry key or value
+#include <windows.h>
+
+#include <cstdio>
+#include <string>
+
+#include "core/smbios.h"
+#include "core/text.h"
+#include "platform/com.h"
+#include "platform/dll.h"
+#include "platform/firmware.h"
+#include "platform/registry.h"
+#include "platform/win_error.h"
+#include "platform/wmi.h"
+
+using namespace pchc;
+using namespace pchc::platform;
+
+namespace {
+
+void out(const std::wstring& line) {
+    const std::string utf8 = wideToUtf8(line) + "\n";
+    std::fwrite(utf8.data(), 1, utf8.size(), stdout);
+}
+
+std::wstring opt(const std::optional<std::wstring>& v) {
+    if (!v) return L"(not provided)";
+    return isOemPlaceholder(*v) ? *v + L"  [OEM placeholder]" : *v;
+}
+
+template <class T>
+std::wstring num(const std::optional<T>& v, const wchar_t* unit = L"") {
+    return v ? std::to_wstring(*v) + unit : L"(unknown)";
+}
+
+void printSmbios() {
+    out(L"== SMBIOS");
+    const auto table = readSmbios();
+    if (!table) return out(L"  unavailable: " + table.error());
+    out(L"  version " + std::to_wstring(table->majorVersion) + L"." + std::to_wstring(table->minorVersion) + L", " +
+        std::to_wstring(table->structures.size()) + L" structures" +
+        (table->truncated ? L"  TRUNCATED: " + table->parseNote : L""));
+    for (const auto* s : table->ofType(0))
+        if (const auto b = decodeBios(*s))
+            out(L"  BIOS: " + opt(b->vendor) + L" / " + opt(b->version) + L" / " + opt(b->releaseDate));
+    for (const auto* s : table->ofType(1))
+        if (const auto b = decodeSystem(*s, *table)) out(L"  System: " + opt(b->manufacturer) + L" / " + opt(b->product));
+    for (const auto* s : table->ofType(2))
+        if (const auto b = decodeBaseboard(*s)) out(L"  Board: " + opt(b->manufacturer) + L" / " + opt(b->product));
+    for (const auto* s : table->ofType(3))
+        if (const auto b = decodeChassis(*s)) out(L"  Chassis: " + b->typeName);
+    for (const auto& p : processors(*table))
+        out(L"  CPU: " + opt(p.version) + L", cores " + num(p.cores) + L", threads " + num(p.threads) + L", max " + num(p.maxSpeedMHz, L" MHz"));
+    for (const auto& a : memoryArrays(*table))
+        out(L"  Memory array: " + std::to_wstring(a.deviceSlots.value_or(0)) + L" slots, ECC: " + a.errorCorrection);
+    for (const auto& d : memoryDevices(*table)) {
+        std::wstring size = d.sizeBytes ? std::to_wstring(*d.sizeBytes / (1024 * 1024)) + L" MB" : L"(unknown size)";
+        out(L"  DIMM " + opt(d.deviceLocator) + L": " + (d.populated.value_or(true) ? size + L" " + d.memoryType + L" rated " + num(d.speedMTs, L" MT/s") + L", running " + num(d.configuredSpeedMTs, L" MT/s") + L", " + opt(d.partNumber) : L"empty"));
+    }
+}
+
+void printRows(const WmiQueryResult& r) {
+    int i = 0;
+    for (const WmiRow& row : r.rows) {
+        out(L"  [" + std::to_wstring(i++) + L"]");
+        for (const auto& [name, value] : row.properties) {
+            std::wstring text = formatValue(value);
+            if (const auto* u = std::get_if<Unavailable>(&value)) text += L" (" + u->reason + L")";
+            out(L"    " + name + L" = " + text);
+        }
+    }
+    if (!r.warning.empty()) out(L"  warning: " + r.warning);
+}
+
+int runWmi(const std::wstring& wql) {
+    ComApartment com;
+    auto conn = WmiConnection::connect();
+    if (!conn) return out(L"unavailable: " + conn.error()), 1;
+    auto result = conn->query(wql);
+    if (!result) return out(L"unavailable: " + result.error()), 1;
+    out(std::to_wstring(result->rows.size()) + L" row(s)");
+    printRows(result.value());
+    return 0;
+}
+
+int runReg(const std::wstring& path, const std::wstring& valueName) {
+    const std::size_t slash = path.find(L'\\');
+    const std::wstring hiveText = path.substr(0, slash);
+    const std::wstring sub = slash == std::wstring::npos ? L"" : path.substr(slash + 1);
+    RegHive hive = RegHive::LocalMachine;
+    if (equalsNoCase(hiveText, L"HKCU")) hive = RegHive::CurrentUser;
+    else if (equalsNoCase(hiveText, L"HKCR")) hive = RegHive::ClassesRoot;
+    else if (equalsNoCase(hiveText, L"HKU")) hive = RegHive::Users;
+    else if (!equalsNoCase(hiveText, L"HKLM")) return out(L"unknown hive " + hiveText), 1;
+    auto key = RegKey::open(hive, sub);
+    if (!key) return out(L"unavailable: " + key.error()), 1;
+    if (!valueName.empty()) {
+        auto v = key->read(valueName);
+        if (!v) return out(L"unavailable: " + v.error()), 1;
+        return out(formatValue(v.value())), 0;
+    }
+    if (auto values = key->valueNames()) for (const auto& n : values.value()) out(L"value  " + (n.empty() ? L"(Default)" : n));
+    if (auto keys = key->subKeyNames()) for (const auto& n : keys.value()) out(L"subkey " + n);
+    return 0;
+}
+
+int overview() {
+    out(L"== Registry");
+    const wchar_t* cv = L"SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion";
+    for (const wchar_t* name : {L"ProductName", L"DisplayVersion", L"CurrentBuildNumber", L"UBR"}) {
+        const auto v = readRegistryValue(RegHive::LocalMachine, cv, name);
+        out(std::wstring(L"  ") + name + L" = " + (v ? formatValue(v.value()) : L"unavailable: " + v.error()));
+    }
+    printSmbios();
+    out(L"== Firmware");
+    const auto type = firmwareType();
+    out(L"  boot type: " + (type ? std::wstring(type.value() == FirmwareType::Uefi ? L"UEFI" : type.value() == FirmwareType::Bios ? L"Legacy BIOS" : L"unknown") : L"unavailable: " + type.error()));
+    if (const auto acpi = enumFirmwareTables(kProviderAcpi)) {
+        std::wstring names;
+        for (DWORD id : acpi.value()) {
+            for (int shift = 0; shift <= 24; shift += 8) names.push_back(static_cast<wchar_t>((id >> shift) & 0xFF));
+            names.push_back(L' ');
+        }
+        out(L"  ACPI tables: " + names);
+    } else {
+        out(L"  ACPI tables unavailable: " + acpi.error());
+    }
+    out(L"== WMI");
+    ComApartment com;
+    if (auto conn = WmiConnection::connect()) {
+        for (const wchar_t* q : {L"SELECT Caption, Version, LastBootUpTime, TotalVisibleMemorySize FROM Win32_OperatingSystem",
+                                 L"SELECT Name, NumberOfCores, MaxClockSpeed FROM Win32_Processor"}) {
+            out(std::wstring(L"  ") + q);
+            if (auto r = conn->query(q)) printRows(r.value());
+            else out(L"  unavailable: " + r.error());
+        }
+    } else {
+        out(L"  unavailable: " + conn.error());
+    }
+    return 0;
+}
+
+// ---- --smoke -------------------------------------------------------------------------
+
+int failures = 0;
+void check(bool ok, const std::wstring& what, const std::wstring& detail = L"") {
+    out(std::wstring(ok ? L"PASS  " : L"FAIL  ") + what + (detail.empty() ? L"" : L"  -- " + detail));
+    if (!ok) ++failures;
+}
+
+int smoke() {
+    // Registry: a value every Windows install has.
+    const auto build = readRegistryString(RegHive::LocalMachine, L"SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion", L"CurrentBuildNumber");
+    check(build.ok() && !build.value().empty(), L"registry: read CurrentBuildNumber", build ? build.value() : build.error());
+    const auto missing = readRegistryValue(RegHive::LocalMachine, L"SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion", L"NoSuchValue_pchc");
+    check(!missing.ok() && missing.error().find(L"does not exist") != std::wstring::npos, L"registry: missing value gives a reason", missing.error());
+    const auto badKey = RegKey::open(RegHive::LocalMachine, L"SOFTWARE\\NoSuchKey_pchc");
+    check(!badKey.ok(), L"registry: missing key gives a reason", badKey.error());
+    if (const auto key = RegKey::open(RegHive::LocalMachine, L"SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion")) {
+        const auto names = key->valueNames();
+        check(names.ok() && !names.value().empty(), L"registry: enumerate values");
+        const auto wrongType = key->readInteger(L"CurrentBuildNumber");
+        check(!wrongType.ok(), L"registry: wrong-type read is rejected", wrongType.error());
+    }
+
+    // Error formatting.
+    const std::wstring msg = win32ErrorMessage(ERROR_FILE_NOT_FOUND);
+    check(msg.find(L"(0x2)") != std::wstring::npos, L"errors: Win32 message carries the code", msg);
+    check(hresultMessage(static_cast<HRESULT>(0x80041003)).find(L"Access denied") == 0, L"errors: WBEM access denied text");
+
+    // DLL loader.
+    auto kernel = DynamicLibrary::loadSystem(L"kernel32.dll");
+    check(kernel.ok() && kernel.value().proc<void*>("GetTickCount64") != nullptr, L"dll: load kernel32 and resolve an export");
+    check(!DynamicLibrary::loadSystem(L"C:\\Windows\\System32\\kernel32.dll").ok(), L"dll: paths are rejected");
+    check(!DynamicLibrary::loadSystem(L"pchc_no_such_library.dll").ok(), L"dll: missing library gives a reason");
+
+    // Firmware / SMBIOS: availability varies (VMs, ARM, Wine), so only check consistency.
+    const auto smbios = readSmbios();
+    if (smbios) {
+        check(!smbios->structures.empty(), L"smbios: parsed structures", std::to_wstring(smbios->structures.size()) + L" structures, v" + std::to_wstring(smbios->majorVersion) + L"." + std::to_wstring(smbios->minorVersion) + (smbios->truncated ? L" (truncated: " + smbios->parseNote + L")" : L""));
+    } else {
+        out(L"INFO  smbios: not available here: " + smbios.error());
+    }
+    const auto fw = firmwareType();
+    out(L"INFO  firmware type: " + (fw ? std::to_wstring(static_cast<int>(fw.value())) : fw.error()));
+
+    // WMI.
+    ComApartment com;
+    check(com.ok(), L"com: apartment initialized", hex(static_cast<std::uint32_t>(com.result()), 8));
+    auto conn = WmiConnection::connect();
+    check(conn.ok(), L"wmi: connect ROOT\\CIMV2", conn.error());
+    if (conn) {
+        const auto os = conn->query(L"SELECT Caption, Version, TotalVisibleMemorySize FROM Win32_OperatingSystem");
+        check(os.ok() && os->rows.size() == 1 && os->rows[0].find(L"Caption") != nullptr, L"wmi: Win32_OperatingSystem returns one row", os.ok() ? L"" : os.error());
+        if (os && !os->rows.empty()) {
+            const Value* caption = os->rows[0].find(L"caption");
+            check(caption && std::holds_alternative<std::wstring>(*caption), L"wmi: string property and case-insensitive lookup", caption ? formatValue(*caption) : L"missing");
+            const Value* mem = os->rows[0].find(L"TotalVisibleMemorySize");
+            check(mem && std::holds_alternative<std::int64_t>(*mem) && std::get<std::int64_t>(*mem) > 0, L"wmi: numeric property (uint64 as number)", mem ? formatValue(*mem) : L"missing");
+        }
+        const auto bad = conn->query(L"SELECT * FROM Win32_ThisClassDoesNotExist_pchc");
+        // Windows reports WBEM_E_INVALID_CLASS; Wine answers with an empty result. Either way no rows.
+        check(!bad.ok() || bad->rows.empty(), L"wmi: unknown class yields no rows", bad.error());
+        const auto badQuery = conn->query(L"THIS IS NOT WQL");
+        check(!badQuery.ok(), L"wmi: invalid query gives a reason", badQuery.error());
+    }
+    const auto badNs = WmiConnection::connect(L"ROOT\\pchc_no_such_namespace");
+    check(!badNs.ok(), L"wmi: unknown namespace gives a reason", badNs.error());
+
+    out(failures == 0 ? L"ALL CHECKS PASSED" : std::to_wstring(failures) + L" CHECK(S) FAILED");
+    return failures == 0 ? 0 : 1;
+}
+
+}  // namespace
+
+int wmain(int argc, wchar_t** argv) {
+    SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32);
+    if (argc >= 2 && std::wstring(argv[1]) == L"--smoke") return smoke();
+    if (argc >= 3 && std::wstring(argv[1]) == L"--wmi") return runWmi(argv[2]);
+    if (argc >= 3 && std::wstring(argv[1]) == L"--reg") return runReg(argv[2], argc >= 4 ? argv[3] : L"");
+    if (argc >= 2) {
+        out(L"usage: pchc_platform_probe [--smoke | --wmi \"<WQL>\" | --reg <hive\\key> [value]]");
+        return 2;
+    }
+    return overview();
+}

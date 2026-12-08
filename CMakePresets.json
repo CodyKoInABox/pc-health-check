@@ -8,7 +8,7 @@
       "generator": "Visual Studio 17 2022",
       "architecture": "x64",
       "binaryDir": "${sourceDir}/build/msvc",
-      "cacheVariables": { "PCHC_BUILD_TESTS": "ON" },
+      "cacheVariables": { "PCHC_BUILD_TESTS": "ON", "PCHC_BUILD_TOOLS": "ON" },
       "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows" }
     },
     {
