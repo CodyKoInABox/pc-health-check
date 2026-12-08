@@ -78,3 +78,19 @@ TEST_CASE("bug check names") {
     CHECK(bugcheckName(0x1000000A) == L"IRQL_NOT_LESS_OR_EQUAL");
     CHECK(bugcheckName(0xC000021A) == L"STATUS_SYSTEM_PROCESS_TERMINATED");
 }
+
+TEST_CASE("event queries: one bounded query per source, over the requested window") {
+    const auto qs = eventQueries(90);
+    CHECK(qs.size() == 9);
+    for (const EventQuery& q : qs) {
+        CHECK(q.xpath.find(L"timediff(@SystemTime) <= 7776000000") != std::wstring::npos);
+        CHECK(q.xpath.rfind(L"*[System[", 0) == 0);
+        int depth = 0;
+        for (wchar_t c : q.xpath) depth += c == L'[' ? 1 : c == L']' ? -1 : 0;
+        CHECK(depth == 0);
+    }
+    CHECK(qs[1].xpath == L"*[System[TimeCreated[timediff(@SystemTime) <= 7776000000] and "
+                         L"Provider[@Name='Microsoft-Windows-Kernel-Power'] and (EventID=41)]]");
+    CHECK(qs[4].xpath.find(L"@Name='stornvme'") != std::wstring::npos);
+    CHECK(std::wstring(qs.back().channel) == L"Application");
+}

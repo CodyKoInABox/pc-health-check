@@ -8,6 +8,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "core/events/event_record.h"
 
@@ -45,6 +46,15 @@ struct ClassifiedEvent {
 };
 
 std::optional<ClassifiedEvent> classify(const EventRecord& record);
+
+// Event log queries (structured XPath for EvtQuery) that select every record `classify`
+// recognises from the last `days` days. One small query per source keeps each expression
+// far below the event log's XPath complexity limits; `classify` still makes the final call.
+struct EventQuery {
+    const wchar_t* channel;  // "System" or "Application".
+    std::wstring xpath;
+};
+std::vector<EventQuery> eventQueries(int days);
 
 // Bug check codes. The 0x10000000 "extended parameters" flag is folded into the base code.
 std::uint32_t normalizeBugcheck(std::uint32_t code);

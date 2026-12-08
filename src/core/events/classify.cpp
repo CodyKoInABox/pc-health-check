@@ -245,4 +245,30 @@ std::optional<ClassifiedEvent> classify(const EventRecord& r) {
     return std::nullopt;
 }
 
+std::vector<EventQuery> eventQueries(int days) {
+    const std::wstring when = L"TimeCreated[timediff(@SystemTime) <= " +
+                              std::to_wstring(static_cast<std::int64_t>(days) * 86'400'000) + L"]";
+    auto select = [&](std::wstring_view providers, std::wstring_view ids) {
+        std::wstring x = L"*[System[" + when + L" and Provider[" + std::wstring(providers) + L"]";
+        if (!ids.empty()) x += L" and (" + std::wstring(ids) + L")";
+        return x + L"]]";
+    };
+    std::wstring storage;
+    for (std::wstring_view p : kStorageProviders) {
+        if (!storage.empty()) storage += L" or ";
+        storage += L"@Name='" + std::wstring(p) + L"'";
+    }
+    return {
+        {L"System", select(L"@Name='Microsoft-Windows-WHEA-Logger'", L"")},
+        {L"System", select(L"@Name='Microsoft-Windows-Kernel-Power'", L"EventID=41")},
+        {L"System", select(L"@Name='Microsoft-Windows-WER-SystemErrorReporting' or @Name='BugCheck'", L"EventID=1001")},
+        {L"System", select(L"@Name='EventLog'", L"EventID=6008")},
+        {L"System", select(storage, L"EventID=7 or EventID=11 or EventID=51 or EventID=129 or EventID=153")},
+        {L"System", select(L"@Name='Microsoft-Windows-Ntfs' or @Name='Ntfs'", L"EventID=55 or EventID=98")},
+        {L"System", select(L"@Name='Display'", L"EventID=4101")},
+        {L"Application", select(L"@Name='Application Error'", L"EventID=1000")},
+        {L"Application", select(L"@Name='Application Hang'", L"EventID=1002")},
+    };
+}
+
 }  // namespace pchc::events
