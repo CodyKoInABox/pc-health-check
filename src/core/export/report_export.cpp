@@ -46,7 +46,8 @@ Verdict makeVerdict(const Report& report) {
     } else if (confirmed != 0) {
         v.severity = Status::Confirmed;
         v.headline = countOf(confirmed, "confirmed problem", "confirmed problems") + " found.";
-        if (possible != 0) v.headline += " " + countOf(possible, "possible problem", "possible problems") + " also need a look.";
+        if (possible != 0)
+            v.headline += " " + countOf(possible, "possible problem also needs", "possible problems also need") + " a look.";
     } else if (possible != 0) {
         v.severity = Status::Possible;
         v.headline = "No confirmed problems, but " + countOf(possible, "possible problem needs", "possible problems need") +
