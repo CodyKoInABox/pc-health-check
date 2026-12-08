@@ -12,6 +12,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 
 option(PCHC_BUILD_TESTS "Build the portable core unit tests" OFF)
+option(PCHC_BUILD_TOOLS "Build developer tools (platform probe + Windows smoke test)" OFF)
 
 # ---------------------------------------------------------------------------
 # Shared compiler settings
@@ -29,8 +30,12 @@ endif()
 # so it compiles and unit-tests on any host (including the Linux dev box).
 # ---------------------------------------------------------------------------
 add_library(pchc_core STATIC
+    src/core/cim.cpp
     src/core/model.cpp
-    src/core/runner.cpp)
+    src/core/registry_data.cpp
+    src/core/runner.cpp
+    src/core/smbios.cpp
+    src/core/text.cpp)
 target_include_directories(pchc_core PUBLIC src)
 target_link_libraries(pchc_core PUBLIC pchc_options)
 
@@ -39,6 +44,20 @@ target_link_libraries(pchc_core PUBLIC pchc_options)
 # ---------------------------------------------------------------------------
 if(WIN32)
     configure_file(src/app/version.h.in ${CMAKE_CURRENT_BINARY_DIR}/generated/app/version.h @ONLY)
+
+    # Windows-only helpers (registry, WMI, firmware tables, ...). Built as a library so every
+    # source is compiled by every Windows build, even before a collector uses it.
+    add_library(pchc_platform STATIC
+        src/platform/com.cpp
+        src/platform/dll.cpp
+        src/platform/firmware.cpp
+        src/platform/registry.cpp
+        src/platform/win_error.cpp
+        src/platform/wmi.cpp)
+    target_include_directories(pchc_platform PUBLIC src)
+    target_compile_definitions(pchc_platform PUBLIC
+        UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX _WIN32_WINNT=0x0A00 NTDDI_VERSION=0x0A000000)
+    target_link_libraries(pchc_platform PUBLIC pchc_core ole32 oleaut32 advapi32 wbemuuid)
 
     add_executable(pc-health-check WIN32
         src/app/main.cpp
@@ -53,6 +72,8 @@ if(WIN32)
     target_compile_definitions(pc-health-check PRIVATE
         UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX _WIN32_WINNT=0x0A00 NTDDI_VERSION=0x0A000000)
     target_link_libraries(pc-health-check PRIVATE pchc_core comctl32 uxtheme ole32 shell32)
+
+    target_link_libraries(pc-health-check PRIVATE pchc_platform)
 
     if(MSVC)
         # MSVC merges .manifest sources into the embedded manifest.
@@ -76,9 +97,25 @@ endif()
 # ---------------------------------------------------------------------------
 if(PCHC_BUILD_TESTS)
     enable_testing()
-    add_executable(pchc_core_tests tests/main.cpp tests/core_tests.cpp tests/runner_tests.cpp)
+    add_executable(pchc_core_tests tests/main.cpp tests/core_tests.cpp tests/runner_tests.cpp tests/text_tests.cpp tests/smbios_tests.cpp tests/data_tests.cpp)
     target_link_libraries(pchc_core_tests PRIVATE pchc_core)
     add_test(NAME core COMMAND pchc_core_tests)
+endif()
+
+# ---------------------------------------------------------------------------
+# Developer tools (not shipped): exercises the Windows helpers against the real OS.
+# ---------------------------------------------------------------------------
+if(WIN32 AND PCHC_BUILD_TOOLS)
+    add_executable(pchc_platform_probe tools/platform_probe.cpp)
+    target_link_libraries(pchc_platform_probe PRIVATE pchc_platform)
+    if(MSVC)
+        target_link_options(pchc_platform_probe PRIVATE /DEPENDENTLOADFLAG:0x800)
+    else()
+        target_link_options(pchc_platform_probe PRIVATE -municode -static -static-libgcc -static-libstdc++)
+    endif()
+    if(PCHC_BUILD_TESTS)
+        add_test(NAME platform_smoke COMMAND pchc_platform_probe --smoke)
+    endif()
 endif()
 
 # Rules engine and summary model (see cmake/rules.cmake).
