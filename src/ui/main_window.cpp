@@ -32,6 +32,7 @@
 #include "platform/files.h"
 #include "ui/app_icon.h"
 #include "ui/list_view.h"
+#include "ui/window_placement.h"
 #include "ui/compare_window.h"
 #include "ui/report_save.h"
 #include "ui/active_tests_window.h"
@@ -147,6 +148,7 @@ bool MainWindow::create(HINSTANCE instance, int showCmd) {
         rc.bottom = rc.top + MulDiv(rc.bottom - rc.top, actual, dpi_);
         applyDpi(actual, &rc);
     }
+    fitToWorkArea(hwnd_);
     ShowWindow(hwnd_, showCmd);
     UpdateWindow(hwnd_);
     return true;
@@ -156,6 +158,7 @@ LRESULT CALLBACK MainWindow::wndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) 
     if (msg == WM_NCCREATE) {
         auto* self = static_cast<MainWindow*>(reinterpret_cast<CREATESTRUCTW*>(lp)->lpCreateParams);
         self->hwnd_ = hwnd;
+        platform::enableNonClientDpiScaling(hwnd);
         SetWindowLongPtrW(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(self));
     }
     auto* self = reinterpret_cast<MainWindow*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));

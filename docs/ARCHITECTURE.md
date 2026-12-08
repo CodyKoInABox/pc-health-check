@@ -224,6 +224,13 @@ web-style flat design or flashy gradients.
 - **DPI**: per-monitor v2 (manifest `true/pm` + `PerMonitorV2`). Fonts, layout, list
   columns and the status icons are rescaled on `WM_DPICHANGED`. The per-monitor APIs are
   looked up at run time (`platform/dpi`), so older Windows keeps working at system DPI.
+  Windows older than 10 1703 get per-monitor v1 (`EnableNonClientDpiScaling` at `WM_NCCREATE`).
+  The initial window (and the Compare window) is shrunk and moved into the work area of its
+  monitor (`core/window_fit`, tested), because the scaled default size is wider than a
+  1920 px monitor at 192 DPI. Icons are real multi-size frames (`app.ico`) or drawn at the
+  current size (`ui/status_icons`), never stretched bitmaps. To check the UI at another DPI
+  under Wine: `tools/wine-screenshot.sh <exe> out.png --dpi 144 --run` (sets `LogPixels` in the
+  private `WINEPREFIX`, runs a diagnosis and takes a screenshot).
 - Every finding opens a details pane: explanation, recommendation, evidence with sources.
 
 ## 8. Reports
