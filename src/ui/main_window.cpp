@@ -321,14 +321,15 @@ void MainWindow::paintStrip(HDC dc) {
         struct Counter {
             Status status;
             std::size_t n;
-            const wchar_t* label;
+            const wchar_t* one;
+            const wchar_t* many;
         };
-        const Counter counters[] = {{Status::Ok, strip_.ok, L"OK"},
-                                    {Status::Unavailable, strip_.unavailable, L"not verified"},
-                                    {Status::Possible, strip_.possible, L"possible"},
-                                    {Status::Confirmed, strip_.confirmed, L"problems"}};
+        const Counter counters[] = {{Status::Ok, strip_.ok, L"OK", L"OK"},
+                                    {Status::Unavailable, strip_.unavailable, L"not verified", L"not verified"},
+                                    {Status::Possible, strip_.possible, L"possible", L"possible"},
+                                    {Status::Confirmed, strip_.confirmed, L"problem", L"problems"}};
         for (const Counter& c : counters) {
-            const std::wstring text = std::to_wstring(c.n) + L" " + c.label;
+            const std::wstring text = std::to_wstring(c.n) + L" " + (c.n == 1 ? c.one : c.many);
             SIZE size{};
             GetTextExtentPoint32W(dc, text.c_str(), static_cast<int>(text.size()), &size);
             right -= size.cx;
