@@ -8,6 +8,7 @@
 #include <array>
 #include <atomic>
 #include <memory>
+#include <optional>
 
 #include "core/model.h"
 #include "core/runner.h"
@@ -38,6 +39,10 @@ private:
     void layoutStatusBar();
     void updateIcons();
     void paintStrip(HDC dc);
+    void refreshSections();
+    LRESULT onCustomDrawSections(NMLVCUSTOMDRAW* cd);
+    void showDetails(const std::wstring& text);
+    void onSelectionChanged(HWND list, int item);
     int stripHeight() const { return scale(34); }
     void showTab(int tab);
     void onCommand(int id);
@@ -56,12 +61,15 @@ private:
     HWND hwnd_ = nullptr;
     HWND tabs_ = nullptr;
     std::array<HWND, kTabCount> lists_{};
+    HWND sections_ = nullptr;  // Summary tab: grouped findings (problems, wear, actions...).
+    HWND details_ = nullptr;   // Read-only details of the selected finding.
     HWND startButton_ = nullptr;
     HWND cancelButton_ = nullptr;
     HWND progress_ = nullptr;
     HWND statusBar_ = nullptr;
     HFONT font_ = nullptr;
     HFONT boldFont_ = nullptr;
+    std::optional<Category> selectedCategory_;  // Summary filter; empty = all categories.
     HIMAGELIST icons_ = nullptr;  // Status indicators shared by the list views.
     int dpi_ = 96;
 

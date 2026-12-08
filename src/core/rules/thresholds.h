@@ -1,0 +1,77 @@
+// Every threshold the rules use, in one place, each with where it comes from.
+//
+// Three kinds exist and are labelled as such:
+//   [spec]      defined by a standard or by the drive itself (NVMe / SMART / SMBIOS).
+//   [vendor]    typical vendor data-sheet limits.
+//   [heuristic] engineering rules of thumb where no authoritative limit exists. These are
+//               deliberately conservative, only ever produce "possible" (never "confirmed")
+//               on their own, and are listed in docs/RULES.md so users can judge them.
+#pragma once
+
+#include <cstdint>
+
+namespace pchc::rules::threshold {
+
+// --- NVMe (NVM Express Base Specification, Get Log Page 02h "SMART / Health Information") ---
+// Critical Warning bits (byte 0): 0 spare below threshold, 1 temperature, 2 reliability
+// degraded, 3 media read-only, 4 volatile memory backup failed, 5 persistent memory region
+// read-only. [spec] Any set bit is the drive reporting a problem.
+inline constexpr std::uint32_t kNvmeCriticalWarningMask = 0x3F;
+
+// "Percentage Used" is the vendor's estimate of endurance consumed; 100 means the rated
+// endurance is used up (the value may keep rising to 255 and the drive may keep working).
+// [spec] 100 = rated endurance consumed.
+inline constexpr double kNvmePercentageUsedExhausted = 100.0;
+// [heuristic] Flag 'approaching end of rated life' at 80 %, so there is time to plan a replacement.
+inline constexpr double kNvmePercentageUsedWarn = 80.0;
+
+// "Available Spare" at or below "Available Spare Threshold" raises Critical Warning bit 0.
+// [spec] Same comparison the drive makes itself.
+
+// --- ATA SMART counters (raw values) ---------------------------------------------------
+// Backblaze's multi-year drive statistics ("Hard Drive SMART Stats") found drives with a
+// non-zero raw value for attributes 5, 187, 188, 197 and 198 fail far more often than drives
+// with zeros. [heuristic] Any non-zero raw value is a 'possible problem'.
+inline constexpr double kAtaCounterPossible = 1.0;
+// Attribute 199 (UDMA CRC errors) counts transfer errors on the cable/connector, not media
+// damage. [heuristic] Non-zero means check the cable; it never indicates a failing drive alone.
+inline constexpr double kAtaCrcErrorsPossible = 1.0;
+
+// --- Temperature (storage) --------------------------------------------------------------
+// When the drive publishes its own warning/critical composite temperatures (NVMe Identify
+// Controller WCTEMP/CCTEMP) those are used. Otherwise:
+// [vendor] 3.5" and 2.5" hard drive data sheets (WD, Seagate) specify about 60 C maximum
+// operating temperature; consumer SSD data sheets typically specify 70 C.
+inline constexpr double kHddTemperatureWarnC = 60.0;
+inline constexpr double kSsdTemperatureWarnC = 70.0;
+
+// --- Volumes ------------------------------------------------------------------------------
+// [heuristic] Below 10 % free, NTFS fragmentation, SSD write amplification and Windows
+// Update servicing all degrade; below 1 GiB free Windows cannot reliably create restore
+// points, page file growth or temp files.
+inline constexpr double kVolumeFreePctPossible = 10.0;
+inline constexpr double kVolumeFreeBytesConfirmed = 1.0 * 1024 * 1024 * 1024;
+
+// --- Memory --------------------------------------------------------------------------------
+// [heuristic] Commit charge above 90 % of the commit limit means allocations will start
+// failing soon; Windows warns the user near this level as well.
+inline constexpr double kCommitPctPossible = 90.0;
+
+// --- Stability events (counts inside the scanned window) ---------------------------------
+// [heuristic] One blue screen or unexpected shutdown is a 'possible problem' (power loss and
+// holding the power button also log it); repeated ones are a confirmed pattern.
+inline constexpr double kRepeatedCrashCount = 3.0;
+
+// --- Battery -------------------------------------------------------------------------------
+// Wear = 1 - full charge capacity / design capacity, both reported by the battery.
+// [vendor] Apple and Dell/HP service guidance treat 80 % remaining capacity as the point of
+// noticeable wear. Shown as information from 20 % wear; flagged from 40 %; confirmed from 60 %.
+inline constexpr double kBatteryWearInfoPct = 20.0;
+inline constexpr double kBatteryWearPossiblePct = 40.0;
+inline constexpr double kBatteryWearConfirmedPct = 60.0;
+
+// --- Configuration ---------------------------------------------------------------------------
+// [heuristic] Firmware older than this deserves a look at the vendor's support page.
+inline constexpr double kBiosAgeYearsInfo = 5.0;
+
+}  // namespace pchc::rules::threshold

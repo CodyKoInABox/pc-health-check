@@ -14,6 +14,8 @@
 #include "core/export/report_export.h"
 #include "core/overview/labels.h"
 #include "core/overview/system_overview.h"
+#include "core/rules/rules.h"
+#include "core/summary.h"
 #include "platform/clipboard.h"
 #include "platform/dpi.h"
 #include "platform/elevation.h"
@@ -30,7 +32,25 @@ constexpr UINT WM_APP_PROGRESS = WM_APP + 1;
 constexpr UINT WM_APP_FINISHED = WM_APP + 2;
 constexpr int kProgressRange = 1000;
 
-enum ControlId : int { kIdTabs = 200, kIdStart, kIdCancel, kIdProgress, kIdStatus, kIdListBase = 300 };
+enum ControlId : int {
+    kIdTabs = 200,
+    kIdStart,
+    kIdCancel,
+    kIdProgress,
+    kIdStatus,
+    kIdListBase = 300,
+    kIdSections = 320,
+    kIdDetails
+};
+
+// lParam of the Summary category rows: the Category index, or this for "All categories".
+constexpr LPARAM kAllCategories = -1;
+// lParam of a section header row in the Summary list: kSectionHeaderBase - section index.
+// (Real findings use their non-negative index; placeholders use -1.)
+constexpr LPARAM kSectionHeaderBase = -2;
+constexpr bool isSectionHeader(LPARAM param) { return param <= kSectionHeaderBase; }
+constexpr const wchar_t kDetailsHint[] =
+    L"Select a category to filter the lists, or an item to see what it means, what you can do and the evidence.";
 
 const wchar_t* const kTabTitles[] = {L"Summary",   L"System",         L"Findings", L"Hardware",
                                      L"Storage",   L"Stability",      L"OS && Security", L"Log"};
@@ -69,8 +89,6 @@ Status outcomeStatus(RunOutcome o) {
     return Status::Unavailable;
 }
 
-std::wstring countText(std::size_t n) { return n ? std::to_wstring(n) : std::wstring(L"-"); }
-
 }  // namespace
 
 MainWindow::~MainWindow() {
@@ -100,7 +118,7 @@ bool MainWindow::create(HINSTANCE instance, int showCmd) {
     std::wstring title = PCHC_PRODUCT_WNAME L" " PCHC_VERSION_WSTRING;
     if (elevated_) title += L" (Administrator)";
     hwnd_ = CreateWindowExW(0, kWindowClass, title.c_str(), WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN, CW_USEDEFAULT,
-                            CW_USEDEFAULT, scale(760), scale(560), nullptr, nullptr, instance, this);
+                            CW_USEDEFAULT, scale(900), scale(640), nullptr, nullptr, instance, this);
     if (!hwnd_) return false;
     if (const int actual = platform::windowDpi(hwnd_); actual != dpi_) {
         RECT rc;
@@ -141,13 +159,28 @@ LRESULT MainWindow::handle(UINT msg, WPARAM wp, LPARAM lp) {
         case WM_DPICHANGED: applyDpi(HIWORD(wp), reinterpret_cast<const RECT*>(lp)); return 0;
         case WM_GETMINMAXINFO: {
             auto* mmi = reinterpret_cast<MINMAXINFO*>(lp);
-            mmi->ptMinTrackSize = {scale(600), scale(420)};
+            mmi->ptMinTrackSize = {scale(700), scale(480)};
             return 0;
         }
         case WM_NOTIFY: {
             const auto* hdr = reinterpret_cast<const NMHDR*>(lp);
             if (hdr->hwndFrom == tabs_ && hdr->code == TCN_SELCHANGE) showTab(TabCtrl_GetCurSel(tabs_));
+            if (hdr->hwndFrom == sections_ && hdr->code == NM_CUSTOMDRAW)
+                return onCustomDrawSections(reinterpret_cast<NMLVCUSTOMDRAW*>(lp));
+            if (hdr->code == LVN_ITEMCHANGED) {
+                const auto* nm = reinterpret_cast<const NMLISTVIEW*>(lp);
+                if ((nm->uChanged & LVIF_STATE) && (nm->uNewState & LVIS_SELECTED))
+                    onSelectionChanged(hdr->hwndFrom, nm->iItem);
+            }
             return 0;
+        }
+        case WM_CTLCOLORSTATIC: {  // A read-only edit control is gray by default; keep the details pane white.
+            if (reinterpret_cast<HWND>(lp) == details_) {
+                SetBkColor(reinterpret_cast<HDC>(wp), GetSysColor(COLOR_WINDOW));
+                SetTextColor(reinterpret_cast<HDC>(wp), GetSysColor(COLOR_WINDOWTEXT));
+                return reinterpret_cast<LRESULT>(GetSysColorBrush(COLOR_WINDOW));
+            }
+            return DefWindowProcW(hwnd_, msg, wp, lp);
         }
         case WM_COMMAND: onCommand(LOWORD(wp)); return 0;
         case WM_APP_PROGRESS: onProgress(); return 0;
@@ -178,13 +211,9 @@ void MainWindow::createChildren() {
     }
 
     lists_[kSummary] = createReportList(hwnd_, kIdListBase + static_cast<int>(kSummary),
-                                        {{L"Category", 160},
-                                         {L"Status", 120},
-                                         {L"Problems", 70},
-                                         {L"Possible", 70},
-                                         {L"Not verified", 80},
-                                         {L"OK", 50}},
-                                        dpi_);
+                                        {{L"Category", 130}, {L"Overview", 250}}, dpi_);
+    sections_ = createReportList(hwnd_, kIdSections, {{L"Item", 400}, {L"Category", 100}}, dpi_);
+    ListView_SetExtendedListViewStyleEx(sections_, LVS_EX_GRIDLINES, 0);  // Group view reads better without.
     lists_[kFindings] = createReportList(
         hwnd_, kIdListBase + static_cast<int>(kFindings),
         {{L"Status", 130}, {L"Category", 100}, {L"Subject", 170}, {L"Finding", 300}}, dpi_);
@@ -200,6 +229,10 @@ void MainWindow::createChildren() {
                                     {{L"Collector", 220}, {L"Outcome", 90}, {L"Time (ms)", 70}, {L"Details", 320}},
                                     dpi_);
 
+    details_ = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", kDetailsHint,
+                               WS_CHILD | WS_VISIBLE | WS_VSCROLL | ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL,
+                               0, 0, 0, 0, hwnd_, reinterpret_cast<HMENU>(static_cast<INT_PTR>(kIdDetails)),
+                               GetModuleHandleW(nullptr), nullptr);
     updateIcons();
 
     progress_ = createChild(hwnd_, 0, PROGRESS_CLASSW, L"", PBS_SMOOTH, kIdProgress);
@@ -234,6 +267,7 @@ void MainWindow::updateFonts() {
 void MainWindow::updateIcons() {
     HIMAGELIST fresh = createStatusImageList(dpi_);
     for (int t : {kSummary, kFindings, kLog}) ListView_SetImageList(lists_[t], fresh, LVSIL_SMALL);
+    ListView_SetImageList(sections_, fresh, LVSIL_SMALL);
     if (icons_) ImageList_Destroy(icons_);
     icons_ = fresh;
 }
@@ -258,7 +292,7 @@ void MainWindow::applyDpi(int dpi, const RECT* suggested) {
     if (oldFont) DeleteObject(oldFont);
     if (oldBold) DeleteObject(oldBold);
 
-    for (HWND list : lists_) {
+    for (HWND list : {lists_[0], lists_[1], lists_[2], lists_[3], lists_[4], lists_[5], lists_[6], sections_}) {
         HWND header = ListView_GetHeader(list);
         for (int i = 0, n = Header_GetItemCount(header); i < n; ++i)
             ListView_SetColumnWidth(list, i, MulDiv(ListView_GetColumnWidth(list, i), dpi_, oldDpi));
@@ -288,16 +322,33 @@ void MainWindow::layout() {
     const int bottomY = rc.bottom - statusH - margin - buttonH;
     const int width = rc.right - 2 * margin;
 
-    HDWP dwp = BeginDeferWindowPos(4 + kTabCount);
+    HDWP dwp = BeginDeferWindowPos(6 + kTabCount);
     const int tabTop = stripHeight() + margin;
     const int tabH = bottomY - margin - tabTop + scale(2);
     dwp = DeferWindowPos(dwp, tabs_, nullptr, margin, tabTop, width, tabH, SWP_NOZORDER);
 
     RECT page{margin, tabTop, margin + width, tabTop + tabH};
     TabCtrl_AdjustRect(tabs_, FALSE, &page);
-    for (HWND list : lists_)
-        dwp = DeferWindowPos(dwp, list, HWND_TOP, page.left, page.top, page.right - page.left, page.bottom - page.top,
-                             0);
+    const int pageW = page.right - page.left;
+    const int pageH = page.bottom - page.top;
+
+    // The Summary and Findings tabs share a details pane along the bottom.
+    const int tab = TabCtrl_GetCurSel(tabs_);
+    const bool hasDetails = tab == kSummary || tab == kFindings;
+    const int detailsH = hasDetails ? std::clamp(pageH * 3 / 10, scale(90), scale(220)) : 0;
+    const int paneGap = hasDetails ? scale(6) : 0;
+    const int topH = pageH - detailsH - paneGap;
+
+    const int summaryW = std::clamp(pageW * 42 / 100, scale(300), scale(460));
+    const int sectionsX = page.left + summaryW + scale(6);
+    const int sectionsW = pageW - summaryW - scale(6);
+    for (int i = 0; i < kTabCount; ++i) {
+        int w = pageW, h = hasDetails && i == tab ? topH : pageH;
+        if (i == kSummary && tab == kSummary) w = summaryW;
+        dwp = DeferWindowPos(dwp, lists_[i], HWND_TOP, page.left, page.top, w, h, 0);
+    }
+    dwp = DeferWindowPos(dwp, sections_, HWND_TOP, sectionsX, page.top, sectionsW, topH, 0);
+    dwp = DeferWindowPos(dwp, details_, HWND_TOP, page.left, page.top + topH + paneGap, pageW, detailsH, 0);
 
     const int cancelX = rc.right - margin - buttonW;
     const int startX = cancelX - gap - buttonW;
@@ -306,6 +357,11 @@ void MainWindow::layout() {
     dwp = DeferWindowPos(dwp, startButton_, nullptr, startX, bottomY, buttonW, buttonH, SWP_NOZORDER);
     dwp = DeferWindowPos(dwp, cancelButton_, nullptr, cancelX, bottomY, buttonW, buttonH, SWP_NOZORDER);
     EndDeferWindowPos(dwp);
+
+    // The grouped list has one wide text column; the category column keeps its width.
+    const int catW = scale(100);
+    const int textW = sectionsW - catW - GetSystemMetrics(SM_CXVSCROLL) - scale(8);
+    if (textW > scale(120)) ListView_SetColumnWidth(sections_, 0, textW);
 }
 
 // The header strip: one headline with the overall state on the left, counters on the right.
@@ -389,7 +445,10 @@ void MainWindow::paintStrip(HDC dc) {
 
 void MainWindow::showTab(int tab) {
     for (int i = 0; i < kTabCount; ++i) ShowWindow(lists_[i], i == tab ? SW_SHOW : SW_HIDE);
+    ShowWindow(sections_, tab == kSummary ? SW_SHOW : SW_HIDE);
+    ShowWindow(details_, tab == kSummary || tab == kFindings ? SW_SHOW : SW_HIDE);
     TabCtrl_SetCurSel(tabs_, tab);
+    layout();
 }
 
 void MainWindow::onCommand(int id) {
@@ -438,6 +497,7 @@ void MainWindow::startDiagnosis() {
     cancel_ = false;
     progressPosted_ = false;
     for (HWND list : lists_) ListView_DeleteAllItems(list);
+    report_.reset();
     populateSummary(nullptr);  // Back to "Not checked" and an empty header strip.
     SendMessageW(progress_, PBM_SETPOS, 0, 0);
     setRunning(true);
@@ -461,6 +521,7 @@ void MainWindow::startDiagnosis() {
                                          if (!progressPosted_.exchange(true))
                                              PostMessageW(hwnd_, WM_APP_PROGRESS, 0, 0);
                                      });
+        rules::applyRules(report);  // Facts -> findings; pure, so it is safe on the worker thread.
         collectors->clear();  // Release collector resources on the thread that used them.
         if (SUCCEEDED(com)) CoUninitialize();
         {
@@ -573,25 +634,119 @@ void MainWindow::populateSummary(const Report* report) {
     }
     const RECT stripRc{0, 0, scale(4000), stripHeight()};
     InvalidateRect(hwnd_, &stripRc, FALSE);
-    for (const CategorySummary& s : summary) {
-        if (!s.checked()) {
-            addRow(list, {std::wstring(toString(s.category)), L"Not checked", L"-", L"-", L"-", L"-"},
-                   statusIcon(Status::Unavailable));
-            continue;
-        }
-        addRow(list, {std::wstring(toString(s.category)), std::wstring(toString(s.worst)), countText(s.confirmed),
-                      countText(s.possible), countText(s.unavailable), countText(s.ok)},
-               statusIcon(s.worst));
+
+    // Row 0 is "All categories", then one row per category; the headline is only counts.
+    CategorySummary all;
+    for (const CategorySummary& c : summary) {
+        all.confirmed += c.confirmed;
+        all.possible += c.possible;
+        all.unavailable += c.unavailable;
+        all.ok += c.ok;
+        all.worst = worse(all.worst, c.worst);
     }
+    addRow(list, {L"All categories", categoryHeadline(all)}, statusIcon(all.checked() ? all.worst : Status::Unavailable),
+           kAllCategories);
+    for (const CategorySummary& c : summary)
+        addRow(list, {std::wstring(toString(c.category)), categoryHeadline(c)},
+               statusIcon(c.checked() ? c.worst : Status::Unavailable), static_cast<LPARAM>(c.category));
+
+    selectedCategory_.reset();
+    ListView_SetItemState(list, 0, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED);
+    refreshSections();
+}
+
+void MainWindow::showDetails(const std::wstring& text) { SetWindowTextW(details_, text.c_str()); }
+
+// Rebuilds the grouped Summary sections for the selected category (or all of them).
+void MainWindow::refreshSections() {
+    ListView_DeleteAllItems(sections_);
+    ListView_RemoveAllGroups(sections_);
+
+    const auto placeholder = [&](const wchar_t* text) { addRow(sections_, {text, L""}, I_IMAGENONE, -1); };
+    if (!report_) {
+        placeholder(L"Start a diagnosis (F5) to see results here.");
+        showDetails(kDetailsHint);
+        return;
+    }
+
+    // Section header rows are drawn bold on a tinted background (see onCustomDrawSections).
+    const Summary summary = buildSummary(report_->findings, selectedCategory_);
+    bool any = false;
+    for (const SummarySection& section : summary.sections) {
+        if (section.items.empty()) continue;
+        any = true;
+        addRow(sections_, {section.title + L" (" + std::to_wstring(section.items.size()) + L")", L""}, I_IMAGENONE,
+               kSectionHeaderBase - static_cast<LPARAM>(section.id));
+        for (const SummaryItem& item : section.items)
+            addRow(sections_, {item.text, std::wstring(toString(item.category))}, statusIcon(item.status),
+                   static_cast<LPARAM>(item.finding));
+    }
+    if (!any)
+        placeholder(report_->findings.empty() ? L"No findings: no checks produced results in this build yet."
+                                              : L"No findings in this category.");
+}
+
+// Header rows of the Summary list: bold text on a light tint, so the sections read as groups
+// without relying on the list view's group mode.
+LRESULT MainWindow::onCustomDrawSections(NMLVCUSTOMDRAW* cd) {
+    switch (cd->nmcd.dwDrawStage) {
+        case CDDS_PREPAINT: return CDRF_NOTIFYITEMDRAW;
+        case CDDS_ITEMPREPAINT:
+            if (!isSectionHeader(cd->nmcd.lItemlParam)) return CDRF_DODEFAULT;
+            SelectObject(cd->nmcd.hdc, boldFont_);
+            cd->clrTextBk = RGB(228, 235, 245);
+            cd->clrText = GetSysColor(COLOR_WINDOWTEXT);
+            return CDRF_NEWFONT | CDRF_NOTIFYSUBITEMDRAW;
+        case CDDS_ITEMPREPAINT | CDDS_SUBITEM:
+            cd->clrTextBk = RGB(228, 235, 245);
+            return CDRF_NEWFONT;
+        default: return CDRF_DODEFAULT;
+    }
+}
+
+// Selection in the category overview filters the sections; selection in a findings list shows details.
+void MainWindow::onSelectionChanged(HWND list, int item) {
+    if (item < 0) return;
+    LVITEMW row{};
+    row.mask = LVIF_PARAM;
+    row.iItem = item;
+    if (!ListView_GetItem(list, &row)) return;
+
+    if (list == lists_[kSummary]) {
+        if (row.lParam == kAllCategories) {
+            selectedCategory_.reset();
+            showDetails(kDetailsHint);
+        } else {
+            selectedCategory_ = static_cast<Category>(row.lParam);
+            if (report_) {
+                const auto counts = summarize(report_->findings)[static_cast<std::size_t>(*selectedCategory_)];
+                showDetails(std::wstring(toString(*selectedCategory_)) + L"\r\n" + categoryHeadline(counts) +
+                            L"\r\n\r\n" + kDetailsHint);
+            }
+        }
+        refreshSections();
+        return;
+    }
+    if (list == sections_ && report_ && isSectionHeader(row.lParam)) {
+        const Summary summary = buildSummary(report_->findings, selectedCategory_);
+        const auto& section = summary.sections[static_cast<std::size_t>(kSectionHeaderBase - row.lParam)];
+        showDetails(section.title + L" (" + std::to_wstring(section.items.size()) + L")\r\n\r\n" + section.meaning);
+        return;
+    }
+    if ((list == sections_ || list == lists_[kFindings]) && report_ && row.lParam >= 0 &&
+        static_cast<std::size_t>(row.lParam) < report_->findings.size())
+        showDetails(describeFinding(report_->findings[static_cast<std::size_t>(row.lParam)]));
 }
 
 void MainWindow::populate(const Report& report) {
     populateSummary(&report);
 
-    for (const Finding& f : report.findings)
+    for (std::size_t i = 0; i < report.findings.size(); ++i) {
+        const Finding& f = report.findings[i];
         addRow(lists_[kFindings],
                {std::wstring(toString(f.status)), std::wstring(toString(f.category)), f.subject, f.title},
-               statusIcon(f.status));
+               statusIcon(f.status), static_cast<LPARAM>(i));
+    }
 
     // The overview's "system/..." components all live on the System tab; the other component tabs
     // show everything else by category.

@@ -135,3 +135,6 @@ endif()
 
 # System overview collector sources (kept in their own file to keep this one short).
 include(cmake/system_overview.cmake)
+
+# Rules engine and summary model (see cmake/rules.cmake).
+include(cmake/rules.cmake)
