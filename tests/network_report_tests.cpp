@@ -194,3 +194,28 @@ TEST_CASE("network report: the counters a comparison cares about have a policy, 
     const auto* resets = compare::findPolicy(L"adapter.driver_resets");
     CHECK(resets && resets->windowed);
 }
+
+TEST_CASE("network report: vendor driver events attach to the one adapter using that driver") {
+    // Real PC: "Intel Ethernet driver (e1dexpress)" showed up as its own pseudo-adapter next to the
+    // I219-V it belongs to.
+    AdapterSnapshot intel = adapter(L"aaa", L"Intel(R) Ethernet Connection (2) I219-V", AdapterKind::Ethernet, MediaState::Disconnected);
+    intel.driverService = L"e1dexpress";
+    AdapterSnapshot killer = adapter(L"bbb", L"Killer E2500 Gigabit Ethernet Controller");
+    killer.driverService = L"e2xw10x64";
+    const auto cs = buildNetworkComponents(inputs({intel, killer}, {group(L"aaa", L"Intel(R) Ethernet Connection (2) I219-V", 1, 0, L"aaa"),
+                                                                    group(L"e1dexpress", L"Intel Ethernet driver (e1dexpress)", 0, 4)}));
+    CHECK(cs.size() == 3);  // summary and the two adapters; no driver-only component
+    const Component* a = find(cs, networkComponentId(L"aaa"));
+    CHECK(a && num(*a, fact::kAdapterResets) == 1 && num(*a, fact::kAdapterLinkLost) == 4);
+    CHECK(!find(cs, networkComponentId(L"driver:e1dexpress")));
+}
+
+TEST_CASE("network report: a driver shared by two adapters keeps its own component") {
+    AdapterSnapshot one = adapter(L"aaa", L"Intel I219-V");
+    AdapterSnapshot two = adapter(L"bbb", L"Intel I219-V #2");
+    one.driverService = two.driverService = L"e1dexpress";
+    const auto cs = buildNetworkComponents(inputs({one, two}, {group(L"e1dexpress", L"Intel Ethernet driver (e1dexpress)", 0, 4)}));
+    const Component* e = find(cs, networkComponentId(L"driver:e1dexpress"));
+    CHECK(e && num(*e, fact::kAdapterLinkLost) == 4);
+    CHECK(num(*find(cs, networkComponentId(L"aaa")), fact::kAdapterLinkLost) == 0);
+}

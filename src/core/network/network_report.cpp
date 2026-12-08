@@ -121,6 +121,12 @@ std::vector<Component> buildNetworkComponents(const NetworkInputs& in) {
 
     // --- Adapters -------------------------------------------------------------------------
     std::set<std::wstring> matched;  // Event group keys that belong to an adapter.
+    // Vendor drivers log under their service name, not the adapter's; such events belong to an
+    // adapter only when it is the one adapter using that driver.
+    std::map<std::wstring, int> serviceUsers;
+    if (in.adapters)
+        for (const AdapterSnapshot& a : *in.adapters)
+            if (!a.driverService.empty()) ++serviceUsers[lower(a.driverService)];
     if (in.adapters) {
         for (const AdapterSnapshot& a : *in.adapters) {
             Builder b(networkComponentId(a.guid), a.description);
@@ -128,8 +134,11 @@ std::vector<Component> buildNetworkComponents(const NetworkInputs& in) {
             if (in.events) {
                 int resets = 0, linkLost = 0;
                 for (const NetworkEventGroup& g : *in.events) {
+                    const bool vendorDriver = g.adapterGuid.empty() && g.adapterName.empty();
                     const bool same = (!g.adapterGuid.empty() && g.adapterGuid == normalizeGuid(a.guid)) ||
-                                      (g.adapterGuid.empty() && !g.adapterName.empty() && lower(g.adapterName) == lower(a.description));
+                                      (g.adapterGuid.empty() && !g.adapterName.empty() && lower(g.adapterName) == lower(a.description)) ||
+                                      (vendorDriver && !a.driverService.empty() && g.key == lower(a.driverService) &&
+                                       serviceUsers[g.key] == 1);
                     if (!same) continue;
                     resets += g.resets;
                     linkLost += g.linkLost;

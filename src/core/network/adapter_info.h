@@ -56,6 +56,7 @@ struct WifiLink {
 struct AdapterSnapshot {
     std::wstring guid;         // Interface GUID, lower-case without braces; hashed into the component id.
     std::wstring description;  // "Intel(R) Ethernet Connection (17) I219-LM"
+    std::wstring driverService;  // Windows service of its driver ("e1dexpress"); empty when unknown.
     AdapterKind kind = AdapterKind::Other;
     MediaState media = MediaState::Unknown;
     Counters counters;

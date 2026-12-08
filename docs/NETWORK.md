@@ -40,7 +40,10 @@ same components and findings.
 - **Driver events** (System log, last 30 days): `Microsoft-Windows-NDIS` 10400 (the adapter was
   reset; the event names the adapter by interface GUID), Intel Wi-Fi `Netwtw*` 5002 (the driver
   found the adapter not functioning properly and reset it) and Intel Ethernet `e1d*`/`e1c*`/...
-  27 (link lost).
+  27 (link lost). The vendor drivers log under their service name, so their events are attached to the
+  adapter whose driver service has that name (`Control\Network\{4D36E972-...}\{GUID}\Connection`
+  PnPInstanceId, then `Enum\<instance>` Service; readable without administrator rights). When no
+  adapter, or more than one, uses that driver, the events keep their own "driver" component.
 
 ## Findings
 
