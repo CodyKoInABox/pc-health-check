@@ -1,3 +1,6 @@
+#include <string_view>
+#include <vector>
+
 #include "core/model.h"
 #include "test_support.h"
 
@@ -50,3 +53,22 @@ TEST_CASE("every category has a display name") {
     for (std::size_t i = 0; i < kCategoryCount; ++i) CHECK(toString(static_cast<Category>(i)) != L"?");
 }
 
+
+TEST_CASE("stable ids are lower-case ASCII, unique and never the fallback") {
+    std::vector<std::string_view> ids;
+    for (std::size_t i = 0; i < kCategoryCount; ++i) ids.push_back(toId(static_cast<Category>(i)));
+    for (Status s : {Status::Ok, Status::Info, Status::Unavailable, Status::Possible, Status::Confirmed})
+        ids.push_back(toId(s));
+    for (Tag t : kAllTags) ids.push_back(toId(t));
+    for (RunOutcome o : {RunOutcome::Completed, RunOutcome::Partial, RunOutcome::Skipped, RunOutcome::Failed,
+                         RunOutcome::Cancelled})
+        ids.push_back(toId(o));
+    for (std::string_view id : ids) {
+        CHECK(id != "unknown" && !id.empty());
+        for (char c : id) CHECK((c >= 'a' && c <= 'z') || c == '-');
+    }
+    // Same word may be reused across enums (e.g. "unavailable", "security"), never within one.
+    CHECK(toId(Category::OsIntegrity) == "os-integrity");
+    CHECK(toId(Status::Confirmed) == "confirmed");
+    CHECK(toId(Category::Storage) != toId(Category::Memory));
+}

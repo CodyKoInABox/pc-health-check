@@ -44,7 +44,7 @@ TEST_CASE("runner merges outputs and records one run per collector") {
     FakeCollector b(infoFor(L"b"), addFinding(Status::Possible));
     Collector* list[] = {&a, &b};
     std::atomic<bool> cancel{false};
-    const Report r = runDiagnosis(list, RunOptions{false, false, L"t"}, cancel, nullptr);
+    const Report r = runDiagnosis(list, RunOptions{.toolVersion = L"t"}, cancel, nullptr);
     CHECK(r.findings.size() == 2 && r.components.size() == 2);
     CHECK(r.runs.size() == 2);
     CHECK(r.runs[0].outcome == RunOutcome::Completed && r.runs[1].id == L"b");
@@ -55,9 +55,9 @@ TEST_CASE("admin-only collectors are skipped without elevation, run with it") {
     FakeCollector admin(infoFor(L"admin", Access::RequiresAdmin), addFinding(Status::Ok));
     Collector* list[] = {&admin};
     std::atomic<bool> cancel{false};
-    Report r = runDiagnosis(list, RunOptions{false, false, {}}, cancel, nullptr);
+    Report r = runDiagnosis(list, RunOptions{.elevated = false, .includeActiveTests = false}, cancel, nullptr);
     CHECK(admin.calls == 0 && r.runs[0].outcome == RunOutcome::Skipped && !r.runs[0].message.empty());
-    r = runDiagnosis(list, RunOptions{true, false, {}}, cancel, nullptr);
+    r = runDiagnosis(list, RunOptions{.elevated = true, .includeActiveTests = false}, cancel, nullptr);
     CHECK(admin.calls == 1 && r.runs[0].outcome == RunOutcome::Completed);
 }
 
@@ -65,9 +65,9 @@ TEST_CASE("active tests never run unless opted in") {
     FakeCollector stress(infoFor(L"stress", Access::User, Intensity::Active), addFinding(Status::Ok));
     Collector* list[] = {&stress};
     std::atomic<bool> cancel{false};
-    Report r = runDiagnosis(list, RunOptions{true, false, {}}, cancel, nullptr);
+    Report r = runDiagnosis(list, RunOptions{.elevated = true, .includeActiveTests = false}, cancel, nullptr);
     CHECK(stress.calls == 0 && r.runs[0].outcome == RunOutcome::Skipped);
-    r = runDiagnosis(list, RunOptions{true, true, {}}, cancel, nullptr);
+    r = runDiagnosis(list, RunOptions{.elevated = true, .includeActiveTests = true}, cancel, nullptr);
     CHECK(stress.calls == 1);
 }
 

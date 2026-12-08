@@ -35,7 +35,13 @@ add_library(pchc_core STATIC
     src/core/registry_data.cpp
     src/core/runner.cpp
     src/core/smbios.cpp
-    src/core/text.cpp)
+    src/core/text.cpp
+    src/core/export/encoding.cpp
+    src/core/export/timefmt.cpp
+    src/core/export/report_export.cpp
+    src/core/export/json_export.cpp
+    src/core/export/text_export.cpp
+    src/core/export/html_export.cpp)
 target_include_directories(pchc_core PUBLIC src)
 target_link_libraries(pchc_core PUBLIC pchc_options)
 
@@ -67,11 +73,14 @@ if(WIN32)
         src/ui/list_view.cpp
         src/ui/status_icons.cpp
         src/platform/dpi.cpp
-        src/platform/elevation.cpp)
+        src/platform/elevation.cpp
+        src/platform/files.cpp
+        src/platform/clipboard.cpp
+        src/ui/report_save.cpp)
     target_include_directories(pc-health-check PRIVATE src ${CMAKE_CURRENT_BINARY_DIR}/generated)
     target_compile_definitions(pc-health-check PRIVATE
         UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX _WIN32_WINNT=0x0A00 NTDDI_VERSION=0x0A000000)
-    target_link_libraries(pc-health-check PRIVATE pchc_core comctl32 uxtheme ole32 shell32)
+    target_link_libraries(pc-health-check PRIVATE pchc_core comctl32 uxtheme ole32 shell32 comdlg32)
 
     target_link_libraries(pc-health-check PRIVATE pchc_platform)
 
@@ -97,7 +106,14 @@ endif()
 # ---------------------------------------------------------------------------
 if(PCHC_BUILD_TESTS)
     enable_testing()
-    add_executable(pchc_core_tests tests/main.cpp tests/core_tests.cpp tests/runner_tests.cpp tests/text_tests.cpp tests/smbios_tests.cpp tests/data_tests.cpp)
+    add_executable(pchc_core_tests tests/main.cpp tests/core_tests.cpp tests/runner_tests.cpp tests/text_tests.cpp tests/smbios_tests.cpp tests/data_tests.cpp
+        tests/encoding_tests.cpp
+        tests/timefmt_tests.cpp
+        tests/json_export_tests.cpp
+        tests/export_common_tests.cpp
+        tests/text_export_tests.cpp
+        tests/html_export_tests.cpp)
+    target_include_directories(pchc_core_tests PRIVATE tests)
     target_link_libraries(pchc_core_tests PRIVATE pchc_core)
     add_test(NAME core COMMAND pchc_core_tests)
 endif()
