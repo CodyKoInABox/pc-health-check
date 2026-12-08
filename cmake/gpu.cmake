@@ -14,3 +14,12 @@ if(TARGET pchc_core_tests)
         tests/gpu_report_tests.cpp
         tests/gpu_rules_tests.cpp)
 endif()
+
+if(TARGET pchc_platform)
+    target_sources(pchc_platform PRIVATE
+        src/platform/dxgi_adapters.cpp
+        src/platform/display_devices.cpp
+        src/platform/nvml.cpp)
+    # dxgi.dll / d3d12.dll / nvml.dll are loaded at run time; SetupAPI is always present.
+    target_link_libraries(pchc_platform PUBLIC setupapi)
+endif()
