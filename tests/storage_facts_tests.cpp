@@ -227,3 +227,75 @@ TEST_CASE("storage run summary: complete, partial with grouped reasons, nothing 
     CHECK(summarizeStorageRun({}, 0).outcome == RunOutcome::Partial);
     CHECK(summarizeStorageRun({}, 0).message.find(L"No physical disk") == 0);
 }
+
+// End to end on synthetic data: snapshot -> facts -> the shared storage rules.
+#include "core/rules/rules.h"
+
+namespace {
+const Finding* findingFor(const std::vector<Finding>& fs, std::wstring_view ruleId) {
+    for (const Finding& f : fs)
+        if (f.ruleId == ruleId) return &f;
+    return nullptr;
+}
+std::vector<Finding> evaluate(std::vector<Component> components) {
+    Report r;
+    r.components = std::move(components);
+    r.runs.push_back({L"storage.devices", L"Drives and volumes", RunOutcome::Completed, 1, {}});
+    return rules::evaluateRules(r);
+}
+}  // namespace
+
+TEST_CASE("rules on storage facts: healthy NVMe drive is OK on every judged fact") {
+    const auto fs = evaluate({diskComponent(nvmeDisk())});
+    for (const wchar_t* id : {L"storage.nvme.critical-warning", L"storage.nvme.percentage-used",
+                              L"storage.nvme.available-spare", L"storage.nvme.media-errors", L"storage.temperature"}) {
+        const Finding* f = findingFor(fs, id);
+        CHECK(f != nullptr);
+        if (f) CHECK(f->status == Status::Ok);
+    }
+}
+
+TEST_CASE("rules on storage facts: worn NVMe drive with warnings is confirmed") {
+    DiskSnapshot d = nvmeDisk();
+    NvmeHealthLog h = healthyLog();
+    h.criticalWarning = kCriticalWarningSpare | kCriticalWarningReliability;
+    h.availableSparePct = 5;
+    h.percentageUsed = 104;
+    h.mediaErrors = {7, 0};
+    h.compositeTemperatureK = 273 + 83;  // Above WCTEMP (82 C) reported by Identify.
+    d.nvmeHealth = Result<NvmeHealthLog>(h);
+    const auto fs = evaluate({diskComponent(d)});
+    CHECK(findingFor(fs, L"storage.nvme.critical-warning")->status == Status::Confirmed);
+    CHECK(findingFor(fs, L"storage.nvme.percentage-used")->status == Status::Confirmed);
+    CHECK(findingFor(fs, L"storage.nvme.available-spare")->status == Status::Confirmed);
+    CHECK(findingFor(fs, L"storage.nvme.media-errors")->status == Status::Possible);
+    CHECK(findingFor(fs, L"storage.temperature")->status == Status::Possible);
+}
+
+TEST_CASE("rules on storage facts: unreadable health log becomes 'could not verify' with the reason") {
+    DiskSnapshot d = nvmeDisk();
+    d.nvmeHealth = Result<NvmeHealthLog>::fail(L"Requires administrator rights (Tools > Restart as Administrator)");
+    const auto fs = evaluate({diskComponent(d)});
+    const Finding* f = findingFor(fs, L"storage.nvme.percentage-used");
+    CHECK(f && f->status == Status::Unavailable);
+    bool reasonShown = false;
+    for (const Finding& x : fs)
+        reasonShown = reasonShown || (x.status == Status::Unavailable &&
+                                      (x.explanation.find(L"administrator") != std::wstring::npos ||
+                                       x.title.find(L"administrator") != std::wstring::npos));
+    CHECK(reasonShown);
+}
+
+TEST_CASE("rules on storage facts: low free space on a volume") {
+    VolumeSnapshot v;
+    v.mountPoints = {L"C:\\"};
+    v.fileSystem = std::wstring(L"NTFS");
+    v.totalBytes = std::uint64_t{500'000'000'000};
+    v.freeBytes = std::uint64_t{20'000'000'000};  // 4 %
+    v.diskNumbers = std::vector<std::uint32_t>{0};
+    CHECK(findingFor(evaluate({volumeComponent(v)}), L"storage.volume.free-space")->status == Status::Possible);
+    v.freeBytes = std::uint64_t{500'000'000};  // < 1 GiB
+    CHECK(findingFor(evaluate({volumeComponent(v)}), L"storage.volume.free-space")->status == Status::Confirmed);
+    v.freeBytes = std::uint64_t{200'000'000'000};
+    CHECK(findingFor(evaluate({volumeComponent(v)}), L"storage.volume.free-space")->status == Status::Ok);
+}
