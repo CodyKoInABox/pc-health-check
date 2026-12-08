@@ -74,6 +74,7 @@ if(WIN32)
         src/app/main.cpp
         src/app/resources.rc
         src/collectors/registry.cpp
+        src/collectors/storage_collector.cpp
         src/ui/main_window.cpp
         src/ui/list_view.cpp
         src/ui/status_icons.cpp
