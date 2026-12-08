@@ -18,3 +18,7 @@ if(TARGET pchc_platform)
     target_sources(pchc_platform PRIVATE src/platform/cpu.cpp)
     target_link_libraries(pchc_platform PUBLIC pdh powrprof)
 endif()
+
+if(TARGET pc-health-check)
+    target_sources(pc-health-check PRIVATE src/collectors/cpu_collector.cpp)
+endif()
