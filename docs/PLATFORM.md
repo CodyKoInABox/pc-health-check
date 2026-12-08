@@ -33,8 +33,8 @@ boundary, and nothing in it changes the PC.
 | `platform/registry.h` | `RegKey` read-only registry | 64-bit view by default; enumerates keys and values |
 | `platform/firmware.h` | `readFirmwareTable`, `enumFirmwareTables`, `readSmbios`, `firmwareType` | No driver, no admin rights |
 | `platform/wmi.h` | `WmiConnection::connect/query` over raw COM | Per-row timeout and row cap; NULL becomes `Unavailable` |
-| `core/storage/*.h` | NVMe SMART / Health log and Identify Controller parsers, `STORAGE_DEVICE_DESCRIPTOR` and protocol-data parsers, serial masking, disk and volume facts | Bounds-checked; truncated buffers fail with a reason; 128-bit counters stay exact |
-| `platform/storage.h` | `listPhysicalDisks`, `readDisk`, `readVolumes` | Opens `\\.\PhysicalDriveN` without read/write access where it can; NVMe queries fall back to a read-only handle; never opens for write |
+| `core/storage/*.h` | NVMe SMART / Health log and Identify Controller parsers, ATA IDENTIFY / SMART data / threshold parsers and SAT sense decoding, attribute interpretation, `STORAGE_DEVICE_DESCRIPTOR` and protocol-data parsers, serial masking, disk and volume facts | Bounds-checked; truncated, all-zero or bad-checksum sectors fail with a reason; 128-bit counters stay exact; vendor-specific raw values are shown, not interpreted |
+| `platform/storage.h` | `listPhysicalDisks`, `readDisk`, `readVolumes` | Opens `\\.\PhysicalDriveN` without read/write access where it can; NVMe queries fall back to a read-only handle. ATA SMART (SATA: `IOCTL_ATA_PASS_THROUGH`, then `SMART_RCV_DRIVE_DATA`; USB: SAT (16), then (12)) needs a read/write handle, through which only the four read-only commands in `core/storage/ata.h` are sent |
 
 ## Example
 
@@ -61,4 +61,4 @@ if (smbios) for (const auto& dimm : memoryDevices(*smbios)) { /* dimm.speedMTs, 
   `msvc` preset registers it with `ctest`, so CI runs it on a real Windows runner). It also
   runs under Wine. `pchc_platform_probe` with no arguments prints what the helpers read on
   the current machine, and `--wmi "<WQL>"` / `--reg <key> [value]` run ad-hoc reads. `--storage` prints every disk and
-  volume fact the storage collector reports (run it elevated to include NVMe health).
+  volume fact the storage collector reports (run it elevated to include NVMe health and ATA SMART).
