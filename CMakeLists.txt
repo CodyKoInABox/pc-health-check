@@ -164,3 +164,5 @@ include(cmake/memory.cmake)
 
 # GPU collector (see cmake/gpu.cmake).
 include(cmake/gpu.cmake)
+# Devices and drivers collector (see cmake/devices.cmake).
+include(cmake/devices.cmake)

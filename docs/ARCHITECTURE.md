@@ -237,6 +237,9 @@ Reports are meant to be shared, so they carry no more identifying data than a di
   characters (`core/storage/identity.h`), enough to tell two identical drives apart.
 - Components are matched across reports by ids derived from model + serial with a one-way hash,
   never by the raw serial.
+- Device instance ids (which can embed serial numbers) are only hashed into component ids;
+  Bluetooth device names the owner chose and the device-address part of Bluetooth hardware
+  ids are masked (`core/devices/device_info.h`).
 - The computer name is kept (it names the report); no user names, IP or MAC addresses, product
   keys or file contents are collected.
 
@@ -296,7 +299,8 @@ Each PR is one concern, builds on both toolchains and keeps host tests green.
     are not read yet.
 11. **Stability** (done, see `docs/STABILITY.md`): event-log collector, minidump index,
     Reliability Monitor, Stability tab event list.
-12. **Devices & drivers**: SetupAPI problem codes, driver age/signing.
+12. **Devices & drivers** (done, see `docs/DEVICES.md`): SetupAPI/CfgMgr32 problem codes in
+    plain language, driver age and signing, network link speed/duplex, Devices tab.
 13. **GPU** (done, see `docs/GPU.md`): DXGI adapters and VRAM use, SetupAPI driver and PCIe
     link, NVML sensors (dynamically loaded), GPU tab. AMD ADLX/ADL sensors still to do.
 14. **Battery & power**.

@@ -51,6 +51,12 @@ inline constexpr double kAtaCrcErrorsPossible = 1.0;
 inline constexpr double kHddTemperatureWarnC = 60.0;
 inline constexpr double kSsdTemperatureWarnC = 70.0;
 
+// --- Drivers --------------------------------------------------------------------------------
+// [heuristic] A vendor driver for a network, storage, USB or chipset device that is older than
+// this is worth a look: vendors ship fixes for stability, security and compatibility. Old is
+// not broken: a driver can be old because the vendor has not published a newer one.
+inline constexpr double kDriverAgeDaysPossible = 5.0 * 365.25;
+
 // --- Volumes ------------------------------------------------------------------------------
 // [heuristic] Below 10 % free, NTFS fragmentation, SSD write amplification and Windows
 // Update servicing all degrade; below 1 GiB free Windows cannot reliably create restore
