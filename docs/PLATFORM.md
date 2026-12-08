@@ -47,6 +47,9 @@ boundary, and nothing in it changes the PC.
 | `platform/crash_dumps.h` | `dumpLocations`, `scanDumpFolder`, `scanDumpFile` | Read-only with full sharing; header bytes only; access denied becomes an error with the reason |
 | `core/devices/*.h` | Device Manager problem codes in plain language, device snapshots to components, link state from adapter rows, Devices tab rows (see `docs/DEVICES.md`) | Pure; privacy masking and hashed ids; missing data is `Unavailable` with a reason |
 | `platform/devices.h` | `enumeratePresentDevices`, `readDriverSignatures`, `readNetworkLinks`, `readSpeedSetting` | SetupAPI/CfgMgr32 read only; signatures and link state through WMI; the driver key is opened with `KEY_READ` |
+| `platform/device_props.h` | `devprop::string`, `stringList`, `uint32`, `fileTimeUnixMs` (SetupDiGetDevicePropertyW) | Shared by the display and NVMe listings; missing property = nullopt, failed query = reason |
+| `core/config/*.h` | Startup entry decoding and counts, display mode helpers, configuration component builder, labels (see `docs/CONFIG.md`) | Pure; tested on synthetic readings |
+| `platform/config_state.h` | `readStartupRegistryAndFolders`, `readLogonTasks`, `readDisplays`, `readGraphicsSettings`, `listNvmeLinks` | `KEY_READ` only; Task Scheduler and display APIs are getters; nothing is enabled, disabled or changed |
 
 ## Example
 
