@@ -59,7 +59,7 @@ bool forEachPresent(const GUID& cls, Fn&& fn, std::wstring& error) {
 std::wstring description(HDEVINFO set, SP_DEVINFO_DATA& dev) {
     using namespace devprop;
     if (auto name = plain(string(set, dev, kFriendlyName))) return *name;
-    return plain(string(set, dev, kDeviceDesc)).value_or(L"Unnamed device");
+    return plain(string(set, dev, kDeviceDesc)).value_or(L"");  // The report names it by position.
 }
 
 }  // namespace

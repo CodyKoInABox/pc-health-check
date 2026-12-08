@@ -162,7 +162,8 @@ void addGpus(const LifetimeInputs& in, LifetimeOutput& out) {
     std::size_t n = 0;
     for (const DeviceDates& d : *in.gpus) {
         if (isSoftwareDisplayDevice(d.description)) continue;
-        Component c{std::wstring(kGpuIdPrefix) + std::to_wstring(n++), Category::Graphics, d.description, {}};
+        const std::wstring name = d.description.empty() ? L"Graphics adapter " + std::to_wstring(n + 1) : d.description;
+        Component c{std::wstring(kGpuIdPrefix) + std::to_wstring(n++), Category::Graphics, name, {}};
         auto& p = c.properties;
         p.push_back(prop(L"lifetime.device_first_installed", dateOf(d.firstInstallUnixMs), kFirstInstall));
         p.push_back(prop(L"lifetime.device_last_connected", dateOf(d.lastArrivalUnixMs), kLastArrival));
@@ -195,7 +196,8 @@ void addMonitors(const LifetimeInputs& in, LifetimeOutput& out) {
     const int maxYear = static_cast<int>(civilFromDays(in.nowUnixMs / 86'400'000).year);
     std::size_t n = 0;
     for (const MonitorReading& m : *in.monitors) {
-        Component c{std::wstring(kMonitorIdPrefix) + std::to_wstring(n++), Category::System, m.description, {}};
+        const std::wstring name = m.description.empty() ? L"Monitor " + std::to_wstring(n + 1) : m.description;
+        Component c{std::wstring(kMonitorIdPrefix) + std::to_wstring(n++), Category::System, name, {}};
         auto& p = c.properties;
         if (!m.edid) {
             p.push_back(prop(L"lifetime.monitor_made", Unavailable{m.edid.error()}, kEdid));

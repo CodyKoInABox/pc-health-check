@@ -156,6 +156,16 @@ TEST_CASE("lifetime: monitor EDID failures keep the device and say why") {
     CHECK(std::get<std::wstring>(prop(m, L"lifetime.device_first_installed")->value) == L"2023-07-14");
 }
 
+TEST_CASE("lifetime: devices Windows gives no name are named by position") {
+    LifetimeInputs in = realLike();
+    in.gpus = std::vector<DeviceDates>{{L"", at(2024, 1, 2), at(2026, 12, 1)}};
+    in.monitors = std::vector<MonitorReading>{
+        {L"", Result<std::vector<std::uint8_t>>::fail(L"The monitor reported no EDID to Windows"), at(2023, 7, 14)}};
+    const auto out = buildLifetime(in);
+    CHECK(find(out, L"lifetime/gpu/0") && find(out, L"lifetime/gpu/0")->name == L"Graphics adapter 1");
+    CHECK(find(out, L"lifetime/monitor/0") && find(out, L"lifetime/monitor/0")->name == L"Monitor 1");
+}
+
 TEST_CASE("lifetime: helpers") {
     CHECK(hoursOf(0) == 0.0);
     CHECK(hoursOf(90 * 60'000) == 1.5);

@@ -34,7 +34,7 @@ struct DeviceDates {
 };
 
 struct MonitorReading {
-    std::wstring description;              // Device description ("Generic PnP Monitor").
+    std::wstring description;              // Device description ("Generic PnP Monitor"); empty if none.
     Result<std::vector<std::uint8_t>> edid;
     Result<std::int64_t> firstInstallUnixMs;
 };
