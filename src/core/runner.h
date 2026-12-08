@@ -26,6 +26,7 @@ struct RunOptions {
     bool elevated = false;
     bool includeActiveTests = false;  // Benchmarks / stress tests: explicit opt-in.
     std::wstring toolVersion;
+    std::wstring machineName;
 };
 
 // Never throws because of a collector: exceptions become RunOutcome::Failed.

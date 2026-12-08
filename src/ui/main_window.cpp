@@ -266,7 +266,7 @@ void MainWindow::startDiagnosis() {
     setRunning(true);
     setStatus(L"Starting diagnosis...");
 
-    const RunOptions options{elevated_, /*includeActiveTests=*/false, PCHC_VERSION_WSTRING};
+    const RunOptions options{.elevated = elevated_, .toolVersion = PCHC_VERSION_WSTRING};
     auto collectors = std::make_shared<std::vector<std::unique_ptr<Collector>>>(createCollectors());
     const bool started = worker_.start([this, options, collectors] {
         const HRESULT com = CoInitializeEx(nullptr, COINIT_MULTITHREADED);

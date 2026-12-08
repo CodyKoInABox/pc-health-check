@@ -68,6 +68,9 @@ enum class Tag : std::uint8_t {
     Security = 1u << 4,
 };
 
+inline constexpr std::array<Tag, 5> kAllTags = {Tag::Wear, Tag::Maintenance, Tag::Bottleneck, Tag::Misconfiguration,
+                                                Tag::Security};
+
 class TagSet {
 public:
     constexpr TagSet() = default;
@@ -145,6 +148,7 @@ struct Report {
     static constexpr int kSchemaVersion = 1;
 
     std::wstring toolVersion;
+    std::wstring machineName;  // Computer name the report was taken on; empty if unknown.
     std::int64_t startedUnixMs = 0;
     std::int64_t finishedUnixMs = 0;
     bool elevated = false;
@@ -170,5 +174,13 @@ std::array<CategorySummary, kCategoryCount> summarize(const std::vector<Finding>
 std::wstring_view toString(Category c) noexcept;
 std::wstring_view toString(Status s) noexcept;
 std::wstring_view toString(RunOutcome o) noexcept;
+
+// Stable machine-readable identifiers (lower-case ASCII). Used by the JSON export and
+// by report comparison, so they must never change once released. Display names
+// (`toString`) may be reworded freely.
+std::string_view toId(Category c) noexcept;
+std::string_view toId(Status s) noexcept;
+std::string_view toId(RunOutcome o) noexcept;
+std::string_view toId(Tag t) noexcept;
 
 }  // namespace pchc
