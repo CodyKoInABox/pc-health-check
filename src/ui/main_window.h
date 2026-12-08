@@ -26,7 +26,7 @@ public:
     HWND hwnd() const { return hwnd_; }
 
 private:
-    enum Tab : int { kSummary, kFindings, kHardware, kStorage, kStability, kOsSecurity, kLog, kTabCount };
+    enum Tab : int { kSummary, kSystem, kFindings, kHardware, kStorage, kStability, kOsSecurity, kLog, kTabCount };
 
     static LRESULT CALLBACK wndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp);
     LRESULT handle(UINT msg, WPARAM wp, LPARAM lp);
