@@ -1,6 +1,7 @@
 // Developer/diagnostic console tool for the platform layer. Not part of the shipped app.
 //
 //   pchc_platform_probe                 overview: registry, SMBIOS, firmware, WMI samples
+//   pchc_platform_probe --system       the system overview collector's components and findings
 //   pchc_platform_probe --smoke         self-checks with PASS/FAIL, exit code 0 when all pass
 //   pchc_platform_probe --wmi "<WQL>"   run a WQL query and print every row
 //   pchc_platform_probe --reg <HKLM|HKCU>\<key> [value]   read a registry key or value
@@ -9,12 +10,15 @@
 #include <cstdio>
 #include <string>
 
+#include "core/overview/labels.h"
+#include "core/overview/system_overview.h"
 #include "core/smbios.h"
 #include "core/text.h"
 #include "platform/com.h"
 #include "platform/dll.h"
 #include "platform/firmware.h"
 #include "platform/registry.h"
+#include "platform/sysinfo.h"
 #include "platform/win_error.h"
 #include "platform/wmi.h"
 
@@ -109,7 +113,7 @@ int runReg(const std::wstring& path, const std::wstring& valueName) {
     return 0;
 }
 
-int overview() {
+int runOverview() {
     out(L"== Registry");
     const wchar_t* cv = L"SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion";
     for (const wchar_t* name : {L"ProductName", L"DisplayVersion", L"CurrentBuildNumber", L"UBR"}) {
@@ -141,6 +145,26 @@ int overview() {
         }
     } else {
         out(L"  unavailable: " + conn.error());
+    }
+    return 0;
+}
+
+// What the system overview collector produces on this machine, exactly as the app would show it.
+int runSystem() {
+    const ::pchc::overview::SystemOverview built = ::pchc::overview::buildSystemOverview(gatherSystemRaw());
+    for (const Component& c : built.components) {
+        out(L"== " + c.name + L"  [" + c.id + L", " + std::wstring(toString(c.category)) + L"]");
+        for (const Property& p : c.properties) {
+            std::wstring text = formatValue(p.value);
+            if (const auto* u = std::get_if<Unavailable>(&p.value)) text += L" (" + u->reason + L")";
+            else if (!p.unit.empty()) text += L" " + p.unit;
+            out(L"  " + std::wstring(::pchc::overview::propertyLabel(p.key)) + L" [" + p.key + L"] = " + text + L"   <- " + p.source);
+        }
+    }
+    out(L"== Findings");
+    for (const Finding& f : built.findings) {
+        out(L"  " + std::wstring(toString(f.status)) + L"  " + f.subject + L": " + f.title);
+        out(L"      " + f.explanation);
     }
     return 0;
 }
@@ -212,6 +236,36 @@ int smoke() {
     const auto badNs = WmiConnection::connect(L"ROOT\\pchc_no_such_namespace");
     check(!badNs.ok(), L"wmi: unknown namespace gives a reason", badNs.error());
 
+    // System overview: whatever the machine hides, every piece must come back with data or a reason.
+    const ::pchc::overview::SystemOverview sys = ::pchc::overview::buildSystemOverview(gatherSystemRaw());
+    check(sys.components.size() == 6 && sys.findings.size() == 7, L"overview: 6 components and 7 findings",
+          std::to_wstring(sys.components.size()) + L" components, " + std::to_wstring(sys.findings.size()) + L" findings");
+    auto fact = [&](std::wstring_view key) -> const Property* {
+        for (const Component& c : sys.components)
+            for (const Property& p : c.properties)
+                if (p.key == key) return &p;
+        return nullptr;
+    };
+    auto available = [&](std::wstring_view key) {
+        const Property* p = fact(key);
+        return p != nullptr && isAvailable(p->value);
+    };
+    const Property* buildProp = fact(L"os.build");
+    check(available(L"os.build"), L"overview: OS build is read", buildProp ? formatValue(buildProp->value) : L"missing");
+    check(available(L"os.uptime") && available(L"os.last_boot"), L"overview: uptime and last boot");
+    check(available(L"computer.name"), L"overview: computer name");
+    check(available(L"cpu.threads"), L"overview: logical processor count");
+    check(available(L"memory.usable_gib"), L"overview: usable memory");
+    bool reasonsOk = true;
+    for (const Component& c : sys.components)
+        for (const Property& p : c.properties)
+            if (p.source.empty() || (std::holds_alternative<Unavailable>(p.value) && std::get<Unavailable>(p.value).reason.empty())) reasonsOk = false;
+    check(reasonsOk, L"overview: every property has a source and every unavailable one a reason");
+    for (std::wstring_view key : {L"computer.model", L"bios.version", L"bios.age_years", L"firmware.mode", L"security.secure_boot", L"security.tpm_present", L"cpu.name", L"memory.installed_gib"}) {
+        const Property* p = fact(key);
+        out(L"INFO  " + std::wstring(key) + L": " + (p ? formatValue(p->value) + (std::holds_alternative<Unavailable>(p->value) ? L" (" + std::get<Unavailable>(p->value).reason + L")" : L"") : L"missing"));
+    }
+
     out(failures == 0 ? L"ALL CHECKS PASSED" : std::to_wstring(failures) + L" CHECK(S) FAILED");
     return failures == 0 ? 0 : 1;
 }
@@ -221,11 +275,12 @@ int smoke() {
 int wmain(int argc, wchar_t** argv) {
     SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32);
     if (argc >= 2 && std::wstring(argv[1]) == L"--smoke") return smoke();
+    if (argc >= 2 && std::wstring(argv[1]) == L"--system") return runSystem();
     if (argc >= 3 && std::wstring(argv[1]) == L"--wmi") return runWmi(argv[2]);
     if (argc >= 3 && std::wstring(argv[1]) == L"--reg") return runReg(argv[2], argc >= 4 ? argv[3] : L"");
     if (argc >= 2) {
-        out(L"usage: pchc_platform_probe [--smoke | --wmi \"<WQL>\" | --reg <hive\\key> [value]]");
+        out(L"usage: pchc_platform_probe [--smoke | --system | --wmi \"<WQL>\" | --reg <hive\\key> [value]]");
         return 2;
     }
-    return overview();
+    return runOverview();
 }

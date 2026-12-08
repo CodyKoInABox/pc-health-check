@@ -20,7 +20,9 @@ if(TARGET pchc_core_tests)
 endif()
 
 if(TARGET pchc_platform)
+    # files.cpp (computer name) moved here from the exe: the overview needs it in the library.
     target_sources(pchc_platform PRIVATE
+        src/platform/files.cpp
         src/platform/sysinfo.cpp)
 endif()
 
