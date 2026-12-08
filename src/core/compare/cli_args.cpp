@@ -40,6 +40,16 @@ std::optional<CliOptions> parseCli(const std::vector<std::wstring>& args, std::w
             o.first = args[i + 1];
             o.second = args[i + 2];
             i += 2;
+        } else if (a == L"--open") {
+            if (i + 1 >= args.size() || isOption(args[i + 1])) {
+                error = L"--open needs a report file: --open report.json";
+                return std::nullopt;
+            }
+            if (!o.openPath.empty()) {
+                error = L"--open was given twice.";
+                return std::nullopt;
+            }
+            o.openPath = args[++i];
         } else if (a == L"--out") {
             if (i + 1 >= args.size() || isOption(args[i + 1])) {
                 error = L"--out needs a file name: --out diff.html";
@@ -54,6 +64,10 @@ std::optional<CliOptions> parseCli(const std::vector<std::wstring>& args, std::w
             error = L"Unknown option: " + a;
             return std::nullopt;
         }
+    }
+    if (!o.openPath.empty() && o.compare) {
+        error = L"--open and --compare cannot be used together.";
+        return std::nullopt;
     }
     if (!o.outPath.empty() && !o.compare) {
         error = L"--out only works together with --compare.";
@@ -70,6 +84,9 @@ std::wstring cliUsage() {
     return L"PC Health Check\r\n\r\n"
            L"  pc-health-check.exe\r\n"
            L"      Opens the program.\r\n\r\n"
+           L"  pc-health-check.exe --open REPORT.json\r\n"
+           L"      Opens the program showing a saved report (nothing on this PC is checked until you\r\n"
+           L"      press Start Diagnosis).\r\n\r\n"
            L"  pc-health-check.exe --compare OLDER.json NEWER.json\r\n"
            L"      Opens the program on the comparison of two saved reports.\r\n\r\n"
            L"  pc-health-check.exe --compare A.json B.json --out RESULT.html\r\n"

@@ -14,7 +14,19 @@ std::optional<CliOptions> parse(std::vector<std::wstring> a, std::wstring* err =
 
 TEST_CASE("cli: no arguments is the normal window") {
     const auto o = parse({});
-    CHECK(o && !o->compare && !o->help && o->outPath.empty());
+    CHECK(o && !o->compare && !o->help && o->outPath.empty() && o->openPath.empty());
+}
+
+TEST_CASE("cli: --open shows one saved report and does not mix with compare or --out") {
+    const auto o = parse({L"--open", L"C:\\Reports\\pc.json"});
+    CHECK(o && o->openPath == L"C:\\Reports\\pc.json" && !o->compare);
+    std::wstring err;
+    CHECK(!parse({L"--open"}, &err) && err.find(L"--open") != std::wstring::npos);
+    CHECK(!parse({L"--open", L"--help"}, &err));
+    CHECK(!parse({L"--open", L"a.json", L"--open", L"b.json"}, &err));
+    CHECK(!parse({L"--open", L"a.json", L"--compare", L"b.json", L"c.json"}, &err));
+    CHECK(!parse({L"--open", L"a.json", L"--out", L"x.html"}, &err));
+    CHECK(cliUsage().find(L"--open") != std::wstring::npos);
 }
 
 TEST_CASE("cli: compare with and without an output file") {

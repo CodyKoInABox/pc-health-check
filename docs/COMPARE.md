@@ -4,6 +4,16 @@ Save a report as JSON today (`File > Save Report`, or `Export > As JSON`), save 
 then open both to see what changed. Nothing is read from or changed on the PC: the comparison
 only reads the two files.
 
+## Viewing one saved report
+
+**File > View Saved Report... (Ctrl+Shift+O)**, or `pc-health-check.exe --open report.json`,
+shows a saved report in the main window as if it were the last run: Overview first, every page,
+and Save / Export (so a JSON report can be turned into HTML or text). The findings are shown
+exactly as saved; today's rules are not re-applied. The title names the file, and the status
+bar says whose PC it was, when it was taken, and the rights it was taken with. Nothing on this
+PC is read until Start Diagnosis (F5), which replaces the saved report with live results.
+Active tests started while a saved report is open start a report of their own for this PC.
+
 ## Opening
 
 - **File > Open / Compare Reports... (Ctrl+O)**: the standard Open dialog twice, for the first

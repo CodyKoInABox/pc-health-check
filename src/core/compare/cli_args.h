@@ -3,6 +3,7 @@
 //   pc-health-check.exe                                   normal window
 //   pc-health-check.exe --compare older.json newer.json   open the Compare window on two saved reports
 //   pc-health-check.exe --compare a.json b.json --out diff.html   write the comparison, no window
+//   pc-health-check.exe --open report.json                show a saved report in the main window
 #pragma once
 
 #include <optional>
@@ -15,6 +16,7 @@ struct CliOptions {
     bool compare = false;
     std::wstring first, second;   // Report files, in any order (the engine sorts them by time).
     std::wstring outPath;         // Empty: open the window instead of writing a file.
+    std::wstring openPath;        // Saved report to show instead of an empty window; empty: none.
     bool help = false;
 };
 
