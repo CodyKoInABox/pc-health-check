@@ -19,6 +19,7 @@
 #include <memory>
 
 #include "platform/dll.h"
+#include "platform/registry.h"
 #include "platform/win_error.h"
 
 namespace pchc::platform {
@@ -178,6 +179,19 @@ private:
     WlanFreeMemoryFn freeFn_ = nullptr;
 };
 
+// The service of the adapter's driver: the network class key maps the interface GUID to its
+// device instance, and the device's Enum key names the service. Both are readable without
+// administrator rights. Empty when either is missing.
+std::wstring driverServiceOf(const std::wstring& guid) {
+    const auto instance = readRegistryString(
+        RegHive::LocalMachine,
+        L"SYSTEM\\CurrentControlSet\\Control\\Network\\{4D36E972-E325-11CE-BFC1-08002BE10318}\\{" + guid + L"}\\Connection",
+        L"PnPInstanceId");
+    if (!instance || instance->empty()) return {};
+    const auto service = readRegistryString(RegHive::LocalMachine, L"SYSTEM\\CurrentControlSet\\Enum\\" + *instance, L"Service");
+    return service ? *service : std::wstring{};
+}
+
 MediaState mediaOf(NET_IF_MEDIA_CONNECT_STATE s) {
     switch (s) {
         case MediaConnectStateConnected: return MediaState::Connected;
@@ -208,6 +222,7 @@ Result<std::vector<AdapterSnapshot>> scanNetworkAdapters(const std::atomic<bool>
         AdapterSnapshot& a = row.snap;
         a.guid = guidText(r.InterfaceGuid);
         a.description = r.Description;
+        a.driverService = driverServiceOf(a.guid);
         a.kind = r.Type == kIfTypeEthernet ? AdapterKind::Ethernet : r.Type == kIfTypeWifi ? AdapterKind::WiFi : AdapterKind::Other;
         a.media = mediaOf(r.MediaConnectState);
         network::Counters& c = a.counters;
