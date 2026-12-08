@@ -1,13 +1,15 @@
 #include "collectors/registry.h"
 
+#include "collectors/storage_collector.h"
 #include "collectors/system_overview_collector.h"
 
 namespace pchc {
 
 std::vector<std::unique_ptr<Collector>> createCollectors() {
-    std::vector<std::unique_ptr<Collector>> collectors;
-    collectors.push_back(createSystemOverviewCollector());
-    return collectors;
+    std::vector<std::unique_ptr<Collector>> out;
+    out.push_back(createSystemOverviewCollector());
+    out.push_back(std::make_unique<StorageCollector>());
+    return out;
 }
 
 }  // namespace pchc
