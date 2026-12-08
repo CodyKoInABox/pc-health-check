@@ -41,6 +41,11 @@ void readMemoryUse(IDXGIAdapter1* adapter, gpu::DxgiAdapter& out) {
             Result<std::uint64_t>::fail(L"Video memory usage query failed: " + hresultText(hr));
         return;
     }
+    if (info.Budget == 0) {  // Some drivers (and Wine) answer without filling anything in.
+        out.localUsageBytes = out.localBudgetBytes =
+            Result<std::uint64_t>::fail(L"The driver did not report video memory usage");
+        return;
+    }
     out.localUsageBytes = static_cast<std::uint64_t>(info.CurrentUsage);
     out.localBudgetBytes = static_cast<std::uint64_t>(info.Budget);
 }
