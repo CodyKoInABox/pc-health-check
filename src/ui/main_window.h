@@ -1,8 +1,9 @@
-// Main window: classic menu, tab control with dense list views, Start/Cancel buttons,
-// segmented progress bar and status bar. Owns the diagnosis worker thread.
+// Main window: menu, tab control with dense list views, Start/Cancel buttons, progress bar
+// and status bar. Per-monitor DPI aware. Owns the diagnosis worker thread.
 #pragma once
 
 #include <windows.h>
+#include <commctrl.h>
 
 #include <array>
 #include <atomic>
@@ -32,6 +33,12 @@ private:
 
     void createChildren();
     void layout();
+    void applyDpi(int dpi, const RECT* suggested);
+    void updateFonts();
+    void layoutStatusBar();
+    void updateIcons();
+    void paintStrip(HDC dc);
+    int stripHeight() const { return scale(34); }
     void showTab(int tab);
     void onCommand(int id);
     void startDiagnosis();
@@ -53,7 +60,15 @@ private:
     HWND progress_ = nullptr;
     HWND statusBar_ = nullptr;
     HFONT font_ = nullptr;
+    HFONT boldFont_ = nullptr;
+    HIMAGELIST icons_ = nullptr;  // Status indicators shared by the list views.
     int dpi_ = 96;
+
+    // What the header strip shows: counts over all findings of the last completed report.
+    struct StripState {
+        bool hasReport = false;
+        std::size_t confirmed = 0, possible = 0, unavailable = 0, ok = 0;
+    } strip_;
     bool elevated_ = false;
 
     // Worker state. The worker writes `latest_` / `result_` under `mutex_` and posts a

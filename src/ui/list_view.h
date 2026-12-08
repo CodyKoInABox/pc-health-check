@@ -14,6 +14,7 @@ struct Column {
 };
 
 HWND createReportList(HWND parent, int id, std::initializer_list<Column> columns, int dpi);
-void addRow(HWND list, std::initializer_list<std::wstring> cells);
+// `image` is an index into the list's small image list, or -1 for none.
+void addRow(HWND list, std::initializer_list<std::wstring> cells, int image = -1);
 
 }  // namespace pchc::ui
