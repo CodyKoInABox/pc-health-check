@@ -31,7 +31,7 @@ HWND createReportList(HWND parent, int id, std::initializer_list<Column> columns
 
 void addRow(HWND list, std::initializer_list<std::wstring> cells, int image, LPARAM param) {
     LVITEMW item{};
-    item.mask = LVIF_TEXT | LVIF_PARAM | (image >= 0 ? LVIF_IMAGE : 0);
+    item.mask = LVIF_TEXT | LVIF_PARAM | (image != -1 ? LVIF_IMAGE : 0);
     item.iImage = image;
     item.lParam = param;
     item.iItem = ListView_GetItemCount(list);
