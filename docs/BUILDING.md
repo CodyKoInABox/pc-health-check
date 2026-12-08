@@ -41,6 +41,14 @@ cmake --build --preset host-tests
 ctest --preset host-tests
 ```
 
+To also run the tests with a 16-bit `wchar_t` (as on Windows), cross-build them and run under Wine:
+
+```bash
+cmake -S . -B build/mingw-tests -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-w64-x86_64.cmake \
+      -DPCHC_BUILD_TESTS=ON -DCMAKE_EXE_LINKER_FLAGS=-static
+cmake --build build/mingw-tests && wine build/mingw-tests/pchc_core_tests.exe
+```
+
 ## Notes
 
 - Only the `msvc` preset adds `/DEPENDENTLOADFLAG:0x800` (static imports from System32

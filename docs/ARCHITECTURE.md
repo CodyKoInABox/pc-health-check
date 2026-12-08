@@ -191,9 +191,13 @@ Typical admin-only data: ATA SMART / NVMe logs on most systems, the Security eve
 
 - **JSON** (`schemaVersion`): the full report, for archiving and **comparison** (wear
   deltas, new event-log errors, capacity loss between runs).
-- **HTML**: one self-contained file with inline CSS in the same retro style, printable.
+- **HTML**: one self-contained file with inline CSS (no scripts, no network), in the
+  app's Windows 7-era utility style, printable.
 - **Text**: for clipboard/forums.
 - Written only to a path the user picks. No telemetry, no network calls.
+- Layout, stability rules and field list: [REPORT-FORMAT.md](REPORT-FORMAT.md).
+- Exporters live in `src/core/export/` (portable, unit tested); the Save dialog in
+  `src/ui/report_save.cpp`.
 
 ## 9. Safety guarantees (enforced in review)
 
