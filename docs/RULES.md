@@ -95,6 +95,7 @@ finding shows its explanation, recommended action and evidence.
 | `storage.ata.failing-attributes` | Storage | SMART attributes beyond their threshold | Any attribute at or below its own threshold = confirmed problem | ATA SMART: normalized value vs. the drive's threshold |
 | `storage.ata.ssd-life` | Storage | SATA SSD life remaining | <= 20 % left possible, <= 1 % confirmed (rated endurance consumed) | Vendor wear attribute (Samsung 177, Intel 233, Crucial/Micron 202, Kingston 231); same early warning as NVMe |
 | `storage.temperature` | Storage | Drive temperature | >= drive critical temp = confirmed; >= drive warning temp (or 60 C HDD / 70 C SSD) = possible | NVMe Identify (WCTEMP/CCTEMP); vendor data sheets for the fallback limits |
+| `storage.health-data` | Storage | Drive health data | No health data readable for a drive = could not verify (never a problem by itself) | ATA SMART / NVMe health log access, as reported by the storage collector |
 | `storage.volume.free-space` | Storage | Free space on a volume | < 10 % free = possible; < 1 GiB free = confirmed | Heuristic |
 | `memory.commit` | Memory | Commit charge | >= 90 % of the commit limit = possible | Heuristic |
 | `memory.speed-below-rated` | Memory | Memory speed vs. rated speed | Configured speed below the modules' rated speed = possible | SMBIOS type 17 (Speed vs. Configured Memory Speed) |

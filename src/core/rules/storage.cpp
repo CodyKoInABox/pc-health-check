@@ -41,6 +41,9 @@ constexpr RuleInfo kRules[] = {
      L"disk.temperature_c, disk.media_type, nvme.warning_temp_c, nvme.critical_temp_c",
      L">= drive critical temp = confirmed; >= drive warning temp (or 60 C HDD / 70 C SSD) = possible",
      L"NVMe Identify (WCTEMP/CCTEMP); vendor data sheets for the fallback limits"},
+    {L"storage.health-data", S, L"Drive health data", L"disk.health_data",
+     L"No health data readable for a drive = could not verify (never a problem by itself)",
+     L"ATA SMART / NVMe health log access, as reported by the storage collector"},
     {L"storage.volume.free-space", S, L"Free space on a volume", L"volume.free_pct, volume.free_bytes",
      L"< 10 % free = possible; < 1 GiB free = confirmed", L"Heuristic"},
 };
@@ -59,6 +62,10 @@ template <class T>
 bool handleUnavailable(const Fact<T>& fact, std::wstring_view ruleId, const Component& c, const wchar_t* what,
                        std::vector<Finding>& out) {
     return noteUnavailable(fact, rule(ruleId), c, what, out);
+}
+
+void healthData(const Component& c, const Facts& f, std::vector<Finding>& out) {
+    noteUnavailable(f.text(fact::kDiskHealthData), rule(L"storage.health-data"), c, L"Drive health (SMART)", out);
 }
 
 void smartOverall(const Component& c, const Facts& f, std::vector<Finding>& out) {
@@ -351,6 +358,7 @@ void evaluateStorage(const Report& report, std::vector<Finding>& out) {
     for (const Component& c : report.components) {
         if (c.category != Category::Storage) continue;
         const Facts f(c);
+        healthData(c, f, out);
         smartOverall(c, f, out);
         if (isNvme(f) || f.number(fact::kNvmeCriticalWarning).state != FactState::Missing) {
             nvmeCriticalWarning(c, f, out);
