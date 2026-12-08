@@ -108,15 +108,28 @@ Result<Bytes> nvmeQuery(HANDLE h, STORAGE_PROPERTY_ID property, DWORD dataType, 
     return Bytes(payload->begin(), payload->end());
 }
 
-// Tries the device-level query first, then the adapter-level one (drivers differ), first on
-// the query-only handle and then, if refused, on a read-only handle.
+// What a protocol query must look like to be used; null accepts any payload.
+using PayloadCheck = bool (*)(std::span<const std::uint8_t>);
+
+// Tries both property levels (device and adapter; drivers differ) in the given order, first on
+// the query-only handle and then, if refused, on a read-only handle. A payload the check refuses
+// counts as a failed attempt, so the next level is tried.
 Result<Bytes> nvmeQueryAny(HANDLE queryHandle, const std::wstring& path, DWORD dataType, DWORD requestValue,
-                           DWORD length, bool elevated) {
+                           DWORD length, bool elevated, bool adapterFirst = false, PayloadCheck check = nullptr,
+                           const wchar_t* refused = nullptr) {
+    const STORAGE_PROPERTY_ID device = StorageDeviceProtocolSpecificProperty;
+    const STORAGE_PROPERTY_ID adapter = StorageAdapterProtocolSpecificProperty;
+    const STORAGE_PROPERTY_ID order[2] = {adapterFirst ? adapter : device, adapterFirst ? device : adapter};
     Result<Bytes> last = Failure{L"Not queried"};
-    for (const STORAGE_PROPERTY_ID p : {StorageDeviceProtocolSpecificProperty, StorageAdapterProtocolSpecificProperty}) {
-        last = nvmeQuery(queryHandle, p, dataType, requestValue, length, elevated);
-        if (last) return last;
-    }
+    auto attempt = [&](HANDLE h) {
+        for (const STORAGE_PROPERTY_ID p : order) {
+            last = nvmeQuery(h, p, dataType, requestValue, length, elevated);
+            if (last && check && !check(*last)) last = Failure{refused ? refused : L"The driver returned unexpected data"};
+            if (last) return true;
+        }
+        return false;
+    };
+    if (attempt(queryHandle)) return last;
     UniqueHandle readHandle = openReadOnly(path);
     if (!readHandle) {
         const DWORD error = GetLastError();
@@ -124,10 +137,7 @@ Result<Bytes> nvmeQueryAny(HANDLE queryHandle, const std::wstring& path, DWORD d
         if (error == ERROR_ACCESS_DENIED && !elevated) return Result<Bytes>::fail(kNeedsAdmin);
         return last;
     }
-    for (const STORAGE_PROPERTY_ID p : {StorageDeviceProtocolSpecificProperty, StorageAdapterProtocolSpecificProperty}) {
-        last = nvmeQuery(readHandle.get(), p, dataType, requestValue, length, elevated);
-        if (last) return last;
-    }
+    attempt(readHandle.get());
     return last;
 }
 
@@ -377,8 +387,12 @@ DiskSnapshot readDisk(std::uint32_t number, bool elevated) {
 
     const bool nvme = d.descriptor && d.descriptor->busType == static_cast<std::uint32_t>(storage::BusType::Nvme);
     if (nvme) {
+        // Adapter level first: Microsoft's stornvme sample asks for Identify Controller there, and a
+        // device-level query was seen returning the namespace's Identify data instead.
         auto id = nvmeQueryAny(h.get(), path, NVMeDataTypeIdentify, kNvmeIdentifyCnsController,
-                               static_cast<DWORD>(storage::NvmeIdentifyController::kSize), elevated);
+                               static_cast<DWORD>(storage::NvmeIdentifyController::kSize), elevated, true,
+                               storage::looksLikeIdentifyController,
+                               L"The driver did not return the drive's Identify Controller data");
         d.nvmeIdentify = id ? storage::parseNvmeIdentifyController(*id)
                             : Result<storage::NvmeIdentifyController>::fail(id.error());
         auto log = nvmeQueryAny(h.get(), path, NVMeDataTypeLogPage, kNvmeLogPageHealth,

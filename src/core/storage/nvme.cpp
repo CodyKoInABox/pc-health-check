@@ -19,6 +19,22 @@ std::wstring asciiField(const ByteReader& r, std::size_t off, std::size_t len) {
     return std::wstring(trim(s));
 }
 
+// Printable ASCII, then only padding (spaces or NULs) to the end of the field.
+bool paddedAscii(std::span<const std::uint8_t> field, bool requireText) {
+    bool padding = false, text = false;
+    for (std::uint8_t c : field) {
+        if (c == 0) {
+            padding = true;
+        } else if (c >= 0x20 && c < 0x7F) {
+            if (padding && c != ' ') return false;  // Text after a NUL: not a padded string.
+            text = text || c != ' ';
+        } else {
+            return false;
+        }
+    }
+    return text || !requireText;
+}
+
 }  // namespace
 
 std::optional<int> kelvinToCelsius(std::uint16_t kelvin) {
@@ -67,6 +83,11 @@ Result<NvmeIdentifyController> parseNvmeIdentifyController(std::span<const std::
     id.warningTempK = *r.u16(266);
     id.criticalTempK = *r.u16(268);
     return id;
+}
+
+bool looksLikeIdentifyController(std::span<const std::uint8_t> bytes) {
+    if (bytes.size() < NvmeIdentifyController::kMinParsed) return false;
+    return paddedAscii(bytes.subspan(4, 20), false) && paddedAscii(bytes.subspan(24, 40), true);
 }
 
 }  // namespace pchc::storage
