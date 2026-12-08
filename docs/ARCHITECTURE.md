@@ -279,8 +279,9 @@ Each PR is one concern, builds on both toolchains and keeps host tests green.
    coverage, thresholds in one table, Summary sections and details pane.
 7. **CPU collector**: CPUID/topology/clocks, power plan, throttling counters, ACPI zones.
 8. **Memory collector**: SMBIOS 17, usage/commit/pagefile, rated vs configured speed.
-9. **Storage I**: enumeration, descriptors, NVMe health log, temperatures, volumes/free
-   space/TRIM.
+9. **Storage I** (done): enumeration, descriptors, NVMe health log and Identify,
+   temperatures, volumes/free space, device TRIM support. ATA/USB health plugs in as another
+   optional member of `storage::DiskSnapshot`.
 10. **Storage II**: ATA SMART attributes/thresholds, USB SAT passthrough,
     reliability counters.
 11. **Stability**: event-log collector, minidump index, Reliability Monitor.
