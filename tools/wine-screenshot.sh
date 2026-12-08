@@ -22,8 +22,8 @@ done
 
 export WINEPREFIX=${WINEPREFIX:-$HOME/.wine-pchc}
 # shellcheck source=wine-env.sh
-. "$(dirname "${BASH_SOURCE[0]}")/wine-env.sh"
-export -f stop_server
+wine_env="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/wine-env.sh"
+. "$wine_env"
 export WINEDEBUG=-all WINEDLLOVERRIDES="mscoree,mshtml="
 fonts='HKLM\System\CurrentControlSet\Hardware Profiles\Current\Software\Fonts'
 
@@ -34,6 +34,7 @@ stop_server; sleep 2
 
 xvfb-run -a -s "-screen 0 ${screen}x24" bash -c '
   exe=$1; out=$2; run=$3; keys=$4
+  . "$5"
   "$WINE" "$exe" >/dev/null 2>&1 &
   wid=""
   for _ in $(seq 1 40); do
@@ -52,4 +53,4 @@ xvfb-run -a -s "-screen 0 ${screen}x24" bash -c '
   sleep 1
   import -window root "$out"
   stop_server
-' _ "$exe" "$out" "$run" "$keys"
+' _ "$exe" "$out" "$run" "$keys" "$wine_env"
