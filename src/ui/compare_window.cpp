@@ -164,7 +164,7 @@ private:
         list_ = createReportList(hwnd_, kIdList,
                                  {{L"Result", 105}, {L"Item", 215}, {L"Component", 185}, {L"Older", 150}, {L"Newer", 150}, {L"Change", 120}}, dpi_);
         ShowWindow(list_, SW_SHOW);
-        ListView_SetExtendedListViewStyleEx(list_, LVS_EX_GRIDLINES, 0);  // Group headers read better without grid lines.
+        ListView_SetExtendedListViewStyleEx(list_, LVS_EX_GRIDLINES, 0);  // Header rows read better without grid lines.
         details_ = child(L"EDIT", L"", ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL | WS_VSCROLL | WS_TABSTOP, kIdDetails, WS_EX_CLIENTEDGE);
         exportHtml_ = child(L"BUTTON", L"Export &HTML...", BS_PUSHBUTTON | WS_TABSTOP, kIdExportHtml);
         exportText_ = child(L"BUTTON", L"Export &Text...", BS_PUSHBUTTON | WS_TABSTOP, kIdExportText);
@@ -182,37 +182,29 @@ private:
         return L"Read with care:\r\n" + join(lines, L"\r\n");
     }
 
+    // Group headers are ordinary rows drawn bold on a tint (see onCustomDraw): the list view's own
+    // group mode needs a newer common-controls setup than every system gives us, and rows read the same.
+    static constexpr LPARAM kHeaderBase = -1000;
+    static bool isHeader(LPARAM param) { return param <= kHeaderBase; }
+
     void populate() {
         ListView_DeleteAllItems(list_);
         if (cmp_.changes.empty()) {
-            ListView_EnableGroupView(list_, FALSE);
             addRow(list_, {L"Same", L"Nothing differs in the values that were compared", L"", L"", L"", L""}, -1, -1);
             return;
         }
-        ListView_EnableGroupView(list_, TRUE);
-        std::array<int, kGroupCount> counts{};
-        for (const Change& c : cmp_.changes) ++counts[static_cast<std::size_t>(c.group)];
-        for (int g = 0; g < kGroupCount; ++g) {
-            if (!counts[static_cast<std::size_t>(g)]) continue;
-            std::wstring title = std::wstring(groupTitle(static_cast<Group>(g))) + L" (" + std::to_wstring(counts[static_cast<std::size_t>(g)]) + L")";
-            LVGROUP lg{};
-            lg.cbSize = sizeof(lg);
-            lg.mask = LVGF_HEADER | LVGF_GROUPID;
-            lg.pszHeader = title.data();
-            lg.iGroupId = g;
-            ListView_InsertGroup(list_, -1, &lg);
-        }
-        for (std::size_t i = 0; i < cmp_.changes.size(); ++i) {
-            const Change& c = cmp_.changes[i];
-            const std::wstring cells[] = {verdict(c), c.item, c.subject, c.before, c.after, c.delta};
-            LVITEMW it{};
-            it.mask = LVIF_TEXT | LVIF_PARAM | LVIF_GROUPID;
-            it.iItem = ListView_GetItemCount(list_);
-            it.lParam = static_cast<LPARAM>(i);
-            it.iGroupId = static_cast<int>(c.group);
-            it.pszText = const_cast<wchar_t*>(cells[0].c_str());
-            const int row = ListView_InsertItem(list_, &it);
-            for (int col = 1; col < 6; ++col) ListView_SetItemText(list_, row, col, const_cast<wchar_t*>(cells[static_cast<std::size_t>(col)].c_str()));
+        std::size_t i = 0;
+        while (i < cmp_.changes.size()) {
+            std::size_t j = i;
+            while (j < cmp_.changes.size() && cmp_.changes[j].group == cmp_.changes[i].group) ++j;
+            const Group g = cmp_.changes[i].group;
+            addRow(list_, {std::wstring(groupTitle(g)) + L" (" + std::to_wstring(j - i) + L")", L"", L"", L"", L"", L""}, -1,
+                   kHeaderBase - static_cast<LPARAM>(g));
+            for (std::size_t k = i; k < j; ++k) {
+                const Change& c = cmp_.changes[k];
+                addRow(list_, {verdict(c), c.item, c.subject, c.before, c.after, c.delta}, -1, static_cast<LPARAM>(k));
+            }
+            i = j;
         }
     }
 
@@ -230,25 +222,44 @@ private:
         SetWindowTextW(details_, t.c_str());
     }
 
+    // A header row spans every column, so its title is never cut off by the first column's width.
+    LRESULT drawHeaderRow(NMLVCUSTOMDRAW* cd) {
+        RECT rc{};
+        if (!ListView_GetItemRect(list_, static_cast<int>(cd->nmcd.dwItemSpec), &rc, LVIR_BOUNDS)) return CDRF_DODEFAULT;
+        HBRUSH tint = CreateSolidBrush(RGB(228, 235, 245));
+        FillRect(cd->nmcd.hdc, &rc, tint);
+        DeleteObject(tint);
+        wchar_t text[128] = L"";
+        ListView_GetItemText(list_, static_cast<int>(cd->nmcd.dwItemSpec), 0, text, 128);
+        HGDIOBJ old = SelectObject(cd->nmcd.hdc, bold_);
+        SetBkMode(cd->nmcd.hdc, TRANSPARENT);
+        SetTextColor(cd->nmcd.hdc, GetSysColor(COLOR_WINDOWTEXT));
+        rc.left += scale(6);
+        DrawTextW(cd->nmcd.hdc, text, -1, &rc, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+        SelectObject(cd->nmcd.hdc, old);
+        return CDRF_SKIPDEFAULT;
+    }
+
     LRESULT onCustomDraw(NMLVCUSTOMDRAW* cd) {
         switch (cd->nmcd.dwDrawStage) {
             case CDDS_PREPAINT: return CDRF_NOTIFYITEMDRAW;
-            case CDDS_ITEMPREPAINT: return CDRF_NOTIFYSUBITEMDRAW;
+            case CDDS_ITEMPREPAINT:
+                if (isHeader(cd->nmcd.lItemlParam)) return drawHeaderRow(cd);
+                return CDRF_NOTIFYSUBITEMDRAW;
             case CDDS_ITEMPREPAINT | CDDS_SUBITEM: {
-                const auto index = static_cast<std::size_t>(cd->nmcd.lItemlParam);
-                if (index >= cmp_.changes.size()) return CDRF_DODEFAULT;
+                const LPARAM param = cd->nmcd.lItemlParam;
+                cd->clrText = GetSysColor(COLOR_WINDOWTEXT);  // The colours persist from cell to cell: always set them.
+                SelectObject(cd->nmcd.hdc, font_);
+                const auto index = static_cast<std::size_t>(param);
+                if (param < 0 || index >= cmp_.changes.size()) return CDRF_NEWFONT;
                 const Change& c = cmp_.changes[index];
-                if (c.direction == Direction::Worse && (cd->iSubItem == 0 || cd->iSubItem == 5)) {
-                    cd->clrText = kWorseColor;
+                const bool strong = cd->iSubItem == 0 || cd->iSubItem == 5;
+                if (c.direction != Direction::Neutral && strong) {
+                    cd->clrText = c.direction == Direction::Worse ? kWorseColor : kBetterColor;
                     SelectObject(cd->nmcd.hdc, bold_);
-                    return CDRF_NEWFONT;
+                } else if (!c.notable) {
+                    cd->clrText = kMinorColor;
                 }
-                if (c.direction == Direction::Better && (cd->iSubItem == 0 || cd->iSubItem == 5)) {
-                    cd->clrText = kBetterColor;
-                    SelectObject(cd->nmcd.hdc, bold_);
-                    return CDRF_NEWFONT;
-                }
-                if (!c.notable) cd->clrText = kMinorColor;
                 return CDRF_NEWFONT;
             }
             default: return CDRF_DODEFAULT;
