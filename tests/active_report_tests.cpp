@@ -109,6 +109,7 @@ TEST_CASE("active report: JSON marks active-test components, findings and runs, 
     for (std::size_t at = j.find("\"activeTest\": true"); at != std::string::npos; at = j.find("\"activeTest\": true", at + 1)) ++marks;
     std::size_t activeFindings = 0;
     for (const Finding& f : r.findings) activeFindings += isActiveTestFinding(f) ? 1 : 0;
+    CHECK(activeFindings >= 2);
     CHECK(marks == 1 + 1 + activeFindings);  // component + run + findings
     CHECK(j.find("\"schemaVersion\": 1") != std::string::npos);
 }
