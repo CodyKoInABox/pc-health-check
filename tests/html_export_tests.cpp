@@ -102,3 +102,11 @@ TEST_CASE("html: output is deterministic and tags are balanced for the main cont
     CHECK(count("<tr>") == count("</tr>"));
     CHECK(count("<div") == count("</div>"));
 }
+
+TEST_CASE("html: badges carry a glyph so colour is never the only signal") {
+    const std::string h = toHtml(test::makeSampleReport());
+    CHECK(contains(h, "<span class=\"badge s-confirmed\"><i>&#10005;</i>Problem</span>"));
+    CHECK(contains(h, "<span class=\"badge s-possible\"><i>!</i>Possible problem</span>"));
+    CHECK(contains(h, "<span class=\"badge s-unavailable\"><i>?</i>Unavailable</span>"));
+    CHECK(contains(h, "<span class=\"badge s-ok\"><i>&#10003;</i>Completed</span>"));
+}

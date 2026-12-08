@@ -37,6 +37,12 @@ table.meta th{background:#f6f7f8;font-weight:600}
 .s-unavailable{color:#555;background:#f1f1f1;border-color:#c4c4c4}
 .s-ok{color:#2b6b2f;background:#e9f5ea;border-color:#a7d1a9}
 .s-info{color:#2a5d8f;background:#e8f1fa;border-color:#a9c6e3}
+.badge i{display:inline-block;width:13px;height:13px;margin:0 4px 0 -3px;border-radius:50%;color:#fff;font:bold 10px/13px "Segoe UI",Tahoma,Arial,sans-serif;text-align:center;vertical-align:-2px}
+.s-confirmed i{background:#c9302c}
+.s-possible i{background:#d9a100}
+.s-unavailable i{background:#8c8c8c}
+.s-ok i{background:#3a9a3f}
+.s-info i{background:#3a7bbf}
 .s-none{color:#777;background:#fff;border-color:#c4c4c4;border-style:dashed}
 .verdict{margin:12px 0 0;padding:8px 12px;border:1px solid;border-left-width:5px}
 .verdict.s-confirmed,.verdict.s-possible,.verdict.s-unavailable,.verdict.s-ok{color:#1e1e1e}
@@ -54,6 +60,18 @@ table.meta th{background:#f6f7f8;font-weight:600}
 .foot{margin-top:22px;padding-top:8px;border-top:1px solid #e0e0e0;color:#777;font-size:11px}
 @media print{html{background:#fff}body{padding:0}.page{border:0;max-width:none;padding:0}.nav{display:none}tbody tr:hover td{background:none}}
 )CSS";
+
+// Same glyphs as the status icons in the app, so colour is never the only signal.
+std::string_view glyph(Status s) {
+    switch (s) {
+        case Status::Ok: return "&#10003;";
+        case Status::Info: return "i";
+        case Status::Unavailable: return "?";
+        case Status::Possible: return "!";
+        case Status::Confirmed: return "&#10005;";
+    }
+    return "";
+}
 
 class Html {
 public:
@@ -80,7 +98,7 @@ public:
 
     // <span class="badge s-..."> for a status; `label` overrides the default text.
     Html& badge(Status s, std::wstring_view label = {}) {
-        raw("<span class=\"badge s-").raw(toId(s)).raw("\">");
+        raw("<span class=\"badge s-").raw(toId(s)).raw("\"><i>").raw(glyph(s)).raw("</i>");
         return text(label.empty() ? toString(s) : label).raw("</span>");
     }
 
