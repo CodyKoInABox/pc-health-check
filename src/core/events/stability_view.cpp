@@ -5,6 +5,7 @@
 
 #include "core/events/classify.h"
 #include "core/events/stability_report.h"
+#include "core/text.h"
 
 namespace pchc::events {
 namespace {
@@ -52,11 +53,16 @@ Status statusOfType(const std::wstring& type) {
 std::vector<StabilityRow> stabilityRows(const Report& report) {
     std::vector<StabilityRow> notes, timed;
     std::set<std::wstring> seenReasons;
-    bool scanned = false;
+    std::vector<std::wstring> readLogs;  // Logs whose counts are available.
     for (std::size_t i = 0; i < report.components.size(); ++i) {
         const Component& c = report.components[i];
         if (c.id == kEventsComponentId || c.id == kDumpsComponentId) {
-            scanned = scanned || c.id == kEventsComponentId;
+            for (int s = 0; s < kSignalCount && c.id == kEventsComponentId; ++s) {
+                const Property* p = find(c, factKeyOf(static_cast<Signal>(s)));
+                const std::wstring log = channelOf(static_cast<Signal>(s));
+                if (p && isAvailable(p->value) && std::find(readLogs.begin(), readLogs.end(), log) == readLogs.end())
+                    readLogs.push_back(log);
+            }
             for (const Property& p : c.properties) {
                 if (const auto* u = std::get_if<Unavailable>(&p.value)) {
                     if (seenReasons.insert(u->reason).second)
@@ -93,8 +99,8 @@ std::vector<StabilityRow> stabilityRows(const Report& report) {
     }
     std::stable_sort(timed.begin(), timed.end(),
                      [](const StabilityRow& a, const StabilityRow& b) { return a.timeUnixMs > b.timeUnixMs; });
-    if (scanned && timed.empty())
-        notes.push_back({std::nullopt, L"No events", L"System / Application event logs", L"",
+    if (!readLogs.empty() && timed.empty())
+        notes.push_back({std::nullopt, L"No events", join(readLogs, L" / ") + (readLogs.size() > 1 ? L" event logs" : L" event log"), L"",
                          L"No stability events were recorded in the last " + std::to_wstring(kHistoryDays) + L" days",
                          Status::Ok, std::nullopt});
     notes.insert(notes.end(), std::make_move_iterator(timed.begin()), std::make_move_iterator(timed.end()));

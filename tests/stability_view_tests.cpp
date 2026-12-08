@@ -75,12 +75,20 @@ TEST_CASE("stability view: unreadable sources appear once each, a clean log says
     CHECK(notChecked == 2);  // System log (7 counts, one reason) + Minidump folder.
     CHECK(notes == 1);       // Application log capped.
     CHECK(none == 1);
+    CHECK(rows.back().source == L"Application event log");  // Only the log that was read.
+
+    StabilityInputs unread;
+    unread.nowMs = kNow;
+    unread.logs.push_back({L"System", std::wstring(L"Access is denied."), {}, false});
+    unread.logs.push_back({L"Application", std::wstring(L"Access is denied."), {}, false});
+    for (const StabilityRow& row : stabilityRows(reportFrom(unread))) CHECK(row.type != L"No events");
 
     StabilityInputs clean;
     clean.nowMs = kNow;
     clean.logs.push_back({L"System", std::nullopt, {}, false});
     const auto cleanRows = stabilityRows(reportFrom(clean));
     CHECK(cleanRows.size() == 1 && cleanRows[0].status == Status::Ok);
+    CHECK(cleanRows[0].source == L"System event log");
     CHECK(stabilityRows(Report{}).empty());  // Not scanned: nothing claimed.
 }
 
