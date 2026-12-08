@@ -4,6 +4,9 @@
 
 #include <setupapi.h>
 
+#include <iterator>
+#include <string_view>
+
 #include "platform/device_props.h"
 #include "platform/registry.h"
 #include "platform/win_error.h"
@@ -62,6 +65,14 @@ std::wstring description(HDEVINFO set, SP_DEVINFO_DATA& dev) {
     return plain(string(set, dev, kDeviceDesc)).value_or(L"");  // The report names it by position.
 }
 
+// "PCI" from "PCI\\VEN_10DE&DEV_2803&SUBSYS_...\\4&...": the bus the device is enumerated on.
+std::wstring enumeratorOf(HDEVINFO set, SP_DEVINFO_DATA& dev) {
+    wchar_t id[512]{};  // Instance IDs are at most 200 characters (MAX_DEVICE_ID_LEN).
+    if (!SetupDiGetDeviceInstanceIdW(set, &dev, id, static_cast<DWORD>(std::size(id)), nullptr)) return {};
+    std::wstring_view v(id);
+    return std::wstring(v.substr(0, v.find(L'\\')));
+}
+
 }  // namespace
 
 std::int64_t tickUptimeMs() { return static_cast<std::int64_t>(GetTickCount64()); }
@@ -85,6 +96,7 @@ Result<std::vector<lifetime::DeviceDates>> displayAdapterDates() {
     const bool ok = forEachPresent(kDisplayClass, [&](HDEVINFO set, SP_DEVINFO_DATA& dev) {
         lifetime::DeviceDates d;
         d.description = description(set, dev);
+        d.bus = enumeratorOf(set, dev);
         d.firstInstallUnixMs = dateProperty(set, dev, devprop::kFirstInstallDate, L"first install date");
         d.lastArrivalUnixMs = dateProperty(set, dev, devprop::kLastArrivalDate, L"last arrival date");
         out.push_back(std::move(d));
