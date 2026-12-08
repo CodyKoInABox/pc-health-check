@@ -14,12 +14,15 @@
 //   pchc_platform_probe --os            pending restart, CBS.log results, update history, firewall, UAC, BitLocker
 //   pchc_platform_probe --gpu           DXGI adapters, display devices, NVML, and the GPU components built
 //   pchc_platform_probe --config        startup programs, displays, graphics settings, NVMe links and their findings
+//   pchc_platform_probe --active        short opt-in active tests (5 s CPU, 256 MB memory, 64 MB disk) and cancel latency
 #include <windows.h>
 
 #include <cstdio>
 #include <string>
 
 #include "collectors/devices_collector.h"
+#include "core/active/active_report.h"
+#include "platform/active_tests.h"
 #include "collectors/power_collector.h"
 #include "core/config/config_report.h"
 #include "core/cpu/cpu_report.h"
@@ -307,6 +310,56 @@ int runPower() {
     for (const Finding& f : rules::evaluateRules(report))
         out(std::wstring(toString(f.status)) + L"  " + f.ruleId + L"  " + f.subject + L": " + f.title);
     return 0;
+}
+
+// Short versions of the opt-in active tests, then how fast each one stops after a cancel.
+int runActive() {
+    ::pchc::platform::TestHooks hooks;
+    hooks.log = [](const std::wstring& l) { out(L"  | " + l); };
+    Report report;
+    const auto cpuRun = ::pchc::platform::runCpuLoad(5, hooks);
+    active::mergeIntoReport(report, active::cpuLoadComponent(cpuRun), active::cpuLoadRun(cpuRun));
+    const auto memRun = ::pchc::platform::runMemoryTest(256 * active::kMiB, hooks);
+    active::mergeIntoReport(report, active::memoryTestComponent(memRun), active::memoryTestRun(memRun));
+    ::pchc::platform::DiskTestOptions disk;
+    disk.fileBytes = 64 * active::kMiB;
+    disk.rawVolume = true;
+    const auto diskRun = ::pchc::platform::runDiskReadTest(disk, hooks);
+    active::mergeIntoReport(report, active::diskReadComponent(diskRun), active::diskReadRun(diskRun));
+    for (const Component& c : report.components) printComponent(c);
+    out(L"");
+    for (const Finding& f : rules::evaluateRules(report))
+        out(std::wstring(toString(f.status)) + L"  " + f.ruleId + L"  " + f.subject + L": " + f.title);
+
+    // Cancel latency: request a cancel 1.5 s into each test and time how long the runner takes to return.
+    out(L"");
+    const auto timeCancel = [](const wchar_t* name, auto&& runTest) {
+        LARGE_INTEGER f, t0, t1, now;
+        QueryPerformanceFrequency(&f);
+        QueryPerformanceCounter(&t0);
+        LARGE_INTEGER requested{};
+        ::pchc::platform::TestHooks h;
+        h.cancelled = [&] {
+            QueryPerformanceCounter(&now);
+            const bool late = (now.QuadPart - t0.QuadPart) * 1000 / f.QuadPart >= 1500;
+            if (late && requested.QuadPart == 0) requested = now;
+            return late;
+        };
+        runTest(h);
+        QueryPerformanceCounter(&t1);
+        const auto ms = requested.QuadPart ? (t1.QuadPart - requested.QuadPart) * 1000 / f.QuadPart : -1;
+        out(std::wstring(name) + L": returned " + std::to_wstring(ms) + L" ms after the cancel request" + (ms >= 0 && ms <= 1000 ? L" (PASS)" : L" (FAIL)"));
+        return ms >= 0 && ms <= 1000;
+    };
+    bool ok = true;
+    ok &= timeCancel(L"CPU load", [](auto& h) { ::pchc::platform::runCpuLoad(60, h); });
+    ok &= timeCancel(L"Memory test", [](auto& h) { ::pchc::platform::runMemoryTest(0, h); });
+    ok &= timeCancel(L"Disk read", [](auto& h) {
+        ::pchc::platform::DiskTestOptions o;
+        o.fileBytes = 1024 * active::kMiB;
+        ::pchc::platform::runDiskReadTest(o, h);
+    });
+    return ok ? 0 : 1;
 }
 
 int runEvents() {
@@ -672,9 +725,10 @@ int wmain(int argc, wchar_t** argv) {
     if (argc >= 2 && std::wstring(argv[1]) == L"--gpu") return runGpu();
     if (argc >= 2 && std::wstring(argv[1]) == L"--os") return runOs();
     if (argc >= 2 && std::wstring(argv[1]) == L"--config") return runConfig();
+    if (argc >= 2 && std::wstring(argv[1]) == L"--active") return runActive();
     if (argc >= 3 && std::wstring(argv[1]) == L"--reg") return runReg(argv[2], argc >= 4 ? argv[3] : L"");
     if (argc >= 2) {
-        out(L"usage: pchc_platform_probe [--smoke | --system | --cpu | --memory | --storage | --os | --devices | --power | --events | --gpu | --config | --wmi \"<WQL>\" | --reg <hive\\key> [value]]");
+        out(L"usage: pchc_platform_probe [--smoke | --system | --cpu | --memory | --storage | --os | --devices | --power | --events | --gpu | --config | --active | --wmi \"<WQL>\" | --reg <hive\\key> [value]]");
         return 2;
     }
     return runOverview();
