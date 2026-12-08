@@ -1,0 +1,10 @@
+# Sources of the GPU collector (DXGI, SetupAPI display devices, NVML, AMD/Intel status),
+# kept apart from the main source lists so parallel work on other collectors does not collide.
+# Included last from the top-level CMakeLists.txt, after the targets exist.
+target_sources(pchc_core PRIVATE
+    src/core/gpu/nvml_reader.cpp)
+
+if(TARGET pchc_core_tests)
+    target_sources(pchc_core_tests PRIVATE
+        tests/nvml_reader_tests.cpp)
+endif()
