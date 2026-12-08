@@ -22,6 +22,15 @@ std::string toJson(const Report& report);
 std::string toHtml(const Report& report);
 std::string toText(const Report& report);
 
+// The one-sentence answer at the top of the HTML and text reports. Derived only from the
+// findings and collector runs; it never calls a machine healthy when nothing was verified.
+struct Verdict {
+    Status severity = Status::Info;  // Picks the colour of the banner.
+    std::string headline;            // ASCII, e.g. "1 confirmed problem found."
+    std::string note;                // Optional caveat (unavailable items, checks that did not run).
+};
+Verdict makeVerdict(const Report& report);
+
 // Indexes into `report.findings`, most severe first (Confirmed, Possible, Unavailable, then
 // Ok/Info), keeping the original order inside each group.
 std::vector<std::size_t> findingsBySeverity(const Report& report);

@@ -81,7 +81,8 @@ if(PCHC_BUILD_TESTS)
     add_executable(pchc_core_tests tests/main.cpp tests/core_tests.cpp tests/runner_tests.cpp
         tests/encoding_tests.cpp
         tests/timefmt_tests.cpp
-        tests/json_export_tests.cpp)
+        tests/json_export_tests.cpp
+        tests/export_common_tests.cpp)
     target_include_directories(pchc_core_tests PRIVATE tests)
     target_link_libraries(pchc_core_tests PRIVATE pchc_core)
     add_test(NAME core COMMAND pchc_core_tests)
