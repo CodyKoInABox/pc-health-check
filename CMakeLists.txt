@@ -54,6 +54,7 @@ if(WIN32)
         src/ui/list_view.cpp
         src/platform/elevation.cpp
         src/platform/files.cpp
+        src/platform/clipboard.cpp
         src/ui/report_save.cpp)
     target_include_directories(pc-health-check PRIVATE src ${CMAKE_CURRENT_BINARY_DIR}/generated)
     target_compile_definitions(pc-health-check PRIVATE

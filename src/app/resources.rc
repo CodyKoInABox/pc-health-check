@@ -46,6 +46,7 @@ BEGIN
             MENUITEM "As &JSON (for comparing reports)...", IDM_FILE_EXPORT_JSON, GRAYED
             MENUITEM "As &Text...", IDM_FILE_EXPORT_TEXT, GRAYED
         END
+        MENUITEM "&Copy Report as Text", IDM_FILE_COPY_TEXT, GRAYED
         MENUITEM SEPARATOR
         MENUITEM "E&xit", IDM_FILE_EXIT
     END

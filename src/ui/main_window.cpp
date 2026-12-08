@@ -10,6 +10,8 @@
 #include "app/resource_ids.h"
 #include "app/version.h"
 #include "collectors/registry.h"
+#include "core/export/report_export.h"
+#include "platform/clipboard.h"
 #include "platform/elevation.h"
 #include "platform/files.h"
 #include "ui/list_view.h"
@@ -265,6 +267,12 @@ void MainWindow::onCommand(int id) {
         case IDM_FILE_EXPORT_TEXT:
             if (report_ && !running_) saveReport(hwnd_, *report_, ReportFormat::Text);
             break;
+        case IDM_FILE_COPY_TEXT:
+            if (report_ && !running_ &&
+                !platform::setClipboardText(hwnd_, exporting::exportReport(*report_, exporting::ReportFormat::Text)))
+                MessageBoxW(hwnd_, L"The report could not be copied to the clipboard.", PCHC_PRODUCT_WNAME,
+                            MB_OK | MB_ICONWARNING);
+            break;
         default: break;
     }
 }
@@ -386,7 +394,7 @@ void MainWindow::setRunning(bool running) {
 void MainWindow::updateSaveMenu() {
     const UINT state = MF_BYCOMMAND | (report_ && !running_ ? MF_ENABLED : MF_GRAYED);
     HMENU menu = GetMenu(hwnd_);
-    for (const UINT id : {IDM_FILE_SAVE, IDM_FILE_EXPORT_HTML, IDM_FILE_EXPORT_JSON, IDM_FILE_EXPORT_TEXT})
+    for (const UINT id : {IDM_FILE_SAVE, IDM_FILE_EXPORT_HTML, IDM_FILE_EXPORT_JSON, IDM_FILE_EXPORT_TEXT, IDM_FILE_COPY_TEXT})
         EnableMenuItem(menu, id, state);
 }
 
