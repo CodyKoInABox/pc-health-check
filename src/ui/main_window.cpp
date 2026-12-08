@@ -318,6 +318,40 @@ void MainWindow::layoutStatusBar() {
     SendMessageW(statusBar_, SB_SETPARTS, 3, reinterpret_cast<LPARAM>(parts));
 }
 
+namespace {
+
+std::wstring buildDescription() {
+#if defined(_MSC_VER)
+    return L"Microsoft Visual C++ " + std::to_wstring(_MSC_VER / 100) + L"." + std::to_wstring(_MSC_VER % 100) + L", 64-bit";
+#elif defined(__GNUC__)
+    return L"MinGW-w64 GCC " + std::to_wstring(__GNUC__) + L"." + std::to_wstring(__GNUC_MINOR__) + L", 64-bit";
+#else
+    return L"unknown compiler";
+#endif
+}
+
+}  // namespace
+
+void MainWindow::showAbout() {
+    const std::wstring text =
+        PCHC_PRODUCT_WNAME L" " PCHC_VERSION_WSTRING
+        L"\n\nPortable health check-up for Windows. It only reads system information and changes nothing on this PC; "
+        L"it makes no network connections and needs no account. The optional active tests are clearly labeled and "
+        L"start only when you ask.\n\n"
+        L"Results are confirmed problems, possible problems or data that could not be verified. Nothing is guessed.\n\n"
+        L"Copyright (C) CodyKoInABox\nLicense: GPL-3.0-or-later\nBuilt with " +
+        buildDescription();
+    MSGBOXPARAMSW box{};
+    box.cbSize = sizeof(box);
+    box.hwndOwner = hwnd_;
+    box.hInstance = GetModuleHandleW(nullptr);
+    box.lpszText = text.c_str();
+    box.lpszCaption = L"About " PCHC_PRODUCT_WNAME;
+    box.dwStyle = MB_OK | MB_USERICON;
+    box.lpszIcon = MAKEINTRESOURCEW(IDI_APPICON);
+    MessageBoxIndirectW(&box);
+}
+
 // Called when the window moves to a monitor with a different DPI (and once at start-up if
 // the first guess was wrong). `suggested` is the window rectangle Windows proposes.
 void MainWindow::applyDpi(int dpi, const RECT* suggested) {
@@ -589,15 +623,7 @@ void MainWindow::onCommand(int id) {
         case IDM_VIEW_PREVIOUS_PAGE: stepPage(-1); break;
         case IDM_VIEW_FOCUS_NAV: toggleNavFocus(); break;
         case IDM_FILE_EXIT: PostMessageW(hwnd_, WM_CLOSE, 0, 0); break;
-        case IDM_HELP_ABOUT:
-            MessageBoxW(hwnd_,
-                        PCHC_PRODUCT_WNAME L" " PCHC_VERSION_WSTRING L"\n\n"
-                                           L"Portable, read-only Windows health check-up.\n"
-                                           L"Never changes system settings. Stress tests are opt-in.\n"
-                                           L"Results are confirmed, possible, or unavailable - never guessed.\n\n"
-                                           L"License: GPL-3.0",
-                        L"About " PCHC_PRODUCT_WNAME, MB_OK | MB_ICONINFORMATION);
-            break;
+        case IDM_HELP_ABOUT: showAbout(); break;
         case IDM_FILE_SAVE:
             if (report_ && !running_) saveReport(hwnd_, *report_);
             break;

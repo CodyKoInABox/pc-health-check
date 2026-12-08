@@ -1,6 +1,8 @@
 #include <string>
 
+#include "core/export/encoding.h"
 #include "core/export/report_export.h"
+#include "core/summary.h"
 #include "sample_report.h"
 #include "test_support.h"
 
@@ -25,7 +27,7 @@ TEST_CASE("text: sample report separates confirmed, possible and unavailable") {
     const std::string t = toText(test::makeSampleReport());
     const auto confirmed = indexOf(t, "Confirmed problems (1)");
     const auto possible = indexOf(t, "Possible problems (1)");
-    const auto unavailable = indexOf(t, "Could not be verified (1)");
+    const auto unavailable = indexOf(t, "Could not verify (1)");
     const auto ok = indexOf(t, "OK and informational (1)");
     CHECK(confirmed != std::string::npos && confirmed < possible && possible < unavailable && unavailable < ok);
     CHECK(indexOf(t, "Reallocated sectors: 24") > confirmed && indexOf(t, "Reallocated sectors: 24") < possible);
@@ -54,4 +56,16 @@ TEST_CASE("text: output is deterministic and has no carriage returns") {
     const std::string t = toText(test::makeSampleReport());
     CHECK(t == toText(test::makeSampleReport()));
     CHECK(!contains(t, "\r"));
+}
+
+TEST_CASE("text: category lines use the same wording as the Summary tab") {
+    const Report r = test::makeSampleReport();
+    const std::string t = toText(r);
+    bool any = false;
+    for (const CategorySummary& s : summarize(r.findings)) {
+        if (!s.checked()) continue;
+        any = true;
+        CHECK(contains(t, toUtf8(categoryHeadline(s))));
+    }
+    CHECK(any);
 }

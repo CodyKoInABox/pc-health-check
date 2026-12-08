@@ -55,6 +55,7 @@ private:
     void onNavSelectionChanged(HTREEITEM item);
     void stepPage(int direction);  // Ctrl+Tab / Ctrl+Shift+Tab: next or previous page.
     void toggleNavFocus();         // F6: between the navigation tree and the page.
+    void showAbout();
     void onCommand(int id);
     void startDiagnosis();
     void cancelDiagnosis();
