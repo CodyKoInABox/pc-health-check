@@ -4,6 +4,7 @@
 #include <string_view>
 #include <variant>
 
+#include "core/active/active_report.h"
 #include "core/export/encoding.h"
 #include "core/export/report_export.h"
 #include "core/export/timefmt.h"
@@ -126,6 +127,7 @@ void writeFinding(JsonWriter& w, const Finding& f) {
     w.field("ruleId", f.ruleId);
     w.field("category", toId(f.category));
     w.field("status", toId(f.status));
+    if (active::isActiveTestFinding(f)) w.field("activeTest", true);  // Optional; see REPORT-FORMAT.md.
     w.key("tags");
     w.beginArray();
     for (Tag t : kAllTags)
@@ -220,6 +222,7 @@ std::string toJson(const Report& report) {
         w.field("id", c.id);
         w.field("category", toId(c.category));
         w.field("name", c.name);
+        if (active::isActiveTestComponent(c)) w.field("activeTest", true);  // Optional; see REPORT-FORMAT.md.
         w.key("properties");
         w.beginArray();
         for (const Property& p : c.properties) writeProperty(w, p);
@@ -238,6 +241,7 @@ std::string toJson(const Report& report) {
     for (const CollectorRun& r : report.runs) {
         w.beginObject();
         w.field("id", r.id);
+        if (active::isActiveTestRun(r)) w.field("activeTest", true);  // Optional; see REPORT-FORMAT.md.
         w.field("name", r.name);
         w.field("outcome", toId(r.outcome));
         w.field("durationMs", r.durationMs);

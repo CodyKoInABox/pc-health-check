@@ -175,6 +175,27 @@ inline constexpr const wchar_t* kPcieMaxLinkWidth = L"pcie.max_link_width";     
 inline constexpr const wchar_t* kPcieLinkGen = L"pcie.link_gen";                   // int, PCIe generation
 inline constexpr const wchar_t* kPcieMaxLinkGen = L"pcie.max_link_gen";            // int, PCIe generation
 
+// --- Opt-in active tests (component ids "active/...", see docs/ACTIVE-TESTS.md) -----------
+inline constexpr const wchar_t* kActiveEnd = L"active.end";  // text: how the test ended
+// CPU sustained load (component "active/cpu-load", category Processor).
+inline constexpr const wchar_t* kActiveCpuUnits = L"active.cpu.units_verified";        // int
+inline constexpr const wchar_t* kActiveCpuErrors = L"active.cpu.computation_errors";   // int
+inline constexpr const wchar_t* kActiveCpuClockDropPct = L"active.cpu.clock_drop_pct";  // number
+inline constexpr const wchar_t* kActiveCpuLimitedSharePct = L"active.cpu.limited_share_pct";  // number
+inline constexpr const wchar_t* kActiveCpuLimitMinPct = L"active.cpu.limit_min_pct";  // number
+inline constexpr const wchar_t* kActiveCpuStartMhz = L"active.cpu.start_mhz";          // number
+inline constexpr const wchar_t* kActiveCpuSustainedMhz = L"active.cpu.sustained_mhz";  // number
+inline constexpr const wchar_t* kActiveCpuMaxZoneC = L"active.cpu.max_zone_c";          // number
+inline constexpr const wchar_t* kActiveCpuZoneLimitC = L"active.cpu.zone_limit_c";      // number
+inline constexpr const wchar_t* kActiveCpuStoppedHot = L"active.cpu.stopped_by_temperature";  // bool
+// Memory patterns (component "active/memory-patterns", category Memory).
+inline constexpr const wchar_t* kActiveMemTestedMb = L"active.memory.tested_mb";      // int
+inline constexpr const wchar_t* kActiveMemMismatches = L"active.memory.mismatches";   // int
+// Disk read speed (component "active/disk-read", category Storage).
+inline constexpr const wchar_t* kActiveDiskClass = L"active.disk.class";              // text, diskClassName
+inline constexpr const wchar_t* kActiveDiskFileMb = L"active.disk.file_mb";           // int
+inline constexpr const wchar_t* kActiveDiskSeqMbps = L"active.disk.seq_read_mbps";   // number
+
 }  // namespace fact
 
 enum class FactState { Missing, Unavailable, Present };

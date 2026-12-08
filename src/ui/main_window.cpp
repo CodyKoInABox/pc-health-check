@@ -12,6 +12,7 @@
 #include "app/resource_ids.h"
 #include "app/version.h"
 #include "collectors/registry.h"
+#include "core/active/active_report.h"
 #include "core/cpu/cpu_report.h"
 #include "core/config/config_report.h"
 #include "core/config/labels.h"
@@ -33,6 +34,7 @@
 #include "ui/list_view.h"
 #include "ui/compare_window.h"
 #include "ui/report_save.h"
+#include "ui/active_tests_window.h"
 #include "ui/devices_list.h"
 #include "ui/stability_list.h"
 #include "ui/status_icons.h"
@@ -574,6 +576,7 @@ void MainWindow::onCommand(int id) {
         case kIdCancel:
         case IDM_TOOLS_CANCEL: cancelDiagnosis(); break;
         case IDM_TOOLS_ELEVATE: restartElevated(); break;
+        case IDM_TOOLS_ACTIVE_TESTS: openActiveTests(); break;
         case IDM_VIEW_NEXT_PAGE: stepPage(1); break;
         case IDM_VIEW_PREVIOUS_PAGE: stepPage(-1); break;
         case IDM_VIEW_FOCUS_NAV: toggleNavFocus(); break;
@@ -682,6 +685,39 @@ void MainWindow::restartElevated() {
     }
 }
 
+// Opt-in active tests: a separate window, never part of the check-up. Their results join the
+// current report (or a report of their own when no check-up ran yet), labelled "Active test".
+void MainWindow::openActiveTests() {
+    if (running_) return;
+    std::vector<ActiveTestResult> fresh = runActiveTestsWindow(hwnd_, elevated_, dpi_);
+    if (fresh.empty()) return;
+    for (ActiveTestResult& r : fresh) {
+        std::erase_if(activeResults_, [&](const ActiveTestResult& old) { return old.first.id == r.first.id; });
+        activeResults_.push_back(std::move(r));
+    }
+    if (!report_) {
+        report_ = std::make_unique<Report>();
+        report_->toolVersion = PCHC_VERSION_WSTRING;
+        report_->machineName = platform::computerName();
+        report_->elevated = elevated_;
+        FILETIME ft;
+        GetSystemTimeAsFileTime(&ft);
+        const auto ticks = (static_cast<std::int64_t>(ft.dwHighDateTime) << 32) | ft.dwLowDateTime;
+        report_->startedUnixMs = report_->finishedUnixMs = ticks / 10000 - 11644473600000LL;
+    }
+    mergeActiveResults(*report_);
+    for (HWND list : lists_) ListView_DeleteAllItems(list);
+    populate(*report_);
+    updateSaveMenu();
+    setStatus(L"Active test results added to the report (marked \"Active test\").");
+}
+
+void MainWindow::mergeActiveResults(Report& report) const {
+    if (activeResults_.empty()) return;
+    for (const ActiveTestResult& r : activeResults_) active::mergeIntoReport(report, r.first, r.second);
+    rules::applyRules(report);
+}
+
 void MainWindow::onProgress() {
     progressPosted_ = false;
     ProgressUpdate u;
@@ -700,6 +736,7 @@ void MainWindow::onFinished() {
         platform::ScopedLock lock(mutex_);
         report_ = std::move(result_);
     }
+    if (report_) mergeActiveResults(*report_);
     setRunning(false);
     if (closeWhenDone_) {
         DestroyWindow(hwnd_);
@@ -727,6 +764,7 @@ void MainWindow::setRunning(bool running) {
     HMENU menu = GetMenu(hwnd_);
     EnableMenuItem(menu, IDM_TOOLS_START, MF_BYCOMMAND | (running ? MF_GRAYED : MF_ENABLED));
     EnableMenuItem(menu, IDM_TOOLS_CANCEL, MF_BYCOMMAND | (running ? MF_ENABLED : MF_GRAYED));
+    EnableMenuItem(menu, IDM_TOOLS_ACTIVE_TESTS, MF_BYCOMMAND | (running ? MF_GRAYED : MF_ENABLED));
     if (!elevated_) EnableMenuItem(menu, IDM_TOOLS_ELEVATE, MF_BYCOMMAND | (running ? MF_GRAYED : MF_ENABLED));
     updateSaveMenu();
 }
@@ -879,6 +917,8 @@ bool MainWindow::tabHasDetails(int tab) {
 // everything else goes by category.
 MainWindow::Tab MainWindow::tabFor(const Component& c) {
     if (overview::isOverviewComponent(c.id)) return kSystem;
+    if (active::isActiveTestComponent(c))  // Active test results sit with what they tested.
+        return c.category == Category::Memory ? kMemory : c.category == Category::Storage ? kStorage : kProcessor;
     if (devices::isDevicesTabComponent(c)) return kDevices;
     if (power::isPowerComponent(c)) return kPower;
     if (std::wstring_view(c.id).substr(0, cpu::kCpuIdPrefix.size()) == cpu::kCpuIdPrefix) return kProcessor;
@@ -923,7 +963,8 @@ void MainWindow::populate(const Report& report) {
                 value += L" (" + u->reason + L")";
             else if (!p.unit.empty())
                 value += L" " + p.unit;
-            const std::wstring label = tab == kGpu          ? std::wstring(gpu::propertyLabel(p.key))
+            const std::wstring label = active::isActiveTestComponent(c) ? std::wstring(active::propertyLabel(p.key))
+                                       : tab == kGpu          ? std::wstring(gpu::propertyLabel(p.key))
                                        : tab == kPower      ? std::wstring(power::propertyLabel(p.key))
                                        : tab == kOsSecurity && os::propertyLabel(p.key) != p.key ? os::propertyLabel(p.key)
                                        : tab == kConfig && config::propertyLabel(p.key) != p.key ? config::propertyLabel(p.key)

@@ -99,6 +99,21 @@ Notes for readers and for the report comparison:
 - `unit` and `source` are always present (possibly empty).
 - Component `id`s are stable within a machine and are the join key for comparison.
 
+### Active test results (optional fields)
+
+Results of the opt-in active tests (Tools > Active Tests, see `docs/ACTIVE-TESTS.md`) are
+ordinary components, findings and collector runs with an extra optional field:
+
+- `"activeTest": true` on components with an `id` under `active/`, on findings with a
+  `ruleId` under `active.`, and on collector runs with an `id` under `active.`.
+- The field is absent everywhere else, so reports without active tests are byte-for-byte the
+  same as before. Component names also start with "Active test:", so the HTML and text
+  formats show the label without any new field.
+
+This is an additive change under the rules above, so `schemaVersion` stays 1. Readers that
+compare reports should treat `active/` components as present only in the reports where the
+user ran the test.
+
 Ids: categories `system processor memory storage graphics battery thermal stability
 os-integrity security configuration performance`; statuses `ok info unavailable possible
 confirmed`; outcomes `completed partial skipped failed cancelled`; tags `wear maintenance
