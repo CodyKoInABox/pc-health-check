@@ -37,11 +37,24 @@ private:
     EVT_HANDLE h_ = nullptr;
 };
 
+// GetLastError() is only meaningful right after a call that reported an error through it. Some
+// event log implementations (Wine's wevtapi is a stub) fail without setting one, which would
+// leave whatever an earlier, unrelated call left behind (a stale ERROR_INSUFFICIENT_BUFFER from
+// a firmware table read once showed up as the reason an event log query failed). So every
+// call that is followed by GetLastError() clears it first.
+void clearLastError() { SetLastError(ERROR_SUCCESS); }
+
+std::wstring failureText(DWORD err) {
+    return err != 0 ? win32ErrorMessage(err)
+                    : std::wstring(L"the event log returned no result and no error code (is the Windows Event Log service running?)");
+}
+
 // EvtRender into a growing buffer; empty on failure.
 std::wstring renderXml(EVT_HANDLE event, std::vector<wchar_t>& buf) {
     DWORD used = 0, props = 0;
     for (int attempt = 0; attempt < 2; ++attempt) {
         const DWORD bytes = static_cast<DWORD>(buf.size() * sizeof(wchar_t));
+        clearLastError();
         if (EvtRender(nullptr, event, EvtRenderEventXml, bytes, buf.data(), &used, &props))
             return std::wstring(buf.data(), used / sizeof(wchar_t) > 0 ? used / sizeof(wchar_t) - 1 : 0);
         if (GetLastError() != ERROR_INSUFFICIENT_BUFFER) return {};
@@ -55,6 +68,7 @@ std::wstring renderXml(EVT_HANDLE event, std::vector<wchar_t>& buf) {
 std::wstring formatMessage(EVT_HANDLE publisher, EVT_HANDLE event, std::vector<wchar_t>& buf) {
     DWORD used = 0;
     for (int attempt = 0; attempt < 2; ++attempt) {
+        clearLastError();
         if (EvtFormatMessage(publisher, event, 0, 0, nullptr, EvtFormatMessageEvent, static_cast<DWORD>(buf.size()),
                              buf.data(), &used))
             return std::wstring(buf.data(), used > 0 ? used - 1 : 0);
@@ -67,14 +81,11 @@ std::wstring formatMessage(EVT_HANDLE publisher, EVT_HANDLE event, std::vector<w
 }  // namespace
 
 Result<EventReadResult> readEvents(const wchar_t* channel, const std::wstring& xpath, const EventReadOptions& options) {
+    clearLastError();
     EvtHandle query(EvtQuery(nullptr, channel, xpath.c_str(), EvtQueryChannelPath | EvtQueryReverseDirection));
     if (!query) {
-        // Some event log implementations (Wine, a stopped service) fail without an error code.
-        const DWORD err = GetLastError();
-        return Result<EventReadResult>::fail(
-            L"EvtQuery on the " + std::wstring(channel) + L" log failed: " +
-            (err != 0 ? win32ErrorMessage(err)
-                      : std::wstring(L"the event log returned no result and no error code (is the Windows Event Log service running?)")));
+        return Result<EventReadResult>::fail(L"EvtQuery on the " + std::wstring(channel) + L" log failed: " +
+                                             failureText(GetLastError()));
     }
 
     EventReadResult out;
@@ -84,12 +95,13 @@ Result<EventReadResult> readEvents(const wchar_t* channel, const std::wstring& x
     for (;;) {
         if (options.cancel && options.cancel->load(std::memory_order_relaxed)) break;
         DWORD returned = 0;
+        clearLastError();
         if (!EvtNext(query.get(), static_cast<DWORD>(std::size(batch)), batch, options.batchTimeoutMs, 0, &returned)) {
             const DWORD err = GetLastError();
             if (err == ERROR_NO_MORE_ITEMS) break;
             if (out.records.empty())
                 return Result<EventReadResult>::fail(L"EvtNext on the " + std::wstring(channel) +
-                                                     L" log failed: " + win32ErrorMessage(err));
+                                                     L" log failed: " + failureText(err));
             out.capped = true;  // Keep what arrived; the counts become a lower bound.
             break;
         }
