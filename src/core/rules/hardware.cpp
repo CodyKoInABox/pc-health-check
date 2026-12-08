@@ -20,7 +20,7 @@ constexpr RuleInfo kRules[] = {
      L"Throttling observed = possible", L"Processor performance-limit counters"},
     {L"gpu.pcie-link-width", Category::Graphics, L"Graphics card PCIe link width",
      L"gpu.pcie_link_width, gpu.pcie_max_link_width", L"Current width below the card's maximum = possible",
-     L"PCIe link status reported by the GPU driver"},
+     L"PCIe link width from the device properties (SetupAPI) or NVML"},
     {L"battery.wear", Category::Battery, L"Battery wear",
      L"battery.design_capacity_mwh, battery.full_charge_capacity_mwh",
      L"wear = 1 - full / design; >= 20 % info, >= 40 % possible, >= 60 % confirmed", L"Battery's own reports; vendor service guidance (80 % rule)"},
