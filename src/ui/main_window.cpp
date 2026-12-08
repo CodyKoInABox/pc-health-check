@@ -205,7 +205,7 @@ void MainWindow::createChildren() {
     // The System tab's values include the reason for anything unavailable, so Value gets the width.
     for (int t : {kSystem, kProcessor}) {
         lists_[t] = createReportList(hwnd_, kIdListBase + static_cast<int>(t),
-                                     {{L"Component", 115}, {L"Property", 125}, {L"Value", 280}, {L"Source", 160}}, dpi_);
+                                     {{L"Component", 110}, {L"Property", 165}, {L"Value", 270}, {L"Source", 150}}, dpi_);
     }
     for (int t : {kHardware, kStorage, kStability, kOsSecurity}) {
         lists_[t] = createReportList(hwnd_, kIdListBase + static_cast<int>(t),
