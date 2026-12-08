@@ -11,3 +11,10 @@ if(TARGET pchc_core_tests)
         tests/battery_data_tests.cpp
         tests/power_tests.cpp)
 endif()
+
+if(TARGET pchc_platform)
+    target_sources(pchc_platform PRIVATE src/platform/power.cpp)
+    # SetupAPI lists the battery device interface; powrprof is already linked for the CPU collector.
+    target_link_libraries(pchc_platform PUBLIC setupapi powrprof)
+endif()
+
