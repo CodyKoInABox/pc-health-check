@@ -11,6 +11,7 @@
 #include "core/rules/hardware.h"
 #include "core/rules/os_security.h"
 #include "core/rules/power.h"
+#include "core/rules/services.h"
 #include "core/rules/stability.h"
 #include "core/rules/storage.h"
 #include "core/rules/system.h"
@@ -19,7 +20,7 @@ namespace pchc::rules {
 
 std::vector<RuleInfo> ruleCatalog() {
     std::vector<RuleInfo> all;
-    for (std::span<const RuleInfo> family : {storageRules(), hardwareRules(), gpuRules(), stabilityRules(), systemRules(), deviceRules(), osSecurityRules(), powerRules(), configRules(), activeTestRules(), coverageRules()})
+    for (std::span<const RuleInfo> family : {storageRules(), hardwareRules(), gpuRules(), stabilityRules(), systemRules(), deviceRules(), osSecurityRules(), powerRules(), configRules(), activeTestRules(), servicesRules(), coverageRules()})
         all.insert(all.end(), family.begin(), family.end());
     return all;
 }
@@ -46,6 +47,7 @@ std::vector<Finding> evaluateRules(const Report& report) {
     evaluatePower(report, generated);
     evaluateConfig(report, generated);
     evaluateActiveTests(report, generated);
+    evaluateServices(report, generated);
     evaluateCoverage(report, generated);
 
     // Correlations look at everything known so far: collector findings plus rule findings.
