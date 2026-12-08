@@ -23,9 +23,10 @@ BEGIN
         BEGIN
             VALUE "CompanyName", "CodyKoInABox"
             VALUE "FileDescription", "PC Health Check - read-only Windows diagnostics"
+            VALUE "Comments", "Portable, read-only health check-up. Makes no changes to the PC."
             VALUE "FileVersion", PCHC_VERSION_STRING
             VALUE "InternalName", "pc-health-check"
-            VALUE "LegalCopyright", "GPL-3.0-or-later"
+            VALUE "LegalCopyright", "Copyright (C) CodyKoInABox. GPL-3.0-or-later."
             VALUE "OriginalFilename", "pc-health-check.exe"
             VALUE "ProductName", PCHC_PRODUCT_NAME
             VALUE "ProductVersion", PCHC_VERSION_STRING
