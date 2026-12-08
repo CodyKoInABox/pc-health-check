@@ -161,3 +161,6 @@ include(cmake/stability.cmake)
 
 # GPU collector (see cmake/gpu.cmake).
 include(cmake/gpu.cmake)
+
+# OS integrity and security collector (see cmake/os_security.cmake).
+include(cmake/os_security.cmake)
