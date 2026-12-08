@@ -343,5 +343,8 @@ Each PR is one concern, builds on both toolchains and keeps host tests green.
 18. **Opt-in active tests** (done, see `docs/ACTIVE-TESTS.md`): Tools > Active Tests window
     with CPU sustained load (known-answer workload, clock and throttle watch, temperature guard),
     user-space memory pattern test and read-only disk speed test (temp file only). GPU stress: TODO.
-19. **Polish**: status icon set and app icon, per-monitor DPI v2, keyboard navigation,
+19. **Uptime & lifetime** (done, see `docs/LIFETIME.md`): kernel uptime vs last real power-on
+    (Fast Startup), awake hours and starts rebuilt from the System log, device install dates,
+    monitor EDID date, GPU on-time as a labeled estimate, Uptime & lifetime page.
+20. **Polish**: status icon set and app icon, per-monitor DPI v2, keyboard navigation,
     visual-styles toggle, Wine smoke test in CI, release packaging.
