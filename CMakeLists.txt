@@ -191,3 +191,6 @@ include(cmake/services.cmake)
 
 # Network adapter collector (see cmake/network.cmake).
 include(cmake/network.cmake)
+
+# Uptime and lifetime collector (see cmake/lifetime.cmake).
+include(cmake/lifetime.cmake)

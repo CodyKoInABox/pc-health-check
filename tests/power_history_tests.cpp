@@ -1,0 +1,179 @@
+#include "core/cim.h"
+#include "core/lifetime/power_history.h"
+#include "test_support.h"
+
+using namespace pchc;
+using namespace pchc::lifetime;
+
+namespace {
+
+constexpr std::int64_t kMin = 60'000;
+constexpr std::int64_t kHour = 60 * kMin;
+constexpr std::int64_t kDay = 24 * kHour;
+
+std::int64_t at(int y, int mo, int d, int h, int mi, int s = 0) {
+    return ((daysFromCivil(y, mo, d) * 24 + h) * 60 + mi) * kMin + s * 1000;
+}
+
+events::EventRecord record(const wchar_t* provider, std::uint32_t id, std::int64_t when,
+                           std::initializer_list<std::pair<const wchar_t*, const wchar_t*>> data = {}) {
+    events::EventRecord r;
+    r.channel = L"System";
+    r.provider = provider;
+    r.eventId = id;
+    r.timeUnixMs = when;
+    for (const auto& [k, v] : data) r.data.emplace_back(k, v);
+    return r;
+}
+
+// What Windows 10 logs for a full start: Kernel-Boot 27 (BootType 0), Kernel-General 12, EventLog 6005.
+void coldBoot(std::vector<PowerMarker>& m, std::int64_t t) {
+    m.push_back({t, MarkerKind::Start, StartHint::ColdBoot});
+    m.push_back({t + 2'000, MarkerKind::Start, StartHint::ColdBoot});
+    m.push_back({t + 40'000, MarkerKind::Start, StartHint::ColdBoot});
+}
+void fastBoot(std::vector<PowerMarker>& m, std::int64_t t) {
+    m.push_back({t, MarkerKind::Start, StartHint::FastStartup});  // Kernel-Boot 27, BootType 1
+    m.push_back({t + 1'000, MarkerKind::Start, StartHint::None});  // Kernel-Power 107
+    m.push_back({t + 30'000, MarkerKind::Start, StartHint::None});  // Power-Troubleshooter 1
+}
+void shutdown(std::vector<PowerMarker>& m, std::int64_t t) {
+    m.push_back({t - 20'000, MarkerKind::Stop});  // Kernel-Power 109
+    m.push_back({t - 3'000, MarkerKind::Stop});   // EventLog 6006
+    m.push_back({t, MarkerKind::Stop});           // Kernel-General 13
+}
+
+}  // namespace
+
+TEST_CASE("power history: classifies the start, stop and crash events") {
+    const std::int64_t t = at(2026, 12, 1, 8, 0);
+    const auto kg12 = classifyPowerEvent(record(L"Microsoft-Windows-Kernel-General", 12, t));
+    CHECK(kg12 && kg12->kind == MarkerKind::Start && kg12->hint == StartHint::ColdBoot);
+    const auto kb27 = classifyPowerEvent(record(L"Microsoft-Windows-Kernel-Boot", 27, t, {{L"BootType", L"1"}}));
+    CHECK(kb27 && kb27->hint == StartHint::FastStartup);
+    const auto kb27h = classifyPowerEvent(record(L"Microsoft-Windows-Kernel-Boot", 27, t, {{L"BootType", L"2"}}));
+    CHECK(kb27h && kb27h->hint == StartHint::Hibernate);
+    const auto kb27c = classifyPowerEvent(record(L"Microsoft-Windows-Kernel-Boot", 27, t, {{L"BootType", L"0"}}));
+    CHECK(kb27c && kb27c->hint == StartHint::ColdBoot);
+    CHECK(classifyPowerEvent(record(L"Microsoft-Windows-Kernel-Power", 107, t))->kind == MarkerKind::Start);
+    CHECK(classifyPowerEvent(record(L"Microsoft-Windows-Kernel-Power", 42, t))->kind == MarkerKind::Stop);
+    CHECK(classifyPowerEvent(record(L"Microsoft-Windows-Kernel-Power", 109, t))->kind == MarkerKind::Stop);
+    CHECK(classifyPowerEvent(record(L"Microsoft-Windows-Kernel-Power", 41, t))->kind == MarkerKind::Crash);
+    CHECK(classifyPowerEvent(record(L"EventLog", 6005, t))->kind == MarkerKind::Start);
+    CHECK(classifyPowerEvent(record(L"EventLog", 6006, t))->kind == MarkerKind::Stop);
+    CHECK(classifyPowerEvent(record(L"EventLog", 6008, t))->kind == MarkerKind::Crash);
+    CHECK(classifyPowerEvent(record(L"Microsoft-Windows-Kernel-General", 13, t))->kind == MarkerKind::Stop);
+    CHECK(classifyPowerEvent(record(L"Microsoft-Windows-Power-Troubleshooter", 1, t))->kind == MarkerKind::Start);
+    CHECK(!classifyPowerEvent(record(L"Microsoft-Windows-Kernel-General", 1, t)));   // time change
+    CHECK(!classifyPowerEvent(record(L"EventLog", 6013, t)));                        // daily uptime line
+    CHECK(!classifyPowerEvent(record(L"Microsoft-Windows-Kernel-Power", 172, t)));
+    CHECK(classifyPowerEvent(record(L"User32", 1074, t))->kind == MarkerKind::Stop);
+    CHECK(powerHistoryQueries().size() == 6);
+    for (const auto& q : powerHistoryQueries()) CHECK(std::wstring(q.channel) == L"System");
+}
+
+TEST_CASE("power history: a day with a full start, a sleep and a shutdown") {
+    std::vector<PowerMarker> m;
+    const std::int64_t boot = at(2026, 12, 1, 8, 0);
+    coldBoot(m, boot);
+    m.push_back({boot + 3 * kHour, MarkerKind::Stop});                         // Kernel-Power 42: sleep
+    m.push_back({boot + 4 * kHour, MarkerKind::Start});                        // Kernel-Power 107: resume
+    m.push_back({boot + 4 * kHour + 20'000, MarkerKind::Start});               // Power-Troubleshooter 1
+    shutdown(m, boot + 6 * kHour);
+    const auto h = buildPowerHistory(m, boot - kDay, boot + kDay, false);
+    CHECK(h.coldBoots == 1);
+    CHECK(h.fastStartupBoots == 0);
+    CHECK(h.resumes == 1);
+    CHECK(h.unknownEnds == 0);
+    CHECK(h.sessions.size() == 2);
+    CHECK(h.awakeMs == 5 * kHour);  // 3 h, then 2 h after the resume; the hour asleep is not counted.
+    CHECK(h.lastPowerOnUnixMs && *h.lastPowerOnUnixMs == boot);
+    CHECK(h.lastPowerOnKind == StartKind::ColdBoot);
+}
+
+TEST_CASE("power history: Fast Startup shutdowns and starts are told apart from full starts") {
+    std::vector<PowerMarker> m;
+    const std::int64_t d1 = at(2026, 11, 20, 9, 0);
+    coldBoot(m, d1);
+    m.push_back({d1 + 8 * kHour, MarkerKind::Stop});  // Kernel-Power 42 for the hybrid shutdown
+    const std::int64_t d2 = d1 + kDay;
+    fastBoot(m, d2);
+    const auto h = buildPowerHistory(m, d1 - kHour, d2 + 2 * kHour, false);
+    CHECK(h.coldBoots == 1);
+    CHECK(h.fastStartupBoots == 1);
+    CHECK(h.resumes == 0);
+    CHECK(h.boots() == 2);
+    CHECK(h.awakeMs == 10 * kHour);  // 8 h on day 1, plus the ongoing 2 h.
+    CHECK(h.sessions.back().ongoing);
+    CHECK(h.lastPowerOnUnixMs && *h.lastPowerOnUnixMs == d2);
+    CHECK(h.lastPowerOnKind == StartKind::FastStartup);
+}
+
+// Shape of the real report's 2026-12-04 restart: a Kernel-Power 41 logged 9 s *before* the boot's
+// own Kernel-General 12 timestamp would be impossible, so the crash marker sits between the boot's
+// start markers. It must not split the boot into two, and the crashed session's time is unknown.
+TEST_CASE("power history: an unexpected shutdown leaves the session's end unknown") {
+    std::vector<PowerMarker> m;
+    const std::int64_t prev = at(2026, 12, 3, 18, 0);
+    coldBoot(m, prev);
+    const std::int64_t boot = at(2026, 12, 4, 15, 24, 27);
+    m.push_back({boot, MarkerKind::Start, StartHint::ColdBoot});       // Kernel-Boot 27
+    m.push_back({boot + 1'000, MarkerKind::Crash});                    // Kernel-Power 41
+    m.push_back({boot + 2'000, MarkerKind::Start, StartHint::ColdBoot});  // Kernel-General 12
+    m.push_back({boot + 9'000, MarkerKind::Crash});                    // EventLog 6008
+    m.push_back({boot + 10'000, MarkerKind::Start, StartHint::ColdBoot});  // EventLog 6005
+    const std::int64_t now = at(2026, 12, 8, 22, 0);
+    const auto h = buildPowerHistory(m, prev - kDay, now, false);
+    CHECK(h.coldBoots == 2);
+    CHECK(h.unknownEnds == 1);
+    CHECK(h.crashMarkers == 1);
+    CHECK(h.sessions.size() == 1);  // Only the current one; the crashed session has no end.
+    CHECK(h.awakeMs == now - boot);
+}
+
+TEST_CASE("power history: a log that begins mid-session counts from the window start") {
+    std::vector<PowerMarker> m;
+    const std::int64_t window = at(2026, 9, 1, 12, 0);
+    shutdown(m, window + 2 * kHour);
+    coldBoot(m, window + kDay);
+    const std::int64_t now = window + kDay + 3 * kHour;
+    const auto h = buildPowerHistory(m, window, now, false);
+    CHECK(h.sessions.size() == 2);
+    CHECK(h.sessions.front().startsAtWindow);
+    CHECK(h.awakeMs == 5 * kHour);
+    // Clipping: since a point inside the first session.
+    CHECK(awakeMsSince(h, window + kHour) == 4 * kHour);
+    CHECK(awakeMsSince(h, window + kDay + kHour) == 2 * kHour);
+    CHECK(awakeMsSince(h, now + kHour) == 0);
+}
+
+TEST_CASE("power history: markers outside the window and repeated stops are ignored") {
+    std::vector<PowerMarker> m;
+    const std::int64_t window = at(2026, 10, 1, 0, 0);
+    coldBoot(m, window - kDay);  // Before the log's oldest record (a clock change): ignored.
+    coldBoot(m, window + kHour);
+    m.push_back({window + 2 * kHour, MarkerKind::Stop});
+    m.push_back({window + 3 * kHour, MarkerKind::Stop});  // A second stop while already off.
+    const auto h = buildPowerHistory(m, window, window + 5 * kHour, false);
+    CHECK(h.coldBoots == 1);
+    CHECK(h.awakeMs == kHour);
+    const auto empty = buildPowerHistory({}, window, window + kHour, true);
+    CHECK(empty.sessions.empty());
+    CHECK(empty.boots() == 0);
+    CHECK(empty.capped);
+    CHECK(!empty.lastPowerOnUnixMs);
+}
+
+TEST_CASE("power history: a resume from hibernation counts as a resume, not a power-on") {
+    std::vector<PowerMarker> m;
+    const std::int64_t t = at(2026, 11, 2, 10, 0);
+    coldBoot(m, t);
+    m.push_back({t + kHour, MarkerKind::Stop});
+    m.push_back({t + 5 * kHour, MarkerKind::Start, StartHint::Hibernate});
+    m.push_back({t + 5 * kHour + 1'000, MarkerKind::Start});
+    const auto h = buildPowerHistory(m, t - kHour, t + 6 * kHour, false);
+    CHECK(h.coldBoots == 1);
+    CHECK(h.resumes == 1);
+    CHECK(*h.lastPowerOnUnixMs == t);
+    CHECK(h.awakeMs == 2 * kHour);
+}
