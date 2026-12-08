@@ -6,6 +6,9 @@
 
 #include <windows.h>
 
+#include <optional>
+#include <string>
+
 #include "core/compare/diff.h"
 #include "core/model.h"
 
@@ -22,5 +25,8 @@ void compareReportsFromDialogs(HWND owner);
 // File > Compare with Current Results...: one Open dialog for the saved report, compared with
 // the results in memory.
 void compareWithCurrent(HWND owner, const Report& current);
+
+// The standard Open dialog for one saved JSON report; nullopt when the user cancels.
+std::optional<std::wstring> pickReportFile(HWND owner, const wchar_t* title);
 
 }  // namespace pchc::ui

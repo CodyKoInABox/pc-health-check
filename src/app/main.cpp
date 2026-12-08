@@ -113,7 +113,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCmd) {
     }
 
     pchc::ui::MainWindow window;
-    if (!window.create(instance, showCmd)) return 1;
+    if (!window.create(instance, showCmd, cli->openPath)) return 1;
 
     HACCEL accelerators = LoadAcceleratorsW(instance, MAKEINTRESOURCEW(IDR_ACCELERATORS));
     MSG msg;

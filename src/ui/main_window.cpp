@@ -20,6 +20,7 @@
 #include "core/config/labels.h"
 #include "core/devices/devices_view.h"
 #include "core/export/report_export.h"
+#include "core/format.h"
 #include "core/gpu/labels.h"
 #include "core/lifetime/lifetime_report.h"
 #include "core/memory/memory_report.h"
@@ -36,6 +37,7 @@
 #include "ui/app_icon.h"
 #include "ui/list_view.h"
 #include "ui/window_placement.h"
+#include "ui/compare_files.h"
 #include "ui/compare_window.h"
 #include "ui/report_save.h"
 #include "ui/active_tests_window.h"
@@ -133,7 +135,7 @@ MainWindow::~MainWindow() {
     if (icons_) ImageList_Destroy(icons_);
 }
 
-bool MainWindow::create(HINSTANCE instance, int showCmd) {
+bool MainWindow::create(HINSTANCE instance, int showCmd, const std::wstring& savedReport) {
     WNDCLASSEXW wc{};
     wc.cbSize = sizeof(wc);
     wc.lpfnWndProc = &MainWindow::wndProc;
@@ -163,6 +165,7 @@ bool MainWindow::create(HINSTANCE instance, int showCmd) {
     fitToWorkArea(hwnd_);
     ShowWindow(hwnd_, showCmd);
     UpdateWindow(hwnd_);
+    if (!savedReport.empty()) viewSavedReport(savedReport);
     return true;
 }
 
@@ -306,8 +309,7 @@ void MainWindow::createChildren() {
     statusBar_ = createChild(hwnd_, 0, STATUSCLASSNAMEW, L"", SBARS_SIZEGRIP, kIdStatus);
 
     layoutStatusBar();
-    SendMessageW(statusBar_, SB_SETTEXTW, 1,
-                 reinterpret_cast<LPARAM>(elevated_ ? L"Administrator" : L"Standard user (limited data)"));
+    showAccessLevel(elevated_, false);
     SendMessageW(statusBar_, SB_SETTEXTW, 2, reinterpret_cast<LPARAM>(L"Version " PCHC_VERSION_WSTRING));
     setStatus(L"Ready. Press Start Diagnosis (F5) to begin a read-only check-up.");
 
@@ -663,6 +665,7 @@ void MainWindow::onCommand(int id) {
             if (report_ && !running_) saveReport(hwnd_, *report_, ReportFormat::Text);
             break;
         case IDM_FILE_COMPARE: compareReportsFromDialogs(hwnd_); break;
+        case IDM_FILE_VIEW_SAVED: viewSavedReportFromDialog(); break;
         case IDM_FILE_COMPARE_CURRENT:
             if (report_ && !running_) compareWithCurrent(hwnd_, *report_);
             break;
@@ -684,6 +687,7 @@ void MainWindow::startDiagnosis() {
     progressPosted_ = false;
     for (HWND list : lists_) ListView_DeleteAllItems(list);
     report_.reset();
+    stopViewingSaved();
     populateSummary(nullptr);  // Back to "Not checked" and an empty header strip.
     populateOverview(nullptr);
     SendMessageW(progress_, PBM_SETPOS, 0, 0);
@@ -752,6 +756,10 @@ void MainWindow::openActiveTests() {
     if (running_) return;
     std::vector<ActiveTestResult> fresh = runActiveTestsWindow(hwnd_, elevated_, dpi_);
     if (fresh.empty()) return;
+    if (!viewingSaved_.empty()) {  // These results belong to this PC, never to the saved report on screen.
+        report_.reset();
+        stopViewingSaved();
+    }
     for (ActiveTestResult& r : fresh) {
         std::erase_if(activeResults_, [&](const ActiveTestResult& old) { return old.first.id == r.first.id; });
         activeResults_.push_back(std::move(r));
@@ -771,6 +779,59 @@ void MainWindow::openActiveTests() {
     populate(*report_);
     updateSaveMenu();
     setStatus(L"Active test results added to the report (marked \"Active test\").");
+}
+
+void MainWindow::viewSavedReport(const std::wstring& path) {
+    if (running_) {
+        MessageBoxW(hwnd_, L"Please wait for the diagnosis to finish or cancel it first.", PCHC_PRODUCT_WNAME,
+                    MB_OK | MB_ICONINFORMATION);
+        return;
+    }
+    SetCursor(LoadCursorW(nullptr, IDC_WAIT));
+    auto loaded = loadReportFile(path);
+    SetCursor(LoadCursorW(nullptr, IDC_ARROW));
+    if (!loaded) {
+        MessageBoxW(hwnd_, loaded.error().c_str(), L"View Saved Report - " PCHC_PRODUCT_WNAME, MB_OK | MB_ICONWARNING);
+        return;
+    }
+    // Findings stay exactly as saved: re-running today's rules would change what that run concluded.
+    report_ = std::make_unique<Report>(std::move(*loaded));
+    viewingSaved_ = fileNameOf(path);
+    for (HWND list : lists_) ListView_DeleteAllItems(list);
+    SendMessageW(progress_, PBM_SETPOS, 0, 0);
+    populate(*report_);
+    showTab(kOverview);
+    updateSaveMenu();
+    std::wstring title = PCHC_PRODUCT_WNAME L" " PCHC_VERSION_WSTRING;
+    if (elevated_) title += L" (Administrator)";
+    SetWindowTextW(hwnd_, (title + L" - " + viewingSaved_ + L" (saved report)").c_str());
+    // Short enough for the status bar; the file name is in the title. F5 checks this PC instead.
+    std::wstring status = L"Saved report";
+    if (!report_->machineName.empty()) status += L" of " + report_->machineName;
+    if (report_->startedUnixMs > 0) status += L", taken " + formatUtc(report_->startedUnixMs);
+    status += L" (not live data)";
+    setStatus(status);
+    showAccessLevel(report_->elevated, true);
+}
+
+// The status bar's middle part: the rights the shown results were collected with.
+void MainWindow::showAccessLevel(bool elevated, bool savedReport) {
+    const wchar_t* text = savedReport ? (elevated ? L"Saved as administrator" : L"Saved as standard user")
+                                      : (elevated ? L"Administrator" : L"Standard user (limited data)");
+    SendMessageW(statusBar_, SB_SETTEXTW, 1, reinterpret_cast<LPARAM>(text));
+}
+
+void MainWindow::viewSavedReportFromDialog() {
+    if (const auto path = pickReportFile(hwnd_, L"View a saved report (JSON)")) viewSavedReport(*path);
+}
+
+void MainWindow::stopViewingSaved() {
+    if (viewingSaved_.empty()) return;
+    viewingSaved_.clear();
+    showAccessLevel(elevated_, false);
+    std::wstring title = PCHC_PRODUCT_WNAME L" " PCHC_VERSION_WSTRING;
+    if (elevated_) title += L" (Administrator)";
+    SetWindowTextW(hwnd_, title.c_str());
 }
 
 void MainWindow::mergeActiveResults(Report& report) const {

@@ -394,6 +394,8 @@ void compareReportsFromDialogs(HWND owner) {
     if (!showCompareWindow(GetModuleHandleW(nullptr), owner, std::move(*result), false)) fail(owner, L"The comparison window could not be created.");
 }
 
+std::optional<std::wstring> pickReportFile(HWND owner, const wchar_t* title) { return pickReport(owner, title); }
+
 void compareWithCurrent(HWND owner, const Report& current) {
     const auto saved = pickReport(owner, L"Compare with current results - choose a saved report (JSON)");
     if (!saved) return;

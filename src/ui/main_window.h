@@ -26,7 +26,8 @@ public:
     MainWindow(const MainWindow&) = delete;
     MainWindow& operator=(const MainWindow&) = delete;
 
-    bool create(HINSTANCE instance, int showCmd);
+    // With `savedReport` the window opens showing that JSON report instead of an empty one.
+    bool create(HINSTANCE instance, int showCmd, const std::wstring& savedReport = {});
     HWND hwnd() const { return hwnd_; }
 
 private:
@@ -62,6 +63,11 @@ private:
     void cancelDiagnosis();
     void restartElevated();
     void openActiveTests();
+    // Shows a saved JSON report as if it were the last result; nothing on this PC is read.
+    void viewSavedReport(const std::wstring& path);
+    void viewSavedReportFromDialog();
+    void showAccessLevel(bool elevated, bool savedReport);
+    void stopViewingSaved();  // Back to this PC's own results (window title included).
     void mergeActiveResults(Report& report) const;
     void onProgress();
     void onFinished();
@@ -111,6 +117,7 @@ private:
     bool running_ = false;
     bool closeWhenDone_ = false;
     std::unique_ptr<Report> report_;  // Last completed report (UI thread only).
+    std::wstring viewingSaved_;       // File name of the saved report on screen; empty: this PC's results.
     dashboard::Dashboard dashboard_;  // Overview page rows of `report_`.
     // Opt-in active test results of this session (component + run). Kept across check-ups and
     // merged into every report until the program closes.
