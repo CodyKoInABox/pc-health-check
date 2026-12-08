@@ -53,7 +53,7 @@ TEST_CASE("ATA counters: raw48 while it fits 32 bits, otherwise not interpreted"
     CHECK(d.reportedUncorrectable->value() == 0u);
     CHECK(d.pending->value() == 2u && d.offlineUncorrectable->value() == 0u);
     CHECK(d.crcErrors && !d.crcErrors->ok());
-    CHECK(d.crcErrors->error().find(L"vendor-specific") != std::wstring::npos);
+    CHECK(d.crcErrors->error() == L"Raw value 0x000100000000 uses a vendor-specific encoding and is not interpreted");
     CHECK(row(d, 199)->decoded.empty());
     CHECK(row(d, 199)->raw == 0x0001'0000'0000ull);
     CHECK(!d.powerOnHours && !d.temperatureC && !d.life);  // Absent attributes stay absent.

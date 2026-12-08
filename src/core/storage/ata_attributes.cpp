@@ -127,7 +127,7 @@ double hostIoUnitBytes(AtaVendor v) {
 
 bool validNormalized(std::uint8_t v) { return v >= 1 && v <= 0xFD; }
 
-std::wstring hex48(std::uint64_t v) { return L"0x" + hex(v, 12); }
+std::wstring hex48(std::uint64_t v) { return hex(v, 12); }
 
 Result<std::uint64_t> counter(std::uint64_t raw) {
     if (raw > kLow32)
@@ -229,8 +229,11 @@ AtaDecoded decodeAtaAttributes(const AtaSmartData& data, const std::vector<AtaTh
         if (row.failingNow) d.failing.push_back(std::to_wstring(a.id) + L" " + row.name);
         d.rows.push_back(std::move(row));
     }
-    if (!d.temperatureC || !d.temperatureC->ok())
-        if (temp190) d.temperatureC = std::move(temp190);
+    if (d.temperatureC) d.temperatureAttributeId = 194;
+    if ((!d.temperatureC || !d.temperatureC->ok()) && temp190) {
+        d.temperatureC = std::move(temp190);
+        d.temperatureAttributeId = 190;
+    }
     return d;
 }
 

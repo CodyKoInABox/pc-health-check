@@ -50,6 +50,7 @@ struct AtaDecoded {
         crcErrors;
     std::optional<std::uint64_t> powerOnHours, powerCycles;
     std::optional<Result<std::int64_t>> temperatureC;
+    std::uint8_t temperatureAttributeId = 0;  // 194 or 190: where temperatureC came from.
     std::optional<AtaLife> life;
     std::optional<double> hostWrittenGb, hostReadGb;
     std::vector<std::wstring> failing;  // "5 Reallocated Sectors Count" for each failingNow row.
