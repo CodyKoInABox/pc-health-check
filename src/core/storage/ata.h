@@ -48,6 +48,8 @@ struct AtaRegisters {
     std::uint8_t error = 0, status = 0, lbaMid = 0, lbaHigh = 0;
 };
 Result<AtaRegisters> parseSatSense(std::span<const std::uint8_t> sense);
+// The SCSI sense key (0-15) of fixed or descriptor sense data; nullopt if unrecognized.
+std::optional<std::uint8_t> senseKey(std::span<const std::uint8_t> sense);
 
 // SMART RETURN STATUS: LBA mid/high 4Fh/C2h = passed, F4h/2Ch = threshold exceeded.
 // Anything else means the drive (or a bridge) did not really answer.

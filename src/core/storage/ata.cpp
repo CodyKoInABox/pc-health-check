@@ -150,6 +150,14 @@ Result<AtaRegisters> parseSatSense(std::span<const std::uint8_t> sense) {
     return Result<AtaRegisters>::fail(L"Unrecognized sense data format");
 }
 
+std::optional<std::uint8_t> senseKey(std::span<const std::uint8_t> sense) {
+    if (sense.empty()) return std::nullopt;
+    const std::uint8_t code = sense[0] & 0x7F;
+    if ((code == 0x72 || code == 0x73) && sense.size() >= 2) return static_cast<std::uint8_t>(sense[1] & 0x0F);
+    if ((code == 0x70 || code == 0x71) && sense.size() >= 3) return static_cast<std::uint8_t>(sense[2] & 0x0F);
+    return std::nullopt;
+}
+
 Result<bool> decodeSmartReturnStatus(std::uint8_t lbaMid, std::uint8_t lbaHigh) {
     if (lbaMid == kSmartLbaMid && lbaHigh == kSmartLbaHigh) return true;
     if (lbaMid == kSmartFailLbaMid && lbaHigh == kSmartFailLbaHigh) return false;

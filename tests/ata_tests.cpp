@@ -130,6 +130,15 @@ TEST_CASE("SAT: registers from descriptor and fixed sense data") {
     CHECK(!parseSatSense(Bytes{0x00, 0x00}).ok());
 }
 
+TEST_CASE("SAT: sense key of fixed and descriptor sense data") {
+    CHECK(senseKey(Bytes{0x70, 0x00, 0x05}) == std::uint8_t{5});
+    CHECK(senseKey(Bytes{0xF0, 0x00, 0x25}) == std::uint8_t{5});  // Valid bit set, ILI flag in the key byte.
+    CHECK(senseKey(Bytes{0x72, 0x01}) == std::uint8_t{1});
+    CHECK(!senseKey(Bytes{0x70, 0x00}));
+    CHECK(!senseKey(Bytes{0x7F, 0x00, 0x05}));
+    CHECK(!senseKey({}));
+}
+
 TEST_CASE("SMART RETURN STATUS decoding") {
     CHECK(decodeSmartReturnStatus(0x4F, 0xC2).value());
     CHECK(!decodeSmartReturnStatus(0xF4, 0x2C).value());
