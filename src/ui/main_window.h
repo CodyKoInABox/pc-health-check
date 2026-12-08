@@ -40,6 +40,7 @@ private:
     void onProgress();
     void onFinished();
     void setRunning(bool running);
+    void updateSaveMenu();
     void setStatus(const std::wstring& text);
     void populate(const Report& report);
     void populateSummary(const Report* report);

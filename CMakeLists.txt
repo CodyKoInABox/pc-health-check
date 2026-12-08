@@ -53,11 +53,12 @@ if(WIN32)
         src/ui/main_window.cpp
         src/ui/list_view.cpp
         src/platform/elevation.cpp
-        src/platform/files.cpp)
+        src/platform/files.cpp
+        src/ui/report_save.cpp)
     target_include_directories(pc-health-check PRIVATE src ${CMAKE_CURRENT_BINARY_DIR}/generated)
     target_compile_definitions(pc-health-check PRIVATE
         UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX _WIN32_WINNT=0x0A00 NTDDI_VERSION=0x0A000000)
-    target_link_libraries(pc-health-check PRIVATE pchc_core comctl32 uxtheme ole32 shell32)
+    target_link_libraries(pc-health-check PRIVATE pchc_core comctl32 uxtheme ole32 shell32 comdlg32)
 
     if(MSVC)
         # MSVC merges .manifest sources into the embedded manifest.
