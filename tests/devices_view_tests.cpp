@@ -78,5 +78,6 @@ TEST_CASE("devices view: the details text explains the finding and lists every f
     CHECK(d.find(L"Driver provider: Acme") != std::wstring::npos);
     CHECK(d.find(L"Driver signed: ") != std::wstring::npos && d.find(L"WMI is not available") != std::wstring::npos);
     CHECK(d.find(L"[Device Manager]") != std::wstring::npos);
-    CHECK(describeDevice(dev(L"devices/2", L"Fine", L"Net")).find(L"OK") != std::wstring::npos);
+    CHECK(describeDevice(dev(L"devices/2", L"Fine", L"Net")).find(L"OK: Windows reports no problem") != std::wstring::npos);
+    CHECK(d.find(L"\r\nProblem: ") == d.rfind(L"\r\nProblem: "));  // The finding is not repeated in a summary line.
 }

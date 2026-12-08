@@ -12,7 +12,7 @@ const wchar_t* devicesDetailsHint() { return devices::devicesDetailsHint(); }
 
 HWND createDevicesList(HWND parent, int id, int dpi) {
     return createReportList(parent, id,
-                            {{L"Device", 250}, {L"Class", 130}, {L"Status", 230}, {L"Driver", 170}, {L"Driver date", 80}}, dpi);
+                            {{L"Device", 240}, {L"Class", 165}, {L"Status", 235}, {L"Driver", 160}, {L"Driver date", 80}}, dpi);
 }
 
 void populateDevicesList(HWND list, const Report& report) {

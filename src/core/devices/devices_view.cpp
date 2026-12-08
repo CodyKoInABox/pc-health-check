@@ -194,7 +194,7 @@ std::wstring describeDevice(const Component& c) {
     std::wstring t = c.name + L"\r\n";
     const std::vector<Finding> findings = findingsOf(c);
     const Summary s = worstFinding(findings);
-    t += statusWord(s.status) + (s.status == Status::Ok ? L"" : L": " + s.state) + L"\r\n";
+    if (s.status == Status::Ok) t += L"OK: Windows reports no problem with this device.\r\n";
     for (const Finding& f : findings) {
         if (f.status == Status::Ok) continue;
         t += L"\r\n" + statusWord(f.status) + L": " + f.title + L"\r\n";
