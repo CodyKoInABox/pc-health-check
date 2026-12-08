@@ -128,7 +128,7 @@ TEST_CASE("dashboard: lifetime collector output becomes history and estimate row
     CHECK(h && h->value == L"at least 812 h awake since 2026-09-10 (90 days, 9.0 h/day) \u00B7 120 starts \u00B7 41 resumes");
     CHECK(h && h->health.word == L"Event log (minimum)");
     const Row* g = rowIn(d, 1, L"NVIDIA GeForce RTX 4060 Ti");
-    CHECK(g && g->value == L"about 812 h on since 2026-09-10 \u00B7 installed 2024-03-02");
+    CHECK(g && g->value == L"at least 812 h on since 2026-09-10 \u00B7 installed 2024-03-02");
     CHECK(g && g->health.word == L"Estimate" && g->source.starts_with(L"Estimate:"));
     const Row* m = rowIn(d, 1, L"LG ULTRAGEAR");
     CHECK(m && m->value == L"made week 23 of 2019 \u00B7 first connected 2023-07-14");
