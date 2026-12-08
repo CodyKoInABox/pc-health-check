@@ -65,6 +65,18 @@ pchc_platform_probe.exe --reg "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion
 `ctest --preset msvc-release` runs the smoke test next to the core unit tests. On Linux:
 `cmake --preset mingw-release -DPCHC_BUILD_TOOLS=ON`, then `wine build/mingw-release/pchc_platform_probe.exe --smoke`.
 
+## Wine smoke in CI
+
+The `wine-smoke` job (Ubuntu only, `continue-on-error`, so it never blocks a merge) builds the
+mingw app and probe, runs `pchc_platform_probe --smoke` and the app itself (with a diagnosis)
+under Wine on a virtual X display (xvfb), and uploads `wine-screenshot.png` and `wine-smoke.log`
+as the `wine-smoke` artifact. `tools/ci-wine-smoke.sh` accepts the known Wine gaps (event log,
+firewall and update APIs, CBS.log, performance counters) as notices; any other FAIL line, a crash
+or a timeout fails the job. Locally: `WINEPREFIX=~/wp tools/ci-wine-smoke.sh build/mingw-release/pchc_platform_probe.exe`
+and `tools/wine-screenshot.sh build/mingw-release/pc-health-check.exe shot.png --run`.
+Wine only catches crashes and regressions in the portable parts; it cannot show that a check
+passes on real Windows.
+
 ## Notes
 
 - Only the `msvc` preset adds `/DEPENDENTLOADFLAG:0x800` (static imports from System32
