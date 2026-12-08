@@ -314,7 +314,8 @@ Each PR is one concern, builds on both toolchains and keeps host tests green.
     Bottlenecks summary section, Configuration tab. Services and network adapter errors are
     not read yet.
 17. **Compare reports**: open a previous JSON, show deltas.
-18. **Opt-in active tests**: disk read benchmark, memory pattern test, CPU load +
-    throttle watch.
+18. **Opt-in active tests** (done, see `docs/ACTIVE-TESTS.md`): Tools > Active Tests window
+    with CPU sustained load (known-answer workload, clock and throttle watch, temperature guard),
+    user-space memory pattern test and read-only disk speed test (temp file only). GPU stress: TODO.
 19. **Polish**: status icon set and app icon, per-monitor DPI v2, keyboard navigation,
     visual-styles toggle, Wine smoke test in CI, release packaging.
