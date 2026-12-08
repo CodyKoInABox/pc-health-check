@@ -424,7 +424,7 @@ TEST_CASE("disk facts: USB bridge without SAT reports health data unavailable, n
     d.ata->viaUsbBridge = true;
     d.ata->transport = L"SAT ATA PASS-THROUGH (16) via IOCTL_SCSI_PASS_THROUGH";
     d.ata->identify = Result<AtaIdentify>::fail(L"The device rejected the command (sense key 5)");
-    d.ata->data = Result<AtaSmartData>::fail(L"The device rejected the command (sense key 5)");
+    d.ata->data = Result<AtaSmartData>::fail(L"USB bridge doesn't pass SMART: The device rejected the command (sense key 5)");
     const Component c = diskComponent(d);
     CHECK(unavailableWith(c, L"disk.health_data", L"USB bridge doesn't pass SMART: The device rejected"));
     CHECK(!find(c, L"ata.reallocated_sectors") && !find(c, L"smart.overall_passed"));

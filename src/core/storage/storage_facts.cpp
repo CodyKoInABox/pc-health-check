@@ -136,10 +136,10 @@ void addAtaHealth(Component& c, const AtaSnapshot& a, const std::wstring& model)
 
     if (blocked) {
         if (a.viaUsbBridge) {
-            // A bridge that does not pass ATA commands is common and not a problem with the drive.
-            c.properties.push_back(Property{key::kDiskHealthData,
-                                            Value{Unavailable{L"USB bridge doesn't pass SMART: " + *blocked}}, L"",
-                                            srcData});
+            // A bridge that does not pass ATA commands is common and not a problem with the drive,
+            // so no judged key is written; the collector words the reason ("USB bridge doesn't
+            // pass SMART: ..." or "requires administrator").
+            c.properties.push_back(Property{key::kDiskHealthData, Value{Unavailable{*blocked}}, L"", srcData});
             return;
         }
         for (const wchar_t* k : kAtaJudgedKeys)
