@@ -84,4 +84,11 @@ struct NvmeIdentifyController {
 // Needs at least the first 270 bytes (through CCTEMP); a shorter buffer fails.
 Result<NvmeIdentifyController> parseNvmeIdentifyController(std::span<const std::uint8_t> bytes);
 
+// Whether a buffer plausibly is an Identify Controller structure: the serial (4-23) and model
+// (24-63) fields are printable ASCII padded with spaces or NULs, and the model is not blank. Some
+// drivers answer a device-level CNS 01h query with other Identify data (seen on a real PC: the
+// Identify Namespace structure, whose bytes decode to a model of "?"), so the caller checks
+// before trusting the strings and the temperature limits.
+bool looksLikeIdentifyController(std::span<const std::uint8_t> bytes);
+
 }  // namespace pchc::storage

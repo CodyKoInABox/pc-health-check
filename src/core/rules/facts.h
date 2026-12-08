@@ -24,6 +24,9 @@ namespace fact {
 inline constexpr const wchar_t* kDiskMediaType = L"disk.media_type";  // text: HDD, SSD, NVMe
 inline constexpr const wchar_t* kDiskTemperatureC = L"disk.temperature_c";
 inline constexpr const wchar_t* kSmartOverallPassed = L"smart.overall_passed";  // bool
+// Written only as Unavailable: no health data at all could be read for this drive (USB bridge,
+// needs administrator, bus not supported), so none of the rules below has anything to judge.
+inline constexpr const wchar_t* kDiskHealthData = L"disk.health_data";
 
 // NVMe SMART / Health Information log (NVM Express base spec, log page 02h).
 inline constexpr const wchar_t* kNvmeCriticalWarning = L"nvme.critical_warning";  // int, bit field

@@ -59,6 +59,15 @@ TEST_CASE("storage: unavailable SMART data is reported as could-not-verify with 
     CHECK(out[0].explanation.find(L"needs administrator rights") != std::wstring::npos);
 }
 
+TEST_CASE("storage: a drive with no readable health data says so instead of staying silent") {
+    // Real PC, standard user: a USB SSD whose SMART needs administrator rights produced no finding.
+    const auto out = evaluate(component(Category::Storage, L"Disk 2",
+                                        {{fact::kDiskHealthData, na(L"Requires administrator rights (Tools > Restart as Administrator)")}}));
+    CHECK(out.size() == 1);
+    CHECK(out[0].ruleId == L"storage.health-data" && out[0].status == Status::Unavailable);
+    CHECK(out[0].explanation.find(L"Requires administrator rights") != std::wstring::npos);
+}
+
 TEST_CASE("storage: NVMe critical warning bits are named and confirmed") {
     const auto none = evaluate(nvme({{fact::kNvmeCriticalWarning, i(0)}}));
     CHECK(find(none, L"storage.nvme.critical-warning")->status == Status::Ok);
@@ -191,7 +200,8 @@ TEST_CASE("storage: every emitted rule id is in the rule table") {
                                     {fact::kAtaPendingSectors, i(1)}, {fact::kAtaOfflineUncorrectable, i(1)},
                                     {fact::kAtaCrcErrors, i(1)}, {fact::kAtaFailingAttributes, t(L"x")},
                                     {fact::kAtaSsdLifeRemainingPct, i(10)},
-                                    {fact::kDiskTemperatureC, d(90)}, {fact::kVolumeFreePct, d(1)}}));
+                                    {fact::kDiskTemperatureC, d(90)}, {fact::kVolumeFreePct, d(1)},
+                                    {fact::kDiskHealthData, na(L"x")}}));
     CHECK(out.size() == storageRules().size());
     for (const Finding& f : out) {
         bool known = false;

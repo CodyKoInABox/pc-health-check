@@ -133,3 +133,45 @@ TEST_CASE("nvme identify controller: truncation and garbage bytes") {
     const auto empty = parseNvmeIdentifyController(z);
     CHECK(empty.ok() && empty->modelNumber.empty() && empty->warningTempK == 0);
 }
+
+namespace {
+// What one real PC (two Samsung 980 1TB, standard user) got back for a device-level CNS 01h
+// query: the Identify Namespace structure. NSZE/NCAP/NUSE fill bytes 0-23, so the "serial" is
+// empty; NSFEAT at byte 24 and NPWG at byte 64 decode to a model and firmware of "?", and the
+// bytes where WCTEMP/CCTEMP would be are 0. Values are representative, not copied.
+Bytes identifyNamespaceLike() {
+    Bytes b(4096, 0);
+    put(b, 0, 1'953'525'168, 8);   // NSZE (512-byte blocks of 1 TB)
+    put(b, 8, 1'953'525'168, 8);   // NCAP
+    put(b, 16, 1'200'000'000, 8);  // NUSE
+    b[24] = 0x1A;                  // NSFEAT
+    b[64] = 0x07;                  // NPWG
+    return b;
+}
+}  // namespace
+
+TEST_CASE("nvme identify controller: other Identify data is recognised and refused") {
+    const Bytes ns = identifyNamespaceLike();
+    const auto parsed = parseNvmeIdentifyController(ns);
+    CHECK(parsed.ok() && parsed->modelNumber == L"?" && parsed->firmwareRevision == L"?");  // The symptom.
+    CHECK(!looksLikeIdentifyController(ns));
+    CHECK(looksLikeIdentifyController(sampleIdentify()));
+}
+
+TEST_CASE("nvme identify controller: plausibility of the string fields") {
+    Bytes nulPadded = sampleIdentify();
+    for (std::size_t i = 24 + 19; i < 64; ++i) nulPadded[i] = 0;  // "Samsung SSD 980 1TB" then NULs
+    CHECK(looksLikeIdentifyController(nulPadded));
+    Bytes blankModel = sampleIdentify();
+    for (std::size_t i = 24; i < 64; ++i) blankModel[i] = ' ';
+    CHECK(!looksLikeIdentifyController(blankModel));
+    Bytes textAfterNul = sampleIdentify();
+    textAfterNul[30] = 0;  // "Samsun\0SSD..."
+    CHECK(!looksLikeIdentifyController(textAfterNul));
+    Bytes binarySerial = sampleIdentify();
+    binarySerial[5] = 0x90;
+    CHECK(!looksLikeIdentifyController(binarySerial));
+    CHECK(!looksLikeIdentifyController(Bytes(4096, 0)));
+    const Bytes full = sampleIdentify();
+    CHECK(!looksLikeIdentifyController(std::span<const std::uint8_t>(full.data(), 100)));
+}
