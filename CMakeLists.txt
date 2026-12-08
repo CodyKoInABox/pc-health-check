@@ -194,3 +194,6 @@ include(cmake/network.cmake)
 
 # Uptime and lifetime collector (see cmake/lifetime.cmake).
 include(cmake/lifetime.cmake)
+
+# Overview page model (see cmake/dashboard.cmake).
+include(cmake/dashboard.cmake)
