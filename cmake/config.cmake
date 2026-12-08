@@ -5,10 +5,12 @@ target_sources(pchc_core PRIVATE
     src/core/config/config_report.cpp
     src/core/config/display.cpp
     src/core/config/labels.cpp
-    src/core/config/startup.cpp)
+    src/core/config/startup.cpp
+    src/core/rules/config.cpp)
 
 if(TARGET pchc_core_tests)
     target_sources(pchc_core_tests PRIVATE
         tests/config_report_tests.cpp
+        tests/config_rules_tests.cpp
         tests/config_startup_tests.cpp)
 endif()
