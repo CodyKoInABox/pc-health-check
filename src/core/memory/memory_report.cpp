@@ -6,6 +6,7 @@
 #include "core/format.h"
 #include "core/memory/channels.h"
 #include "core/memory/diagnostics.h"
+#include "core/memory/part_number.h"
 #include "core/rules/facts.h"
 #include "core/rules/thresholds.h"
 
@@ -84,6 +85,35 @@ Component moduleComponent(const SmbiosMemoryDevice& d, std::size_t index) {
     return c;
 }
 
+// [heuristic] Every module's part number names a faster kit speed than the one it runs at: the
+// XMP / EXPO profile is probably off. SMBIOS only reports the JEDEC speed, so the part number is
+// the only evidence, and the verdict stays at possible.
+void addKitSpeed(const std::vector<SmbiosMemoryDevice>& populated, MemoryReport& out) {
+    if (populated.empty()) return;
+    std::uint32_t kit = 0, running = 0;
+    std::vector<Evidence> ev;
+    for (const auto& d : populated) {
+        const auto speed = d.partNumber ? kitSpeedFromPartNumber(*d.partNumber) : std::nullopt;
+        if (!speed || !d.configuredSpeedMTs || *d.configuredSpeedMTs == 0) return;  // Every module must tell.
+        kit = kit == 0 ? *speed : std::min(kit, *speed);
+        running = std::max(running, static_cast<std::uint32_t>(*d.configuredSpeedMTs));
+        ev.push_back({kSmbios17, d.deviceLocator.value_or(L"?") + L": part number " + *d.partNumber + L" (" + std::to_wstring(*speed) +
+                                     L" MT/s kit), running at " + std::to_wstring(*d.configuredSpeedMTs) + L" MT/s"});
+    }
+    if (kit <= running) return;
+    const std::wstring kitText = std::to_wstring(kit) + L" MT/s", runText = std::to_wstring(running) + L" MT/s";
+    out.findings.push_back(finding(
+        L"memory.xmp-speed", Status::Possible, TagSet{Tag::Bottleneck, Tag::Misconfiguration}, L"Memory speed",
+        L"Memory runs at " + runText + L"; its part number is a " + kitText + L" kit (XMP / EXPO probably off)",
+        L"The modules' part number is the maker's name for a " + kitText + L" kit, but they run at " + runText +
+            L", the standard (JEDEC) speed they also report to the firmware. Kits only reach their advertised speed when the "
+            L"XMP / EXPO profile is enabled in the BIOS, so it is probably off. This is read from the part number, so it is "
+            L"likely, not certain; the processor or motherboard may also not support the faster speed.",
+        std::move(ev),
+        L"If you want the extra speed, enable XMP (Intel) or EXPO / DOCP (AMD) in the BIOS. It sets the kit's own speed, "
+        L"timings and voltage; this tool never changes it."));
+}
+
 void addModulesAndLayout(const MemoryRaw& raw, MemoryReport& out) {
     Component layout{L"memory/layout", Category::Memory, L"Memory layout", {}};
     if (!raw.smbios) {
@@ -145,6 +175,8 @@ void addModulesAndLayout(const MemoryRaw& raw, MemoryReport& out) {
                                            std::move(ev)));
         }
     }
+
+    addKitSpeed(populated, out);
 
     // Mixed modules work, but often at the slowest common speed and sometimes less stably.
     if (populated.size() >= 2) {

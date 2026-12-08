@@ -10,6 +10,7 @@ collector does not repeat them:
 | Check | Owner | Rule / finding |
 |---|---|---|
 | RAM below its rated speed (XMP / EXPO off) | system overview facts | `memory.speed-below-rated` |
+| RAM below its kit's part-number speed (XMP / EXPO off) | memory collector | `memory.xmp-speed` |
 | Single-channel memory with free slots, mixed modules | memory collector | `memory.channels`, `memory.mixed-modules` |
 | No page file; fixed page file far smaller than RAM | memory collector | `memory.no-pagefile`, `memory.pagefile-small` |
 | Commit near its limit | memory collector | `memory.commit-peak` |

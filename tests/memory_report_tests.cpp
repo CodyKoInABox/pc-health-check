@@ -211,3 +211,26 @@ TEST_CASE("memory report: every property the report emits has a display label") 
                 if (!labelled) std::wprintf(L"    unlabelled key: %ls\n", p.key.c_str());
             }
 }
+
+TEST_CASE("memory report: a kit running below the speed in its part number is a possible XMP setting") {
+    // Real PC: four Kingston HyperX KHX2933C15D4/8GX at 2400 MT/s (SMBIOS rated and configured both 2400).
+    MemoryRaw raw = desktop();
+    for (auto& d : raw.smbios->devices) {
+        if (!d.populated.value_or(false)) continue;
+        d.partNumber = L"KHX2933C15D4/8GX";
+        d.speedMTs = 2400;
+        d.configuredSpeedMTs = 2400;
+    }
+    const MemoryReport r = buildMemoryReport(raw);
+    const Finding* f = findingFor(r.findings, L"memory.xmp-speed");
+    CHECK(f && f->status == Status::Possible && f->tags.has(Tag::Misconfiguration) && f->evidence.size() == 2);
+    if (f) CHECK(f->title == L"Memory runs at 2400 MT/s; its part number is a 2933 MT/s kit (XMP / EXPO probably off)");
+
+    MemoryRaw atSpeed = raw;
+    for (auto& d : atSpeed.smbios->devices) d.configuredSpeedMTs = 2933;
+    CHECK(!findingFor(buildMemoryReport(atSpeed).findings, L"memory.xmp-speed"));
+
+    MemoryRaw unknownPart = raw;
+    unknownPart.smbios->devices[1].partNumber = L"9905702-017.A00G";  // One module that does not tell: no claim.
+    CHECK(!findingFor(buildMemoryReport(unknownPart).findings, L"memory.xmp-speed"));
+}

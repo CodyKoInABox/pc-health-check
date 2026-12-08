@@ -37,6 +37,11 @@ them, so those rules run once.
   Both cases are Unavailable with the reason. Single-channel operation with free slots is a
   *possible* bottleneck. Other layouts are Info.
 - **Mixed modules** (`memory.mixed-modules`, Info): different part numbers, sizes or rated speeds.
+- **Kit speed** (`memory.xmp-speed`, Possible, bottleneck and misconfiguration): every populated
+  module's part number names a kit speed (Kingston HyperX/FURY, G.Skill, Corsair, Crucial
+  Ballistix and TeamGroup schemes, `core/memory/part_number.h`) above the speed it runs at. SMBIOS
+  only reports the JEDEC speed, so this is how an XMP / EXPO profile that is off shows up. It is
+  read from a name, hence a heuristic; one module that cannot be decoded means no claim.
 - **Commit peak** (`memory.commit-peak`, Possible): a peak of 90 % or more of the commit limit
   since startup. This is the same heuristic threshold as `memory.commit` (`kCommitPctPossible`).
 - **No page file** (`memory.no-pagefile`, Possible, misconfiguration): the commit limit then
