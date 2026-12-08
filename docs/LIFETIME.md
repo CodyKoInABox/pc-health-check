@@ -59,7 +59,7 @@ Events read (System log, whole retention window, no message rendering):
 | 12 "The operating system started" | Microsoft-Windows-Kernel-General | Start (full boot) |
 | 27 "The boot type was 0xN" | Microsoft-Windows-Kernel-Boot | Start; `BootType` 0 = full boot, 1 = Fast Startup, 2 = resume from hibernation |
 | 107 "The system has resumed from sleep" | Microsoft-Windows-Kernel-Power | Start (resume) |
-| 1 "The system has returned from a low power state" | Microsoft-Windows-Power-Troubleshooter | Start (resume) |
+| 1 "The system has returned from a low power state" | Microsoft-Windows-Power-Troubleshooter | Start (resume); its `SleepTime` field also gives a Stop at the moment the PC went to sleep |
 | 6005 "The Event log service was started" | EventLog | Start (full boot) |
 | 13 "The operating system is shutting down" | Microsoft-Windows-Kernel-General | Stop |
 | 42 "The system is entering sleep" | Microsoft-Windows-Kernel-Power | Stop (sleep, hibernation, Fast Startup shutdown) |
@@ -78,8 +78,9 @@ How the timeline is built (`buildPowerHistory`, unit-tested):
    **full start**; otherwise (107, Troubleshooter 1, BootType 2) a **resume**.
 3. A session runs from a start to the next stop. Time between a stop and the next start (sleep,
    hibernation, switched off) is not counted, so totals are **awake time**.
-4. A start that follows a start with no stop in between means the earlier session ended in a
-   crash, reset or power loss: its end is unknown, so it is counted in
+4. A start that follows a start with no stop in between means the earlier session ended without
+   a recorded end (a crash, reset or power loss, or a sleep Windows did not log as Kernel-Power
+   42; the wake event's `SleepTime` closes most of those): its end is unknown, so it is counted in
    `lifetime.unknown_end_sessions` and its time is left out. Totals are therefore a **minimum**.
 5. If the log begins in the middle of a session (the first marker is a stop), that session is
    counted from the oldest record of the log: the log only records while Windows is running.
