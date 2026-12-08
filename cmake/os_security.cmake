@@ -19,5 +19,7 @@ endif()
 
 if(TARGET pchc_platform)
     target_sources(pchc_platform PRIVATE
-        src/platform/os_state.cpp)
+        src/platform/os_state.cpp
+        src/platform/security_com.cpp)
+    target_link_libraries(pchc_platform PUBLIC shell32)
 endif()
