@@ -88,6 +88,31 @@ inline constexpr const wchar_t* kBatteryFullMwh = L"battery.full_charge_capacity
 inline constexpr const wchar_t* kGpuPcieWidth = L"gpu.pcie_link_width";
 inline constexpr const wchar_t* kGpuPcieMaxWidth = L"gpu.pcie_max_link_width";
 
+// --- Devices and drivers (Component ids "devices/<hash>", one per present device) -------------
+// The class is Windows' device setup class name ("Net", "Display", "USB", "HDC", ...).
+inline constexpr const wchar_t* kDeviceClass = L"device.class";  // text
+inline constexpr const wchar_t* kDeviceBus = L"device.bus";      // text: PCI, USB, ACPI, ...
+// Device Manager problem code from CM_Get_DevNode_Status; 0 = none. Codes: devices/problem_codes.h.
+inline constexpr const wchar_t* kDeviceProblemCode = L"device.problem_code";  // int
+// Whole days since the driver's INF date; written only for drivers not published by
+// Microsoft (inbox drivers carry the date of the Windows build, not of a vendor release).
+inline constexpr const wchar_t* kDriverAgeDays = L"driver.age_days";  // int
+inline constexpr const wchar_t* kDriverSigned = L"driver.signed";     // bool, as Windows reports it
+// Network adapters (physical only; written on the adapter's device component).
+inline constexpr const wchar_t* kNetWired = L"net.wired";                    // bool: Ethernet (802.3)
+inline constexpr const wchar_t* kNetConnected = L"net.connected";            // bool: link is up
+inline constexpr const wchar_t* kNetLinkSpeedMbps = L"net.link_speed_mbps";  // int, negotiated
+// Fastest speed the adapter driver offers (from its speed/duplex setting list). Written for
+// connected wired adapters only; unavailable when the driver does not list its speeds.
+inline constexpr const wchar_t* kNetMaxSpeedMbps = L"net.max_speed_mbps";
+inline constexpr const wchar_t* kNetDuplex = L"net.duplex";  // text: Full, Half, Unknown
+// True when the adapter's speed/duplex setting is fixed instead of automatic.
+inline constexpr const wchar_t* kNetSpeedForced = L"net.speed_forced";
+// Roll-up (Component id "devices/summary").
+inline constexpr const wchar_t* kDevicesTotal = L"devices.total";                          // int
+inline constexpr const wchar_t* kDevicesProblemCount = L"devices.problem_count";           // int, codes that are not info
+inline constexpr const wchar_t* kDevicesSignatureCheck = L"devices.signature_check";       // text, or unavailable + reason
+
 // --- OS integrity, security, configuration -----------------------------------------------
 inline constexpr const wchar_t* kOsPendingReboot = L"os.pending_reboot";  // bool
 inline constexpr const wchar_t* kOsComponentStoreCorrupt = L"os.component_store_corrupt";  // bool
