@@ -29,7 +29,10 @@ void populateDevicesList(HWND list, const Report& report) {
 }
 
 std::wstring describeDevicesRow(const Report& report, LPARAM param) {
-    if (param < 0 || static_cast<std::size_t>(param) >= report.components.size()) return devicesDetailsHint();
+    if (param < 0 || static_cast<std::size_t>(param) >= report.components.size()) {
+        const std::wstring summary = devices::summaryText(report);
+        return summary.empty() ? std::wstring(devicesDetailsHint()) : summary + L"\r\n\r\n" + devicesDetailsHint();
+    }
     return devices::describeDevice(report.components[static_cast<std::size_t>(param)]);
 }
 

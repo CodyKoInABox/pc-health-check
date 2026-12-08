@@ -457,7 +457,7 @@ void MainWindow::showTab(int tab) {
     ShowWindow(sections_, tab == kSummary ? SW_SHOW : SW_HIDE);
     ShowWindow(details_, tabHasDetails(tab) ? SW_SHOW : SW_HIDE);
     if (tab == kStability) showDetails(stabilityDetailsHint());
-    else if (tab == kDevices) showDetails(devicesDetailsHint());
+    else if (tab == kDevices) showDetails(report_ ? describeDevicesRow(*report_, -1) : std::wstring(devicesDetailsHint()));
     else if (leavingHintTab) showDetails(kDetailsHint);
     TabCtrl_SetCurSel(tabs_, tab);
     layout();
@@ -767,7 +767,7 @@ bool MainWindow::tabHasDetails(int tab) {
 // everything else goes by category.
 MainWindow::Tab MainWindow::tabFor(const Component& c) {
     if (overview::isOverviewComponent(c.id)) return kSystem;
-    if (devices::isDeviceComponent(c)) return kDevices;
+    if (devices::isDevicesTabComponent(c)) return kDevices;
     if (power::isPowerComponent(c)) return kPower;
     if (std::wstring_view(c.id).substr(0, cpu::kCpuIdPrefix.size()) == cpu::kCpuIdPrefix) return kProcessor;
     if (std::wstring_view(c.id).substr(0, memory::kMemoryIdPrefix.size()) == memory::kMemoryIdPrefix) return kMemory;
@@ -803,7 +803,7 @@ void MainWindow::populate(const Report& report) {
     for (const Component& c : report.components) {
         const Tab tab = tabFor(c);
         if (tab == kStability) continue;  // The Stability tab has its own event view.
-        if (tab == kDevices) continue;    // So does the Devices tab (grouped, with details).
+        if (tab == kDevices) continue;    // So does the Devices tab (grouped, with details, and its roll-up).
         for (const Property& p : c.properties) {
             std::wstring value = formatValue(p.value);
             if (const auto* u = std::get_if<Unavailable>(&p.value); u && !u->reason.empty())
