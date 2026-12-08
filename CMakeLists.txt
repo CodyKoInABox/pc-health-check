@@ -117,3 +117,6 @@ if(WIN32 AND PCHC_BUILD_TOOLS)
         add_test(NAME platform_smoke COMMAND pchc_platform_probe --smoke)
     endif()
 endif()
+
+# System overview collector sources (kept in their own file to keep this one short).
+include(cmake/system_overview.cmake)
