@@ -4,6 +4,15 @@
 
 namespace pchc::exporting {
 
+std::string exportReport(const Report& report, ReportFormat format) {
+    switch (format) {
+        case ReportFormat::Json: return toJson(report);
+        case ReportFormat::Html: return toHtml(report);
+        case ReportFormat::Text: return toText(report);
+    }
+    return {};
+}
+
 std::vector<std::size_t> findingsBySeverity(const Report& report) {
     std::vector<std::size_t> order(report.findings.size());
     for (std::size_t i = 0; i < order.size(); ++i) order[i] = i;

@@ -18,9 +18,13 @@
 
 namespace pchc::exporting {
 
+enum class ReportFormat { Json, Html, Text };
+
 std::string toJson(const Report& report);
 std::string toHtml(const Report& report);
 std::string toText(const Report& report);
+
+std::string exportReport(const Report& report, ReportFormat format);
 
 // The one-sentence answer at the top of the HTML and text reports. Derived only from the
 // findings and collector runs; it never calls a machine healthy when nothing was verified.

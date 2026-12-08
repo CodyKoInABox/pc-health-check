@@ -47,3 +47,10 @@ TEST_CASE("verdict mentions checks that did not complete") {
     CHECK(v.severity == Status::Confirmed);
     CHECK(v.note.find("2 checks did not complete") != std::string::npos);
 }
+
+TEST_CASE("exportReport dispatches to the matching serializer") {
+    const Report r = test::makeSampleReport();
+    CHECK(exportReport(r, ReportFormat::Json) == toJson(r));
+    CHECK(exportReport(r, ReportFormat::Html) == toHtml(r));
+    CHECK(exportReport(r, ReportFormat::Text) == toText(r));
+}
