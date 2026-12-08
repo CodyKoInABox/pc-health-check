@@ -23,3 +23,7 @@ if(TARGET pchc_platform)
         src/platform/security_com.cpp)
     target_link_libraries(pchc_platform PUBLIC shell32)
 endif()
+
+if(TARGET pc-health-check)
+    target_sources(pc-health-check PRIVATE src/collectors/os_security_collector.cpp)
+endif()
