@@ -2,6 +2,8 @@
 #include "rules_test_support.h"
 #include "test_support.h"
 
+#include <optional>
+
 using namespace pchc;
 using namespace pchc::rules;
 using namespace pchc::test;
@@ -12,6 +14,13 @@ std::vector<Finding> evaluate(Component c) {
     std::vector<Finding> out;
     evaluateStorage(reportOf({std::move(c)}), out);
     return out;
+}
+
+// For helpers that evaluate and look up in one go: returns a copy, because the findings vector
+// is a temporary that is gone once the helper returns (a pointer into it would dangle).
+std::optional<Finding> findOwned(const std::vector<Finding>& findings, const wchar_t* ruleId) {
+    const Finding* f = find(findings, ruleId);
+    return f ? std::optional<Finding>(*f) : std::nullopt;
 }
 
 Component nvme(std::initializer_list<Kv> facts) {
@@ -63,7 +72,7 @@ TEST_CASE("storage: NVMe critical warning bits are named and confirmed") {
 
 TEST_CASE("storage: NVMe percentage used thresholds") {
     const auto at = [](double v) {
-        return find(evaluate(nvme({{fact::kNvmePercentageUsed, d(v)}})), L"storage.nvme.percentage-used");
+        return findOwned(evaluate(nvme({{fact::kNvmePercentageUsed, d(v)}})), L"storage.nvme.percentage-used");
     };
     CHECK(at(3)->status == Status::Ok);
     CHECK(at(79)->status == Status::Ok);
@@ -76,7 +85,7 @@ TEST_CASE("storage: NVMe percentage used thresholds") {
 
 TEST_CASE("storage: NVMe spare at or below the threshold is confirmed") {
     const auto at = [](double spare) {
-        return find(evaluate(nvme({{fact::kNvmeAvailableSparePct, d(spare)}, {fact::kNvmeSpareThresholdPct, d(10)}})),
+        return findOwned(evaluate(nvme({{fact::kNvmeAvailableSparePct, d(spare)}, {fact::kNvmeSpareThresholdPct, d(10)}})),
                     L"storage.nvme.available-spare");
     };
     CHECK(at(100)->status == Status::Ok);
@@ -135,7 +144,7 @@ TEST_CASE("storage: SATA SSD life uses the NVMe early warning, counted down") {
 
 TEST_CASE("storage: temperature uses the drive's own limits first") {
     const auto at = [](double v) {
-        return find(evaluate(nvme({{fact::kDiskTemperatureC, d(v)},
+        return findOwned(evaluate(nvme({{fact::kDiskTemperatureC, d(v)},
                                    {fact::kNvmeWarningTempC, d(75)},
                                    {fact::kNvmeCriticalTempC, d(80)}})),
                     L"storage.temperature");
@@ -147,7 +156,7 @@ TEST_CASE("storage: temperature uses the drive's own limits first") {
 
 TEST_CASE("storage: temperature falls back to vendor limits by media type") {
     const auto at = [](const wchar_t* media, double v) {
-        return find(evaluate(component(Category::Storage, L"D", {{fact::kDiskTemperatureC, d(v)}, {fact::kDiskMediaType, t(media)}})),
+        return findOwned(evaluate(component(Category::Storage, L"D", {{fact::kDiskTemperatureC, d(v)}, {fact::kDiskMediaType, t(media)}})),
                     L"storage.temperature");
     };
     CHECK(at(L"HDD", 59)->status == Status::Ok);
@@ -163,7 +172,7 @@ TEST_CASE("storage: temperature without any known limit is information, not a ve
 
 TEST_CASE("storage: volume free space thresholds") {
     const auto at = [](double pct, double bytes) {
-        return find(evaluate(component(Category::Storage, L"C:", {{fact::kVolumeFreePct, d(pct)}, {fact::kVolumeFreeBytes, d(bytes)}})),
+        return findOwned(evaluate(component(Category::Storage, L"C:", {{fact::kVolumeFreePct, d(pct)}, {fact::kVolumeFreeBytes, d(bytes)}})),
                     L"storage.volume.free-space");
     };
     constexpr double GiB = 1024.0 * 1024 * 1024;
