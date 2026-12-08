@@ -72,6 +72,8 @@ TEST_CASE("html: confirmed, possible and unavailable sections stay separate and 
     CHECK(indexOf(h, "Reallocated sectors: 24") > c && indexOf(h, "Reallocated sectors: 24") < p);
     CHECK(indexOf(h, "CPU temperature could not be read") > u && indexOf(h, "CPU temperature could not be read") < o);
     CHECK(contains(h, "Confirmed problems <span class=\"n\">(1)</span>"));
+    CHECK(contains(h, "Could not verify <span class=\"n\">(1)</span>"));  // Same term as the Summary tab.
+    CHECK(contains(h, "<a href=\"#unavailable\">Could not verify</a>"));
 }
 
 TEST_CASE("html: unavailable values show the reason and are styled as unavailable") {

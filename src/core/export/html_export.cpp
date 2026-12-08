@@ -186,7 +186,7 @@ std::string toHtml(const Report& r) {
     h.raw("<tr><th>Tool version</th><td>").text(r.toolVersion).raw(" (report schema ").num(Report::kSchemaVersion).raw(")</td></tr>\n");
     h.raw("</tbody></table>\n");
     h.raw("<p class=\"nav\"><a href=\"#summary\">Summary</a><a href=\"#confirmed\">Problems</a>"
-          "<a href=\"#possible\">Possible problems</a><a href=\"#unavailable\">Not verified</a>"
+          "<a href=\"#possible\">Possible problems</a><a href=\"#unavailable\">Could not verify</a>"
           "<a href=\"#ok\">OK</a><a href=\"#details\">Details</a><a href=\"#checks\">Checks that ran</a></p>\n");
 
     const Verdict verdict = makeVerdict(r);
@@ -218,7 +218,7 @@ std::string toHtml(const Report& r) {
     findingSection(h, r, order, "confirmed", L"Confirmed problems", Status::Confirmed, false,
                    "None. (This does not mean everything was checked; see the overview above.)");
     findingSection(h, r, order, "possible", L"Possible problems", Status::Possible, false, "None.");
-    findingSection(h, r, order, "unavailable", L"Could not be verified", Status::Unavailable, false, "None.");
+    findingSection(h, r, order, "unavailable", L"Could not verify", Status::Unavailable, false, "None.");
     findingSection(h, r, order, "ok", L"OK and informational", Status::Ok, true, "None.");
 
     h.raw("<h2 id=\"details\">Details</h2>\n");
