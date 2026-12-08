@@ -62,6 +62,7 @@ if(WIN32)
         src/platform/dll.cpp
         src/platform/firmware.cpp
         src/platform/registry.cpp
+        src/platform/storage.cpp
         src/platform/win_error.cpp
         src/platform/wmi.cpp)
     target_include_directories(pchc_platform PUBLIC src)
