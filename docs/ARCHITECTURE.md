@@ -60,14 +60,21 @@ src/
     rules/           facts -> findings (pure functions, unit tested)
     export/          JSON (schema-versioned), HTML (self-contained), text
     compare.*        diff two JSON reports
-  platform/        thin RAII wrappers: handles, COM/WMI, registry, SetupAPI,
-                   event log, firmware tables, PDH, dynamic DLL loading
+    result.h         Result<T>: a value or the reason it is unavailable
+    text.*           UTF-8/UTF-16, hex, parsing helpers
+    smbios.*         SMBIOS table parser + typed views (pure, tested on blobs)
+    registry_data.*  REG_* payload decoding
+    cim.*            CIM datetime, WBEM error text
+  platform/        thin RAII wrappers (see docs/PLATFORM.md): handles, COM, WMI,
+                   registry, firmware tables, error text, System32-only DLL loading;
+                   SetupAPI, event log and PDH join in the collector PRs
   collectors/      one folder per source family (system, cpu, memory, storage,
                    gpu, battery, events, devices, os, security, config, active/)
   ui/              Win32 windows: main window, tabs, list views, dialogs
   app/             wWinMain, manifest, resources, elevation relaunch
 tests/             host unit tests (+ fixtures: captured SMART pages, event XML)
-docs/              architecture, building, rule catalogue
+docs/              architecture, platform helpers, building, rule catalogue
+tools/             developer tools (platform probe + Windows smoke test)
 .github/workflows/ CI workflow: MSVC build + tests, mingw cross build
 ```
 
@@ -227,8 +234,8 @@ Each PR is one concern, builds on both toolchains and keeps host tests green.
    status bar, worker thread + `runDiagnosis` runner (with tests), admin detection and
    *Restart as Administrator*.
 3. **Report exporters**: JSON (schema v1) + HTML + text, File → Save; golden-file tests.
-4. **Platform layer**: RAII handles, COM/WMI client, registry, firmware tables (SMBIOS
-   parser + tests), error formatting, dynamic DLL loader.
+4. **Platform layer** (done, see `docs/PLATFORM.md`): RAII handles, COM/WMI client,
+   registry, firmware tables (SMBIOS parser + tests), error formatting, dynamic DLL loader.
 5. **System overview collector**: OS/build/edition/uptime, board/BIOS/age, firmware mode.
 6. **Rules engine + Summary tab**: category overview, details pane, `docs/RULES.md`.
 7. **CPU collector**: CPUID/topology/clocks, power plan, throttling counters, ACPI zones.

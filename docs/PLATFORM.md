@@ -1,0 +1,61 @@
+# Platform helpers
+
+The layer collectors build on. It turns Windows interfaces into the model's honest values:
+a measurement, or **unavailable plus a reason**. Nothing in it throws across a module
+boundary, and nothing in it changes the PC.
+
+## Conventions
+
+- **`Result<T>`** (`core/result.h`) is the only error channel. `ok()` gives `value()`;
+  otherwise `error()` is a plain-language reason that goes straight into
+  `Unavailable{reason}` or a finding's evidence. There is no throwing accessor.
+- **Pure parsing, thin I/O.** Every format is decoded by portable code in `src/core`
+  (unit-tested on Linux, under ASan/UBSan, with synthetic blobs). The Windows wrappers in
+  `src/platform` only fetch bytes. A new data source follows the same split.
+- **Unknown stays unknown.** A raw value that is the spec's "unknown" marker becomes
+  `nullopt` or `Unavailable`, never `0`, `""` or a default.
+- **Read-only.** The registry wrapper opens `KEY_READ` only and has no write API. The WMI
+  wrapper only runs `SELECT` queries. Firmware tables are read through the OS.
+- **System32 only** for run-time loaded DLLs.
+
+## Pieces
+
+| Header | Purpose | Notes |
+|---|---|---|
+| `core/text.h` | UTF-8/UTF-16LE conversion, hex, trim, join, overflow-checked parsing | Malformed UTF-8 becomes U+FFFD |
+| `core/smbios.h` | SMBIOS parser + typed views (BIOS, system, board, chassis, CPU, memory array/device) | Bounds-checked; `truncated` + `parseNote`; fields present only if the structure is long enough |
+| `core/registry_data.h` | REG_* payload decoding | QWORD above INT64_MAX stays exact text; size mismatches fail |
+| `core/cim.h` | CIM datetime to UTC ms, WBEM error text | Intervals and wildcards are rejected, not guessed |
+| `platform/handle.h` | `UniqueHandle`, `UniqueRegKey` | Move-only RAII |
+| `platform/com.h` | `ComApartment` (MTA), `ComPtr`, `Bstr`, `Variant` | One `ComApartment` per thread that uses COM |
+| `platform/win_error.h` | `win32ErrorMessage`, `hresultMessage` | Message plus numeric code |
+| `platform/dll.h` | `DynamicLibrary::loadSystem` | Bare file names, System32 search only |
+| `platform/registry.h` | `RegKey` read-only registry | 64-bit view by default; enumerates keys and values |
+| `platform/firmware.h` | `readFirmwareTable`, `enumFirmwareTables`, `readSmbios`, `firmwareType` | No driver, no admin rights |
+| `platform/wmi.h` | `WmiConnection::connect/query` over raw COM | Per-row timeout and row cap; NULL becomes `Unavailable` |
+
+## Example
+
+```cpp
+ComApartment com;                          // once per thread using COM
+auto wmi = WmiConnection::connect();
+if (!wmi) return unavailable(wmi.error());
+auto rows = wmi->query(L"SELECT Model, Size FROM Win32_DiskDrive");
+if (!rows) return unavailable(rows.error());
+for (const WmiRow& row : rows->rows) {
+    const Value* model = row.find(L"Model");   // Value, possibly Unavailable{"provider returned no value"}
+    ...
+}
+
+auto smbios = readSmbios();                // SMBIOS memory modules, fully typed
+if (smbios) for (const auto& dimm : memoryDevices(*smbios)) { /* dimm.speedMTs, dimm.populated ... */ }
+```
+
+## Testing
+
+- Portable parsers: `ctest --preset host-tests` (also run with `-fsanitize=address,undefined`
+  during development).
+- Windows wrappers: `pchc_platform_probe --smoke` (built with `-DPCHC_BUILD_TOOLS=ON`; the
+  `msvc` preset registers it with `ctest`, so CI runs it on a real Windows runner). It also
+  runs under Wine. `pchc_platform_probe` with no arguments prints what the helpers read on
+  the current machine, and `--wmi "<WQL>"` / `--reg <key> [value]` run ad-hoc reads.
