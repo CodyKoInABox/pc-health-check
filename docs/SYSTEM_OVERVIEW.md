@@ -2,7 +2,7 @@
 
 `system.overview` is the first collector wired into the app. It answers "what machine is this"
 and supplies facts to the rules engine. Everything is read-only, needs no administrator rights,
-and makes no network access. It ran in about the time of a few registry reads.
+and makes no network access.
 
 ## Layout
 
