@@ -785,7 +785,7 @@ void MainWindow::populate(const Report& report) {
             else if (!p.unit.empty())
                 value += L" " + p.unit;
             const std::wstring label = tab == kGpu          ? std::wstring(gpu::propertyLabel(p.key))
-                                       : tab == kOsSecurity ? os::propertyLabel(p.key)
+                                       : tab == kOsSecurity && os::propertyLabel(p.key) != p.key ? os::propertyLabel(p.key)
                                                             : std::wstring(overview::propertyLabel(p.key));
             addRow(lists_[tab], {c.name, label, value, p.source});
         }
