@@ -117,3 +117,21 @@ TEST_CASE("stability: every emitted rule id is in the rule table") {
     }
     CHECK(mine == stabilityRules().size());
 }
+
+TEST_CASE("stability: detail properties of a count become evidence") {
+    const Component c = events({{fact::kEventsBugchecks, i(1)},
+                                {L"events.bugchecks.recent.1", t(L"2026-12-01 10:22 UTC: Stop code 0x9F")},
+                                {L"events.bugchecks.count_90d", i(2)},
+                                {L"events.bugchecksX", t(L"not mine")}});
+    std::vector<Finding> out;
+    evaluateStability(reportOf({c}), out);
+    const Finding* f = find(out, L"stability.bugchecks");
+    CHECK(f != nullptr);
+    bool recent = false, count = false, foreign = false;
+    for (const Evidence& e : f->evidence) {
+        recent |= e.detail == L"2026-12-01 10:22 UTC: Stop code 0x9F";
+        count |= e.detail == L"events.bugchecks.count_90d = 2";
+        foreign |= e.detail == L"not mine";
+    }
+    CHECK(recent && count && !foreign);
+}

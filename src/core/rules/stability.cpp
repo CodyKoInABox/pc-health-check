@@ -32,6 +32,17 @@ std::wstring windowText(const Facts& f) {
     return days.present() ? L"in the last " + num(days.value) + L" days" : std::wstring(L"in the scanned period");
 }
 
+// Properties "<key>.<anything>" (90-day count, first/last seen, recent records) that the
+// collector attaches to a count, shown as evidence so each number can be traced to events.
+void appendDetailEvidence(const Component& c, std::wstring_view key, std::vector<Evidence>& out) {
+    for (const Property& p : c.properties) {
+        if (p.key.size() <= key.size() + 1 || p.key.compare(0, key.size(), key) != 0 || p.key[key.size()] != L'.')
+            continue;
+        if (const auto* text = std::get_if<std::wstring>(&p.value)) out.push_back({p.source, *text});
+        else if (isAvailable(p.value)) out.push_back({p.source, p.key + L" = " + formatValue(p.value)});
+    }
+}
+
 struct CountRule {
     std::wstring_view id;
     const wchar_t* key;
@@ -47,6 +58,7 @@ void countRule(const CountRule& r, const Component& c, const Facts& f, std::vect
     if (noteUnavailable(n, rule(r.id), c, r.what, out) || !n.present()) return;
     FindingParts p;
     p.evidence = evidenceFrom({n.property, f.number(fact::kEventsWindowDays).property});
+    appendDetailEvidence(c, r.key, p.evidence);
     const std::wstring when = windowText(f);
     if (n.value >= r.confirmedAt) {
         p.status = Status::Confirmed;
