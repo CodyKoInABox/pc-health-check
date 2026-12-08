@@ -18,3 +18,7 @@ if(TARGET pchc_platform)
     target_sources(pchc_platform PRIVATE src/platform/devices.cpp)
     target_link_libraries(pchc_platform PUBLIC setupapi cfgmgr32)
 endif()
+
+if(TARGET pc-health-check)
+    target_sources(pc-health-check PRIVATE src/collectors/devices_collector.cpp)
+endif()
