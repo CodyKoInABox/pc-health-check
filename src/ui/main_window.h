@@ -1,5 +1,5 @@
-// Main window: classic menu, tab control with dense list views, Start/Cancel buttons,
-// segmented progress bar and status bar. Owns the diagnosis worker thread.
+// Main window: menu, tab control with dense list views, Start/Cancel buttons, progress bar
+// and status bar. Per-monitor DPI aware. Owns the diagnosis worker thread.
 #pragma once
 
 #include <windows.h>
@@ -32,6 +32,9 @@ private:
 
     void createChildren();
     void layout();
+    void applyDpi(int dpi, const RECT* suggested);
+    void updateFonts();
+    void layoutStatusBar();
     void showTab(int tab);
     void onCommand(int id);
     void startDiagnosis();
@@ -53,6 +56,7 @@ private:
     HWND progress_ = nullptr;
     HWND statusBar_ = nullptr;
     HFONT font_ = nullptr;
+    HFONT boldFont_ = nullptr;
     int dpi_ = 96;
     bool elevated_ = false;
 

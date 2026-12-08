@@ -10,6 +10,7 @@
 #include "app/resource_ids.h"
 #include "app/version.h"
 #include "collectors/registry.h"
+#include "platform/dpi.h"
 #include "platform/elevation.h"
 #include "ui/list_view.h"
 
@@ -41,17 +42,6 @@ bool tabShows(int tab, Category c) {
     }
 }
 
-HFONT createUiFont(int dpi) {
-    // Tahoma 8 pt is the Windows 2000/XP dialog font.
-    LOGFONTW lf{};
-    lf.lfHeight = -MulDiv(8, dpi, 72);
-    lf.lfWeight = FW_NORMAL;
-    lf.lfCharSet = DEFAULT_CHARSET;
-    lf.lfQuality = DEFAULT_QUALITY;
-    wcscpy_s(lf.lfFaceName, L"Tahoma");
-    return CreateFontIndirectW(&lf);
-}
-
 HWND createChild(HWND parent, DWORD exStyle, const wchar_t* cls, const wchar_t* text, DWORD style, int id) {
     return CreateWindowExW(exStyle, cls, text, WS_CHILD | WS_VISIBLE | style, 0, 0, 0, 0, parent,
                            reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)), GetModuleHandleW(nullptr), nullptr);
@@ -66,6 +56,7 @@ MainWindow::~MainWindow() {
     cancel_ = true;
     worker_.join();
     if (font_) DeleteObject(font_);
+    if (boldFont_) DeleteObject(boldFont_);
 }
 
 bool MainWindow::create(HINSTANCE instance, int showCmd) {
@@ -80,9 +71,7 @@ bool MainWindow::create(HINSTANCE instance, int showCmd) {
     wc.lpszClassName = kWindowClass;
     if (!RegisterClassExW(&wc)) return false;
 
-    HDC screen = GetDC(nullptr);
-    dpi_ = GetDeviceCaps(screen, LOGPIXELSY);
-    ReleaseDC(nullptr, screen);
+    dpi_ = platform::windowDpi(nullptr);  // Monitor of the first window; corrected after creation.
     elevated_ = platform::isProcessElevated();
 
     std::wstring title = PCHC_PRODUCT_WNAME L" " PCHC_VERSION_WSTRING;
@@ -90,6 +79,13 @@ bool MainWindow::create(HINSTANCE instance, int showCmd) {
     hwnd_ = CreateWindowExW(0, kWindowClass, title.c_str(), WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN, CW_USEDEFAULT,
                             CW_USEDEFAULT, scale(760), scale(560), nullptr, nullptr, instance, this);
     if (!hwnd_) return false;
+    if (const int actual = platform::windowDpi(hwnd_); actual != dpi_) {
+        RECT rc;
+        GetWindowRect(hwnd_, &rc);
+        rc.right = rc.left + MulDiv(rc.right - rc.left, actual, dpi_);
+        rc.bottom = rc.top + MulDiv(rc.bottom - rc.top, actual, dpi_);
+        applyDpi(actual, &rc);
+    }
     ShowWindow(hwnd_, showCmd);
     UpdateWindow(hwnd_);
     return true;
@@ -112,6 +108,7 @@ LRESULT MainWindow::handle(UINT msg, WPARAM wp, LPARAM lp) {
             SendMessageW(statusBar_, WM_SIZE, 0, 0);
             layout();
             return 0;
+        case WM_DPICHANGED: applyDpi(HIWORD(wp), reinterpret_cast<const RECT*>(lp)); return 0;
         case WM_GETMINMAXINFO: {
             auto* mmi = reinterpret_cast<MINMAXINFO*>(lp);
             mmi->ptMinTrackSize = {scale(600), scale(420)};
@@ -139,7 +136,8 @@ LRESULT MainWindow::handle(UINT msg, WPARAM wp, LPARAM lp) {
 }
 
 void MainWindow::createChildren() {
-    font_ = createUiFont(dpi_);
+    font_ = platform::createMessageFont(dpi_);
+    boldFont_ = platform::createMessageFont(dpi_, true);
 
     tabs_ = createChild(hwnd_, 0, WC_TABCONTROLW, L"", WS_CLIPSIBLINGS | WS_TABSTOP, kIdTabs);
     for (int i = 0; i < kTabCount; ++i) {
@@ -175,24 +173,59 @@ void MainWindow::createChildren() {
     cancelButton_ = createChild(hwnd_, 0, WC_BUTTONW, L"&Cancel", WS_TABSTOP | WS_DISABLED, kIdCancel);
     statusBar_ = createChild(hwnd_, 0, STATUSCLASSNAMEW, L"", SBARS_SIZEGRIP, kIdStatus);
 
-    const int parts[] = {scale(430), scale(620), -1};
-    SendMessageW(statusBar_, SB_SETPARTS, 3, reinterpret_cast<LPARAM>(parts));
+    layoutStatusBar();
     SendMessageW(statusBar_, SB_SETTEXTW, 1,
                  reinterpret_cast<LPARAM>(elevated_ ? L"Administrator" : L"Standard user (limited data)"));
     SendMessageW(statusBar_, SB_SETTEXTW, 2, reinterpret_cast<LPARAM>(L"Version " PCHC_VERSION_WSTRING));
     setStatus(L"Ready. Press Start Diagnosis (F5) to begin a read-only check-up.");
 
-    EnumChildWindows(
-        hwnd_,
-        [](HWND child, LPARAM font) -> BOOL {
-            SendMessageW(child, WM_SETFONT, static_cast<WPARAM>(font), FALSE);
-            return TRUE;
-        },
-        reinterpret_cast<LPARAM>(font_));
+    updateFonts();
 
     if (elevated_) EnableMenuItem(GetMenu(hwnd_), IDM_TOOLS_ELEVATE, MF_BYCOMMAND | MF_GRAYED);
     populateSummary(nullptr);
     showTab(kSummary);
+}
+
+void MainWindow::updateFonts() {
+    EnumChildWindows(
+        hwnd_,
+        [](HWND child, LPARAM font) -> BOOL {
+            SendMessageW(child, WM_SETFONT, static_cast<WPARAM>(font), TRUE);
+            return TRUE;
+        },
+        reinterpret_cast<LPARAM>(font_));
+}
+
+void MainWindow::layoutStatusBar() {
+    const int parts[] = {scale(430), scale(620), -1};
+    SendMessageW(statusBar_, SB_SETPARTS, 3, reinterpret_cast<LPARAM>(parts));
+}
+
+// Called when the window moves to a monitor with a different DPI (and once at start-up if
+// the first guess was wrong). `suggested` is the window rectangle Windows proposes.
+void MainWindow::applyDpi(int dpi, const RECT* suggested) {
+    if (dpi <= 0) return;
+    const int oldDpi = dpi_;
+    dpi_ = dpi;
+
+    HFONT oldFont = font_;
+    HFONT oldBold = boldFont_;
+    font_ = platform::createMessageFont(dpi_);
+    boldFont_ = platform::createMessageFont(dpi_, true);
+    updateFonts();
+    if (oldFont) DeleteObject(oldFont);
+    if (oldBold) DeleteObject(oldBold);
+
+    for (HWND list : lists_) {
+        HWND header = ListView_GetHeader(list);
+        for (int i = 0, n = Header_GetItemCount(header); i < n; ++i)
+            ListView_SetColumnWidth(list, i, MulDiv(ListView_GetColumnWidth(list, i), dpi_, oldDpi));
+    }
+    layoutStatusBar();
+    if (suggested)
+        SetWindowPos(hwnd_, nullptr, suggested->left, suggested->top, suggested->right - suggested->left,
+                     suggested->bottom - suggested->top, SWP_NOZORDER | SWP_NOACTIVATE);
+    layout();
 }
 
 void MainWindow::layout() {
