@@ -1,0 +1,7 @@
+BasedOnStyle: Google
+IndentWidth: 4
+ColumnLimit: 110
+AccessModifierOffset: -2
+DerivePointerAlignment: false
+PointerAlignment: Left
+SortIncludes: true

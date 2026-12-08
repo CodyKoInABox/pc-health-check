@@ -1,0 +1,249 @@
+# PC Health Check: Architecture
+
+A portable, single-file Windows program that runs a deep, **read-only** check-up of a PC
+(hardware health, wear, stability history, OS integrity, configuration, bottlenecks) and
+shows it in a deliberately retro Windows 2000/XP utility UI (CPU-Z, Everest/AIDA32,
+CrystalDiskInfo). Reports can be exported and compared later.
+
+Guiding rules, in priority order:
+
+1. **Never invent data.** Every value carries its source. A value we could not read is an
+   explicit `Unavailable{reason}`, never a guess, a default, or a blank.
+2. **Never change the machine.** No settings, repairs, driver installs or registry writes.
+   Heavy tests (benchmarks, stress) are opt-in and labeled.
+3. **Depth with honesty.** Use the deepest *safe* interface available (SMART/NVMe logs,
+   event log, firmware tables, vendor GPU libraries) and say plainly what needed admin
+   rights or a driver we chose not to ship.
+4. **Small, fast, portable.** One exe, no installer, no runtime, no internet, no account.
+
+---
+
+## 1. Stack decision
+
+**Native C++20 + raw Win32 API + Common Controls, built with CMake.** Release builds come
+from MSVC (Visual Studio 2022); the same tree cross-compiles from Linux with mingw-w64.
+
+| Option | Exe / runtime | Classic look | Hardware access | Verdict |
+|---|---|---|---|---|
+| **C++ Win32 (chosen)** | ~0.2–1 MB, static CRT, no runtime | Native: the classic controls *are* the 2000/XP look | Direct: `DeviceIoControl`, SetupAPI, EvtQuery, COM/WMI, firmware tables, `LoadLibrary` of vendor DLLs | Best fit for every constraint |
+| C# WinForms, .NET Framework 4.8 | ~1–3 MB, but depends on the installed framework; P/Invoke for every IOCTL | Good (WinForms wraps the same controls) | Through P/Invoke marshalling; WMI is easy | Faster UI work, but heavier start-up, struct marshalling for SMART/NVMe is error prone, and Defender heuristics flag more often |
+| C# .NET 8 self-contained / NativeAOT | 15–70 MB, or AOT with limited WinForms support | OK | P/Invoke | Too big; WinForms + AOT is not supported |
+| Rust + windows-rs / Delphi / Qt | Fine / fine / 10+ MB | Varies; Qt is not native classic | Good | Rust is viable but slows Win32 UI work; Qt fights the look |
+
+Why it wins: the retro look is *free* and authentic (it is the real control set, not an
+imitation); every deep interface is a C API; the result is a tiny static exe that starts
+instantly; and the user can build it from VS2022 with **Open Folder → CMakePresets** while
+CI/the dev box cross-compile it.
+
+### Toolchains
+
+- **MSVC 2022** (`msvc` preset): canonical release build. Static CRT (`/MT`),
+  `/DEPENDENTLOADFLAG:0x800` so static imports resolve from System32 only.
+- **mingw-w64** (`mingw-release` preset): cross build from Linux, `-static`, stripped.
+  Imports only system DLLs (msvcrt, kernel32, user32, comctl32, uxtheme...).
+- **Host tests** (`host-tests` preset): the portable core (model, rules, exporters) builds
+  with any C++20 compiler and is unit-tested on Linux and Windows.
+
+The portable core must not include `<windows.h>`. That boundary keeps the analysis logic
+testable without Windows and stops OS types from leaking into the model.
+
+---
+
+## 2. Module layout
+
+```
+src/
+  core/            portable C++ (no Windows headers)
+    model.*          Value / Property / Component / Finding / Report
+    collector.h      Collector interface, CollectContext, CollectorOutput
+    runner.*         runs collectors, merges outputs, weighted progress, cancel
+    rules/           facts -> findings (pure functions, unit tested)
+    export/          JSON (schema-versioned), HTML (self-contained), text
+    compare.*        diff two JSON reports
+  platform/        thin RAII wrappers: handles, COM/WMI, registry, SetupAPI,
+                   event log, firmware tables, PDH, dynamic DLL loading
+  collectors/      one folder per source family (system, cpu, memory, storage,
+                   gpu, battery, events, devices, os, security, config, active/)
+  ui/              Win32 windows: main window, tabs, list views, dialogs
+  app/             wWinMain, manifest, resources, elevation relaunch
+tests/             host unit tests (+ fixtures: captured SMART pages, event XML)
+docs/              architecture, building, rule catalogue
+ci/                CI workflow to be installed under .github/workflows by the owner
+```
+
+Data flow:
+
+```
+ collectors (Windows APIs)          core (portable)                         ui / export
+ ------------------------    ------------------------------------    ---------------------
+ storage.smart  ─┐
+ events.system  ─┼─> CollectorOutput ─> runner merge ─> Report ──> rules ──> Findings ──> tabs, overview
+ gpu.nvml       ─┘    (facts + own        (+ CollectorRun per          (pure)              HTML / JSON / text
+                       findings)            collector)                                   compare(old.json)
+```
+
+Collectors may emit findings directly when the judgement is intrinsic to the source
+(e.g. "SMART overall status: FAILED" from the drive itself). Interpretive judgements
+(thresholds, trends, cross-source correlation such as "disk errors in the event log +
+reallocated sectors on the same disk") live in `core/rules` so they are testable on fixtures
+and documented in one place (`docs/RULES.md`).
+
+---
+
+## 3. Data model (`src/core/model.h`)
+
+- `Value = variant<Unavailable{reason}, bool, int64, double, wstring>`: typed so exports
+  and report comparison work numerically; unavailability is a first-class value.
+- `Property {key, value, unit, source}`: `source` names the interface, e.g.
+  `NVMe SMART/Health log (LID 02h)` or `SMBIOS type 17`.
+- `Component {id, category, name, properties}`: a disk, a GPU, the OS install, a battery.
+- `Finding {ruleId, category, status, tags, subject, title, explanation, recommendation, evidence[]}`.
+- `Status`: `Ok`, `Info`, `Unavailable`, `Possible`, `Confirmed`. These separate
+  *confirmed problems*, *possible problems* and *unverified items*, as the brief asks.
+- `Tag` set: `Wear`, `Maintenance`, `Bottleneck`, `Misconfiguration`, `Security`, which
+  answer "what shows wear?" or "what needs maintenance?" without more statuses.
+- `CollectorRun {id, name, outcome, durationMs, message}`: the report always says what
+  ran, what was skipped (and why) and what failed.
+- `Report {schemaVersion, toolVersion, timestamps, elevated, components, findings, runs}`.
+
+**Health overview without fake scores.** Each category shows its worst status and
+counts (`2 problems · 1 possible · 3 not verified`). There is no invented "87/100" number.
+If we add a numeric indicator later, it will be a documented, reproducible function of
+the findings.
+
+---
+
+## 4. Threading and progress
+
+- The UI thread only pumps messages and paints.
+- **Start Diagnosis** launches one worker thread that runs `runDiagnosis(collectors,
+  options, cancelFlag, progressFn)`, a synchronous, testable function.
+- The worker initializes COM (MTA) for WMI and vendor APIs.
+- Progress is coalesced: the worker writes the latest `ProgressUpdate` into a
+  mutex-guarded slot and posts `WM_APP_PROGRESS` only if none is pending. The UI never
+  falls behind, and no heap payloads travel through the message queue.
+- Overall progress is weighted by `CollectorInfo::weight`, and collectors report
+  sub-progress within their own slice.
+- Cancel sets an atomic flag. Collectors poll it between steps. The current collector
+  is recorded as `Cancelled` and the partial report stays usable.
+- Each collector runs inside a try/catch boundary. An exception becomes `Failed` with a
+  message, and the scan continues.
+- Later we may run independent slow collectors in parallel (WMI, event log). The model
+  already allows it, because each collector writes only to its own output.
+
+---
+
+## 5. Elevation
+
+- Manifest: `asInvoker`. The program always starts as a normal user and works with
+  reduced data.
+- Admin rights are detected with `GetTokenInformation(TokenElevation)` and shown in the
+  status bar. **Tools → Restart as Administrator** relaunches through
+  `ShellExecuteEx("runas")` (UAC prompt), and only when the user asks.
+- Collectors declare `Access::{User, PrefersAdmin, RequiresAdmin}`. Without elevation,
+  `RequiresAdmin` collectors are recorded as `Skipped: needs administrator rights`, so
+  the report lists exactly what elevation would add.
+
+Typical admin-only data: ATA SMART / NVMe logs on most systems, the Security event log,
+`MSFT_StorageReliabilityCounter`, DISM CheckHealth, BitLocker status, `Win32_Tpm` details.
+
+---
+
+## 6. Diagnostic sources (planned) and honest limits
+
+| Area | Interfaces (read-only) | Notes |
+|---|---|---|
+| System | `RtlGetVersion`, registry (build/UBR/edition), SMBIOS via `GetSystemFirmwareTable('RSMB')`, `GetTickCount64`, firmware type | No admin |
+| CPU | CPUID, `GetLogicalProcessorInformationEx`, `CallNtPowerInformation`, PDH `Processor Information\% Processor Performance / % Performance Limit`, active power scheme | Throttling evidence from the performance-limit counters |
+| CPU temperature | ACPI `MSAcpi_ThermalZoneTemperature` (labeled *ACPI thermal zone*, **not** die temperature; often absent) | **Die temps need ring-0 MSR access.** WinRing0 is on Microsoft's vulnerable-driver blocklist and is flagged by Defender (CVE-2020-14979). PawnIO is signed but must be *installed*, which breaks "portable, no install". v1 ships **no driver** and reports CPU die temperature as *Unavailable (requires a kernel driver)*. Possible later: read sensors from an already-running HWiNFO/LibreHardwareMonitor shared memory, clearly labeled as an external source. |
+| Memory | `GlobalMemoryStatusEx`, SMBIOS type 16/17 (size, speed, configured speed, part number, slot), commit/pagefile, MemoryDiagnostics-Results events, WHEA memory errors | SPD EEPROM needs SMBus (ring 0): *Unavailable*. Channel config inferred from SMBIOS locators is reported as *possible*. |
+| Storage health | `IOCTL_STORAGE_QUERY_PROPERTY` (device/adapter descriptors, `StorageDeviceTemperatureProperty`, NVMe health log via `StorageAdapterProtocolSpecificProperty`), ATA SMART (`SMART_RCV_DRIVE_DATA` / `IOCTL_ATA_PASS_THROUGH`) attributes + thresholds, SAT passthrough for USB bridges (read-only commands), `MSFT_StorageReliabilityCounter`, `MSFT_PhysicalDisk` health/operational status | Wear %, power-on hours, unsafe shutdowns, media errors, reallocated/pending sectors, temperature history. Unknown vendor attributes are shown raw, never interpreted. |
+| Storage config | Volumes, free space, file system, TRIM (`fsutil`-equivalent query), partition alignment, BitLocker state | |
+| Stability | `EvtQuery`: WHEA-Logger, Kernel-Power 41, BugCheck 1001, unexpected shutdown 6008, disk 7/51/153, Ntfs 55/98, volmgr 161, Display 4101 (TDR), Application Error 1000/1002, WER; minidump index (header parse only); Reliability Monitor (`Win32_ReliabilityRecords`, `Win32_ReliabilityStabilityMetrics`) | Grouped, counted, dated. Recent vs old is separated. |
+| Devices / drivers | SetupAPI + `CM_Get_DevNode_Status` problem codes, driver date/version/signer | Yellow-bang devices with plain explanations |
+| GPU | DXGI adapters (VRAM, driver), `D3DKMT` adapter info; **NVML** (`nvml.dll`, temps, clocks, throttle reasons, PCIe link) / NVAPI; **AMD ADLX/ADL**; Intel via DXGI/IGCL when available | Vendor DLLs `LoadLibrary`'d from System32 only; absent DLL means *Unavailable*. |
+| Battery | `IOCTL_BATTERY_QUERY_INFORMATION` (design vs full-charge capacity, cycle count, chemistry), `IOCTL_BATTERY_QUERY_STATUS` | Wear = 1 − full/design, from the battery's own reports |
+| OS integrity | Pending reboot keys, CBS/DISM CheckHealth (read-only `DismCheckImageHealth` without repair, admin), last CBS.log results, Windows Update history (WUA COM `QueryHistory`), system file signature spot checks | `sfc /verifyonly` takes minutes: offered only as an opt-in *active* check |
+| Security | Defender status (`MSFT_MpComputerStatus`), firewall profiles, Secure Boot, TPM (`Tbsi_GetDeviceInfo`), VBS/HVCI (`Win32_DeviceGuard`), UAC level, BitLocker | Reported, never changed |
+| Configuration / performance | Power plan, startup programs (Run keys, Startup folders, scheduled tasks), services in odd states, pagefile, low disk space, outdated BIOS age, PCIe link width/speed below capability, RAM below rated speed (XMP/EXPO off), adapter errors (`GetIfTable2`) | Bottlenecks are *possible* unless directly measured |
+| Active (opt-in) | Disk sequential/random read (reads existing data; no writes), memory pattern test on free RAM, short CPU load with throttle/temperature watch | Labeled **Active test**, never part of the default scan, cancellable |
+
+---
+
+## 7. UI
+
+- Main window: a classic menu (File, Tools, View, Help), a tab control (Summary, Findings,
+  Hardware, Storage, Stability, OS & Security, Log) with dense report-style list views
+  (grid lines, small status icons: green/yellow/red/grey), a bottom bar with
+  **Start Diagnosis**, Cancel and a classic segmented progress bar, and a status bar
+  (current step · User/Administrator · version).
+- Classic rendering: Common Controls 6 with `SetThemeAppProperties(STAP_ALLOW_NONCLIENT)`
+  draws the client-area controls in the Windows 2000 style inside a normal window frame.
+  A **View → Visual styles** toggle comes later.
+- Font: Tahoma 8 pt (the XP dialog font), scaled for DPI. System-DPI-aware first,
+  per-monitor v2 later in the roadmap.
+- Every finding opens a details pane: explanation, recommendation, evidence with sources.
+
+## 8. Reports
+
+- **JSON** (`schemaVersion`): the full report, for archiving and **comparison** (wear
+  deltas, new event-log errors, capacity loss between runs).
+- **HTML**: one self-contained file with inline CSS in the same retro style, printable.
+- **Text**: for clipboard/forums.
+- Written only to a path the user picks. No telemetry, no network calls.
+
+## 9. Safety guarantees (enforced in review)
+
+- No API calls that write system state: no `Set*` configuration APIs, no registry writes,
+  no service control, no `DISM /RestoreHealth`, no `sfc /scannow`, no driver install.
+- SMART/NVMe: only identify/read-log/read-data commands. Passthrough opcodes are
+  allow-listed in one function with tests.
+- Active tests are a separate collector intensity (`Intensity::Active`). They are only
+  listed in an explicit opt-in dialog and the report marks they ran.
+- Vendor DLLs load only from System32 (`SetDefaultDllDirectories`), so DLL planting
+  cannot hijack the portable exe.
+
+## 10. Build and distribution
+
+- One static x64 exe, `pc-health-check.exe`. **Size budget: under 1.5 MB** for the full
+  feature set (the scaffold is ~20 KB).
+- Windows 10 1607+ and Windows 11 (x64). Windows 7/8.1 are not targeted.
+- Unsigned at first. Signing and a SHA-256 next to each release reduce SmartScreen
+  friction.
+- See `docs/BUILDING.md` for commands and `ci/windows-build.yml.example` for CI.
+
+---
+
+## 11. PR roadmap
+
+Each PR is one concern, builds on both toolchains and keeps host tests green.
+
+1. **Architecture + build scaffold + core model** (this PR): CMake/presets, mingw
+   toolchain, manifest, version resource, model + collector interface, host tests, CI example.
+2. **Retro main window skeleton**: menu, tabs, list views, Start/Cancel, progress bar,
+   status bar, worker thread + `runDiagnosis` runner (with tests), admin detection and
+   *Restart as Administrator*.
+3. **Report exporters**: JSON (schema v1) + HTML + text, File → Save; golden-file tests.
+4. **Platform layer**: RAII handles, COM/WMI client, registry, firmware tables (SMBIOS
+   parser + tests), error formatting, dynamic DLL loader.
+5. **System overview collector**: OS/build/edition/uptime, board/BIOS/age, firmware mode.
+6. **Rules engine + Summary tab**: category overview, details pane, `docs/RULES.md`.
+7. **CPU collector**: CPUID/topology/clocks, power plan, throttling counters, ACPI zones.
+8. **Memory collector**: SMBIOS 17, usage/commit/pagefile, rated vs configured speed.
+9. **Storage I**: enumeration, descriptors, NVMe health log, temperatures, volumes/free
+   space/TRIM.
+10. **Storage II**: ATA SMART attributes/thresholds, USB SAT passthrough,
+    reliability counters.
+11. **Stability**: event-log collector, minidump index, Reliability Monitor.
+12. **Devices & drivers**: SetupAPI problem codes, driver age/signing.
+13. **GPU**: DXGI + NVML/NVAPI + ADLX (optional, dynamically loaded).
+14. **Battery & power**.
+15. **OS integrity & security**: pending reboot, DISM CheckHealth, WU history, Defender,
+    Secure Boot, TPM, BitLocker, VBS.
+16. **Configuration & bottlenecks**: startup items, services, PCIe link, RAM speed,
+    network adapter errors.
+17. **Compare reports**: open a previous JSON, show deltas.
+18. **Opt-in active tests**: disk read benchmark, memory pattern test, CPU load +
+    throttle watch.
+19. **Polish**: status icon set and app icon, per-monitor DPI v2, keyboard navigation,
+    visual-styles toggle, Wine smoke test in CI, release packaging.

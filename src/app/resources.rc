@@ -1,0 +1,35 @@
+#include <winres.h>
+#include "app/version.h"
+
+#ifdef PCHC_RC_EMBED_MANIFEST
+CREATEPROCESS_MANIFEST_RESOURCE_ID RT_MANIFEST "app.manifest"
+#endif
+
+VS_VERSION_INFO VERSIONINFO
+FILEVERSION PCHC_VERSION_MAJOR, PCHC_VERSION_MINOR, PCHC_VERSION_PATCH, 0
+PRODUCTVERSION PCHC_VERSION_MAJOR, PCHC_VERSION_MINOR, PCHC_VERSION_PATCH, 0
+FILEFLAGSMASK VS_FFI_FILEFLAGSMASK
+FILEFLAGS 0
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+FILESUBTYPE VFT2_UNKNOWN
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "CompanyName", "CodyKoInABox"
+            VALUE "FileDescription", "PC Health Check - read-only Windows diagnostics"
+            VALUE "FileVersion", PCHC_VERSION_STRING
+            VALUE "InternalName", "pc-health-check"
+            VALUE "LegalCopyright", "GPL-3.0-or-later"
+            VALUE "OriginalFilename", "pc-health-check.exe"
+            VALUE "ProductName", PCHC_PRODUCT_NAME
+            VALUE "ProductVersion", PCHC_VERSION_STRING
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0409, 1200
+    END
+END

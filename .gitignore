@@ -1,0 +1,8 @@
+# Build trees (CMake presets put everything under build/)
+/build/
+/out/
+# IDEs
+/.vs/
+/.vscode/
+*.user
+CMakeUserPresets.json
