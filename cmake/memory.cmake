@@ -18,3 +18,7 @@ if(TARGET pchc_platform)
     target_sources(pchc_platform PRIVATE src/platform/memory.cpp)
     target_link_libraries(pchc_platform PUBLIC psapi)
 endif()
+
+if(TARGET pc-health-check)
+    target_sources(pc-health-check PRIVATE src/collectors/memory_collector.cpp)
+endif()
