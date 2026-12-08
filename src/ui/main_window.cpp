@@ -28,6 +28,7 @@
 #include "platform/dpi.h"
 #include "platform/elevation.h"
 #include "platform/files.h"
+#include "ui/app_icon.h"
 #include "ui/list_view.h"
 #include "ui/compare_window.h"
 #include "ui/report_save.h"
@@ -101,7 +102,7 @@ bool MainWindow::create(HINSTANCE instance, int showCmd) {
     wc.lpfnWndProc = &MainWindow::wndProc;
     wc.hInstance = instance;
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
-    wc.hIcon = LoadIconW(nullptr, IDI_APPLICATION);
+    ui::setClassIcons(wc, instance);
     wc.hbrBackground = GetSysColorBrush(COLOR_BTNFACE);
     wc.lpszMenuName = MAKEINTRESOURCEW(IDR_MAINMENU);
     wc.lpszClassName = kWindowClass;

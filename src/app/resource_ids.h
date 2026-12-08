@@ -3,6 +3,7 @@
 // Shared between resources.rc and C++ code.
 #define IDR_MAINMENU 100
 #define IDR_ACCELERATORS 101
+#define IDI_APPICON 1
 
 #define IDM_FILE_SAVE 1001
 #define IDM_FILE_EXIT 1002
