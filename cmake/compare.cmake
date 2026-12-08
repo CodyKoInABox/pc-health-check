@@ -27,3 +27,9 @@ if(TARGET pc-health-check)
         src/ui/compare_files.cpp
         src/ui/compare_window.cpp)
 endif()
+
+# Developer tool: writes two synthetic reports for demonstrating comparison.
+if(PCHC_BUILD_TOOLS)
+    add_executable(pchc_compare_demo tools/compare_demo.cpp)
+    target_link_libraries(pchc_compare_demo PRIVATE pchc_core)
+endif()
