@@ -17,3 +17,13 @@ if(TARGET pchc_core_tests)
         tests/compare_export_tests.cpp
         tests/cli_args_tests.cpp)
 endif()
+
+if(TARGET pchc_platform)
+    target_sources(pchc_platform PRIVATE src/platform/file_read.cpp)
+endif()
+
+if(TARGET pc-health-check)
+    target_sources(pc-health-check PRIVATE
+        src/ui/compare_files.cpp
+        src/ui/compare_window.cpp)
+endif()
