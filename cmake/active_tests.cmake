@@ -21,5 +21,6 @@ endif()
 if(TARGET pchc_platform)
     # pdh (performance counters) is already linked for the CPU collector.
     target_sources(pchc_platform PRIVATE
-        src/platform/active_cpu.cpp)
+        src/platform/active_cpu.cpp
+        src/platform/active_memory.cpp)
 endif()
