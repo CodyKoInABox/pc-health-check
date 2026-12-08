@@ -44,6 +44,9 @@ inline constexpr const wchar_t* kAtaCrcErrors = L"ata.crc_errors";              
 // Names of attributes whose normalized value is at or below the drive's own threshold
 // (comma separated; empty text means none).
 inline constexpr const wchar_t* kAtaFailingAttributes = L"ata.failing_attributes";
+// SATA SSD life remaining, int percent: the normalized value of the vendor's wear attribute
+// (Samsung 177, Intel 233, Crucial/Micron 202, Kingston 231), written only for those vendors.
+inline constexpr const wchar_t* kAtaSsdLifeRemainingPct = L"ata.ssd_life_remaining_pct";
 
 // --- Volumes (Component category Storage, one per mounted volume) ------------------------
 inline constexpr const wchar_t* kVolumeFreePct = L"volume.free_pct";
@@ -57,6 +60,8 @@ inline constexpr const wchar_t* kMemDiagnosticErrors = L"memory.diagnostic_error
 
 // --- Processor ---------------------------------------------------------------------------
 inline constexpr const wchar_t* kCpuThermalThrottling = L"cpu.thermal_throttling_observed";  // bool
+// Lowest "% Performance Limit" seen while sampling (100 = not limited). Evidence for the above.
+inline constexpr const wchar_t* kCpuPerformanceLimitPct = L"cpu.performance_limit_pct";  // number, percent
 
 // --- Event history (Component id "events", category Stability) ---------------------------
 // Counts of events inside the scanned window.

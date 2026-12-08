@@ -34,6 +34,9 @@ constexpr RuleInfo kRules[] = {
     {L"storage.ata.failing-attributes", S, L"SMART attributes beyond their threshold", L"ata.failing_attributes",
      L"Any attribute at or below its own threshold = confirmed problem",
      L"ATA SMART: normalized value vs. the drive's threshold"},
+    {L"storage.ata.ssd-life", S, L"SATA SSD life remaining", L"ata.ssd_life_remaining_pct",
+     L"<= 20 % left possible, <= 1 % confirmed (rated endurance consumed)",
+     L"Vendor wear attribute (Samsung 177, Intel 233, Crucial/Micron 202, Kingston 231); same early warning as NVMe"},
     {L"storage.temperature", S, L"Drive temperature",
      L"disk.temperature_c, disk.media_type, nvme.warning_temp_c, nvme.critical_temp_c",
      L">= drive critical temp = confirmed; >= drive warning temp (or 60 C HDD / 70 C SSD) = possible",
@@ -238,6 +241,34 @@ void ataFailing(const Component& c, const Facts& f, std::vector<Finding>& out) {
     out.push_back(makeFinding(rule(L"storage.ata.failing-attributes"), c, std::move(p)));
 }
 
+void ataSsdLife(const Component& c, const Facts& f, std::vector<Finding>& out) {
+    const auto left = f.number(fact::kAtaSsdLifeRemainingPct);
+    if (handleUnavailable(left, L"storage.ata.ssd-life", c, L"SSD wear (life remaining)", out)) return;
+    if (!left.present()) return;
+    FindingParts p;
+    p.tags = kWear;
+    p.evidence = evidenceFrom({left.property});
+    const std::wstring v = num(left.value) + L" %";
+    if (left.value <= threshold::kAtaSsdLifeRemainingExhaustedPct) {
+        p.status = Status::Confirmed;
+        p.title = L"The SSD has used up its rated endurance (" + v + L" life left)";
+        p.explanation = L"The drive's wear indicator has reached its end. It may keep working for a while, but it is "
+                        L"outside the range the manufacturer guarantees.";
+        p.recommendation = L"Back up your data and replace the SSD soon.";
+    } else if (left.value <= threshold::kAtaSsdLifeRemainingWarnPct) {
+        p.status = Status::Possible;
+        p.title = L"The SSD is approaching its rated endurance (" + v + L" life left)";
+        p.explanation = L"The drive's wear indicator shows that most of its rated write endurance is used. It is not "
+                        L"failing yet, but the end of its rated life is in sight.";
+        p.recommendation = L"Keep backups current and budget for a replacement.";
+    } else {
+        p.status = Status::Ok;
+        p.title = L"SSD wear is low (" + v + L" life left)";
+        p.explanation = L"The drive's wear indicator shows most of its rated write endurance is still available.";
+    }
+    out.push_back(makeFinding(rule(L"storage.ata.ssd-life"), c, std::move(p)));
+}
+
 void temperature(const Component& c, const Facts& f, std::vector<Finding>& out) {
     const auto temp = f.number(fact::kDiskTemperatureC);
     if (handleUnavailable(temp, L"storage.temperature", c, L"Drive temperature", out)) return;
@@ -355,6 +386,7 @@ void evaluateStorage(const Report& report, std::vector<Finding>& out) {
                     threshold::kAtaCrcErrorsPossible},
                    c, f, out);
         ataFailing(c, f, out);
+        ataSsdLife(c, f, out);
         temperature(c, f, out);
         volumeSpace(c, f, out);
     }

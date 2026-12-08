@@ -93,12 +93,13 @@ finding shows its explanation, recommended action and evidence.
 | `storage.ata.offline-uncorrectable` | Storage | Offline uncorrectable sectors | > 0 = possible problem | ATA SMART attribute 198; Backblaze drive statistics (heuristic) |
 | `storage.ata.crc-errors` | Storage | Interface CRC errors | > 0 = possible problem (cable or connector, not the media) | ATA SMART attribute 199 (heuristic) |
 | `storage.ata.failing-attributes` | Storage | SMART attributes beyond their threshold | Any attribute at or below its own threshold = confirmed problem | ATA SMART: normalized value vs. the drive's threshold |
+| `storage.ata.ssd-life` | Storage | SATA SSD life remaining | <= 20 % left possible, <= 1 % confirmed (rated endurance consumed) | Vendor wear attribute (Samsung 177, Intel 233, Crucial/Micron 202, Kingston 231); same early warning as NVMe |
 | `storage.temperature` | Storage | Drive temperature | >= drive critical temp = confirmed; >= drive warning temp (or 60 C HDD / 70 C SSD) = possible | NVMe Identify (WCTEMP/CCTEMP); vendor data sheets for the fallback limits |
 | `storage.volume.free-space` | Storage | Free space on a volume | < 10 % free = possible; < 1 GiB free = confirmed | Heuristic |
 | `memory.commit` | Memory | Commit charge | >= 90 % of the commit limit = possible | Heuristic |
 | `memory.speed-below-rated` | Memory | Memory speed vs. rated speed | Configured speed below the modules' rated speed = possible | SMBIOS type 17 (Speed vs. Configured Memory Speed) |
 | `memory.diagnostic-errors` | Memory | Windows Memory Diagnostic result | > 0 errors in the last test = confirmed problem | Windows Memory Diagnostic results (event log) |
-| `cpu.thermal-throttling` | Processor | Processor thermal throttling | Throttling observed = possible | Processor performance-limit counters |
+| `cpu.thermal-throttling` | Processor | Processor thermal throttling | `% Performance Limit` < 100 in at least half the samples = possible | Heuristic; Microsoft defines 100 % as not limited (Processor Information counters) |
 | `gpu.pcie-link-width` | Graphics | Graphics card PCIe link width | Current width below the card's maximum = possible | PCIe link width from the device properties (SetupAPI) or NVML |
 | `gpu.temperature` | Graphics | Graphics card temperature | >= vendor slowdown or shutdown limit = confirmed; >= vendor max operating temperature = possible | Limits reported by the GPU itself (NVML temperature thresholds); no built-in numbers |
 | `gpu.throttling` | Graphics | Graphics card clock limits (throttling) | Thermal or hardware slowdown active = possible; power limit only = info | NVML clocks event reasons reported by the driver at the time of the check |

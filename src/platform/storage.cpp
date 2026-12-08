@@ -1,13 +1,19 @@
 #include "platform/storage.h"
 
 #include <winioctl.h>
+// ntddscsi.h needs the types from windows.h / winioctl.h first.
+#include <ntddscsi.h>
 
+#include <array>
 #include <cstddef>
 #include <cstring>
+#include <span>
 #include <string>
 
+#include "core/storage/ata.h"
 #include "core/storage/descriptors.h"
 #include "core/storage/nvme.h"
+#include "core/text.h"
 #include "platform/handle.h"
 #include "platform/win_error.h"
 
@@ -125,6 +131,207 @@ Result<Bytes> nvmeQueryAny(HANDLE queryHandle, const std::wstring& path, DWORD d
     return last;
 }
 
+// ---- ATA SMART ----------------------------------------------------------------------------
+//
+// Windows only accepts SMART_RCV_DRIVE_DATA, IOCTL_ATA_PASS_THROUGH and IOCTL_SCSI_PASS_THROUGH
+// on a handle opened for reading *and writing* (the IOCTLs are defined with FILE_WRITE_ACCESS),
+// so this is the one place a read/write handle is opened. What goes through it is limited by
+// construction: every transport below takes an `AtaReadCommand` (IDENTIFY, SMART READ DATA,
+// READ THRESHOLDS, RETURN STATUS) and gets its registers or CDB from core/storage/ata.h, which
+// cannot express any other command. Nothing is ever written to the drive.
+
+using storage::AtaReadCommand;
+
+constexpr ULONG kAtaTimeoutSeconds = 5;
+constexpr std::uint8_t kAtaStatusErr = 0x01;
+
+struct AtaReply {
+    Bytes sector;  // 512 bytes for data commands.
+    std::uint8_t lbaMid = 0, lbaHigh = 0;
+};
+
+struct AtaTransport {
+    const wchar_t* name;
+    Result<AtaReply> (*run)(HANDLE, AtaReadCommand);
+};
+
+UniqueHandle openForAtaCommands(const std::wstring& path) {
+    return UniqueHandle(CreateFileW(path.c_str(), GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE,
+                                    nullptr, OPEN_EXISTING, 0, nullptr));
+}
+
+Result<AtaReply> viaAtaPassThrough(HANDLE h, AtaReadCommand cmd) {
+    struct Buffer {
+        ATA_PASS_THROUGH_EX apt;
+        ULONG filler;
+        UCHAR data[storage::kAtaSectorSize];
+    } b{};
+    const bool dataIn = storage::ataCommandReturnsData(cmd);
+    const storage::AtaTaskFile t = storage::ataTaskFile(cmd);
+    b.apt.Length = sizeof(ATA_PASS_THROUGH_EX);
+    b.apt.AtaFlags = ATA_FLAGS_DRDY_REQUIRED | (dataIn ? ATA_FLAGS_DATA_IN : 0);
+    b.apt.DataTransferLength = dataIn ? static_cast<ULONG>(storage::kAtaSectorSize) : 0;
+    b.apt.TimeOutValue = kAtaTimeoutSeconds;
+    b.apt.DataBufferOffset = dataIn ? offsetof(Buffer, data) : 0;
+    const UCHAR regs[8] = {t.features, t.sectorCount, t.lbaLow, t.lbaMid, t.lbaHigh, t.device, t.command, 0};
+    std::memcpy(b.apt.CurrentTaskFile, regs, sizeof(regs));
+    DWORD returned = 0;
+    if (!DeviceIoControl(h, IOCTL_ATA_PASS_THROUGH, &b, static_cast<DWORD>(sizeof(b)), &b,
+                         static_cast<DWORD>(sizeof(b)), &returned, nullptr))
+        return Result<AtaReply>::fail(win32ErrorMessage(GetLastError()));
+    if (b.apt.CurrentTaskFile[6] & kAtaStatusErr)
+        return Result<AtaReply>::fail(L"The drive rejected the command (ATA error " +
+                                      hex(b.apt.CurrentTaskFile[0], 2) + L")");
+    AtaReply r;
+    if (dataIn) r.sector.assign(b.data, b.data + sizeof(b.data));
+    r.lbaMid = b.apt.CurrentTaskFile[3];
+    r.lbaHigh = b.apt.CurrentTaskFile[4];
+    return r;
+}
+
+Result<AtaReply> viaSmartIoctl(HANDLE h, AtaReadCommand cmd) {
+    const bool dataIn = storage::ataCommandReturnsData(cmd);
+    const storage::AtaTaskFile t = storage::ataTaskFile(cmd);
+    SENDCMDINPARAMS in{};
+    in.cBufferSize = dataIn ? static_cast<DWORD>(storage::kAtaSectorSize) : 0;
+    in.irDriveRegs.bFeaturesReg = t.features;
+    in.irDriveRegs.bSectorCountReg = t.sectorCount;
+    in.irDriveRegs.bSectorNumberReg = t.lbaLow;
+    in.irDriveRegs.bCylLowReg = t.lbaMid;
+    in.irDriveRegs.bCylHighReg = t.lbaHigh;
+    in.irDriveRegs.bDriveHeadReg = t.device;
+    in.irDriveRegs.bCommandReg = t.command;
+    const std::size_t payload = dataIn ? storage::kAtaSectorSize : sizeof(IDEREGS);
+    Bytes out(offsetof(SENDCMDOUTPARAMS, bBuffer) + payload, 0);
+    DWORD returned = 0;
+    // RETURN STATUS has no data phase, so Windows routes it through the "send" control; it
+    // still only reads the drive's status registers.
+    const DWORD code = dataIn ? SMART_RCV_DRIVE_DATA : SMART_SEND_DRIVE_COMMAND;
+    if (!DeviceIoControl(h, code, &in, static_cast<DWORD>(offsetof(SENDCMDINPARAMS, bBuffer)), out.data(),
+                         static_cast<DWORD>(out.size()), &returned, nullptr))
+        return Result<AtaReply>::fail(win32ErrorMessage(GetLastError()));
+    const auto* o = reinterpret_cast<const SENDCMDOUTPARAMS*>(out.data());
+    if (o->DriverStatus.bDriverError != 0)
+        return Result<AtaReply>::fail(L"The drive rejected the command (driver error " +
+                                      std::to_wstring(o->DriverStatus.bDriverError) + L", ATA error " +
+                                      hex(o->DriverStatus.bIDEError, 2) + L")");
+    AtaReply r;
+    const std::uint8_t* p = out.data() + offsetof(SENDCMDOUTPARAMS, bBuffer);
+    if (dataIn) {
+        r.sector.assign(p, p + storage::kAtaSectorSize);
+    } else {
+        IDEREGS regs{};
+        std::memcpy(&regs, p, sizeof(regs));
+        r.lbaMid = regs.bCylLowReg;
+        r.lbaHigh = regs.bCylHighReg;
+    }
+    return r;
+}
+
+template <std::size_t N>
+Result<AtaReply> viaSat(HANDLE h, AtaReadCommand cmd, const std::array<std::uint8_t, N>& cdb) {
+    static_assert(N <= 16);
+    struct Buffer {
+        SCSI_PASS_THROUGH spt;
+        ULONG filler;
+        UCHAR sense[32];
+        UCHAR data[storage::kAtaSectorSize];
+    } b{};
+    const bool dataIn = storage::ataCommandReturnsData(cmd);
+    b.spt.Length = sizeof(SCSI_PASS_THROUGH);
+    b.spt.CdbLength = static_cast<UCHAR>(N);
+    b.spt.SenseInfoLength = static_cast<UCHAR>(sizeof(b.sense));
+    b.spt.DataIn = dataIn ? SCSI_IOCTL_DATA_IN : SCSI_IOCTL_DATA_UNSPECIFIED;
+    b.spt.DataTransferLength = dataIn ? static_cast<ULONG>(storage::kAtaSectorSize) : 0;
+    b.spt.TimeOutValue = kAtaTimeoutSeconds;
+    b.spt.DataBufferOffset = offsetof(Buffer, data);
+    b.spt.SenseInfoOffset = static_cast<ULONG>(offsetof(Buffer, sense));
+    std::memcpy(b.spt.Cdb, cdb.data(), N);
+    DWORD returned = 0;
+    if (!DeviceIoControl(h, IOCTL_SCSI_PASS_THROUGH, &b, static_cast<DWORD>(sizeof(b)), &b,
+                         static_cast<DWORD>(sizeof(b)), &returned, nullptr))
+        return Result<AtaReply>::fail(win32ErrorMessage(GetLastError()));
+    const std::span<const std::uint8_t> sense(b.sense, b.spt.SenseInfoLength);
+    AtaReply r;
+    if (dataIn) {
+        if (b.spt.ScsiStatus != 0) {
+            const auto key = storage::senseKey(sense);
+            return Result<AtaReply>::fail(L"The device rejected the command (" +
+                                          (key ? L"sense key " + std::to_wstring(*key)
+                                               : L"SCSI status " + hex(b.spt.ScsiStatus, 2)) +
+                                          L")");
+        }
+        if (b.spt.DataTransferLength < storage::kAtaSectorSize)
+            return Result<AtaReply>::fail(L"The device returned " + std::to_wstring(b.spt.DataTransferLength) +
+                                          L" of 512 bytes");
+        r.sector.assign(b.data, b.data + sizeof(b.data));
+        return r;
+    }
+    // CK_COND: the registers come back as sense data with CHECK CONDITION.
+    const auto regs = storage::parseSatSense(sense);
+    if (!regs) return Result<AtaReply>::fail(regs.error());
+    if (regs->status & kAtaStatusErr)
+        return Result<AtaReply>::fail(L"The drive rejected the command (ATA error " + hex(regs->error, 2) + L")");
+    r.lbaMid = regs->lbaMid;
+    r.lbaHigh = regs->lbaHigh;
+    return r;
+}
+
+Result<AtaReply> viaSat16(HANDLE h, AtaReadCommand cmd) { return viaSat(h, cmd, storage::satCdb16(cmd)); }
+Result<AtaReply> viaSat12(HANDLE h, AtaReadCommand cmd) { return viaSat(h, cmd, storage::satCdb12(cmd)); }
+
+constexpr AtaTransport kSataTransports[] = {{L"IOCTL_ATA_PASS_THROUGH", viaAtaPassThrough},
+                                            {L"SMART_RCV_DRIVE_DATA", viaSmartIoctl}};
+constexpr AtaTransport kUsbTransports[] = {
+    {L"SAT ATA PASS-THROUGH (16) via IOCTL_SCSI_PASS_THROUGH", viaSat16},
+    {L"SAT ATA PASS-THROUGH (12) via IOCTL_SCSI_PASS_THROUGH", viaSat12}};
+
+template <class T>
+Result<T> sectorAs(const Result<AtaReply>& r, Result<T> (*parse)(std::span<const std::uint8_t>)) {
+    if (!r) return Failure{r.error()};
+    return parse(r->sector);
+}
+
+storage::AtaSnapshot readAta(const std::wstring& path, bool viaUsb, bool elevated) {
+    storage::AtaSnapshot a;
+    a.viaUsbBridge = viaUsb;
+    const auto failAll = [&](const std::wstring& reason) {
+        a.identify = Result<storage::AtaIdentify>::fail(reason);
+        a.data = Result<storage::AtaSmartData>::fail(reason);
+        a.thresholds = Result<std::vector<storage::AtaThreshold>>::fail(reason);
+        a.passed = Result<bool>::fail(reason);
+        return a;
+    };
+    UniqueHandle h = openForAtaCommands(path);
+    if (!h) return failAll(refusedReason(GetLastError(), elevated));
+
+    // Pick the first transport whose IDENTIFY comes back as valid IDENTIFY data: bridges that
+    // ignore pass-through often "succeed" with zeros or junk, which the parser rejects.
+    const std::span<const AtaTransport> transports =
+        viaUsb ? std::span<const AtaTransport>(kUsbTransports) : std::span<const AtaTransport>(kSataTransports);
+    const AtaTransport* chosen = nullptr;
+    std::wstring why;
+    for (const AtaTransport& t : transports) {
+        a.identify = sectorAs(t.run(h.get(), AtaReadCommand::Identify), storage::parseAtaIdentify);
+        if (a.identify) {
+            chosen = &t;
+            break;
+        }
+        why = a.identify.error();
+    }
+    if (!chosen) return failAll(viaUsb ? L"USB bridge doesn't pass SMART: " + why : why);
+    a.transport = chosen->name;
+    if (!a.identify->smartSupported || !a.identify->smartEnabled) return a;  // The facts layer explains.
+
+    a.data = sectorAs(chosen->run(h.get(), AtaReadCommand::SmartReadData), storage::parseAtaSmartData);
+    a.thresholds = sectorAs(chosen->run(h.get(), AtaReadCommand::SmartReadThresholds), storage::parseAtaSmartThresholds);
+    if (const auto st = chosen->run(h.get(), AtaReadCommand::SmartReturnStatus))
+        a.passed = storage::decodeSmartReturnStatus(st->lbaMid, st->lbaHigh);
+    else
+        a.passed = Result<bool>::fail(st.error());
+    return a;
+}
+
 }  // namespace
 
 std::vector<std::uint32_t> listPhysicalDisks() {
@@ -177,6 +384,11 @@ DiskSnapshot readDisk(std::uint32_t number, bool elevated) {
         auto log = nvmeQueryAny(h.get(), path, NVMeDataTypeLogPage, kNvmeLogPageHealth,
                                 static_cast<DWORD>(storage::NvmeHealthLog::kSize), elevated);
         d.nvmeHealth = log ? storage::parseNvmeHealthLog(*log) : Result<storage::NvmeHealthLog>::fail(log.error());
+    }
+    if (d.descriptor) {
+        const auto bus = static_cast<storage::BusType>(d.descriptor->busType);
+        if (bus == storage::BusType::Ata || bus == storage::BusType::Sata) d.ata = readAta(path, false, elevated);
+        else if (bus == storage::BusType::Usb) d.ata = readAta(path, true, elevated);
     }
     return d;
 }

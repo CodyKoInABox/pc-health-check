@@ -2,6 +2,7 @@
 
 #include <cmath>
 
+#include "core/storage/ata_attributes.h"
 #include "core/storage/identity.h"
 #include "core/text.h"
 
@@ -13,6 +14,7 @@ constexpr const wchar_t* kSrcSeekPenalty = L"IOCTL_STORAGE_QUERY_PROPERTY (Stora
 constexpr const wchar_t* kSrcTrim = L"IOCTL_STORAGE_QUERY_PROPERTY (StorageDeviceTrimProperty)";
 constexpr const wchar_t* kSrcCapacity = L"IOCTL_DISK_GET_DRIVE_GEOMETRY_EX";
 constexpr const wchar_t* kSrcIdentify = L"NVMe Identify Controller (CNS 01h)";
+constexpr const wchar_t* kSrcAtaIdentify = L"ATA IDENTIFY DEVICE";
 constexpr const wchar_t* kSrcHealth = L"NVMe SMART/Health log (LID 02h)";
 constexpr const wchar_t* kSrcVolume = L"GetVolumeInformationW";
 constexpr const wchar_t* kSrcSpace = L"GetDiskFreeSpaceExW";
@@ -96,26 +98,109 @@ void addNvmeHealth(Component& c, const Result<NvmeHealthLog>& health) {
     add(c, key::kNvmeCriticalTempMinutes, Value{std::int64_t{h.criticalTempMinutes}}, L"min", kSrcHealth);
 }
 
+std::wstring padded3(std::uint8_t id) {
+    std::wstring s = std::to_wstring(id);
+    return std::wstring(3 - s.size(), L'0') + s;
+}
+
+std::wstring attributeText(const AtaAttributeRow& r) {
+    std::wstring s = r.name + L": current " + std::to_wstring(r.current) + L", worst " + std::to_wstring(r.worst) +
+                     L", threshold " + (r.threshold ? std::to_wstring(*r.threshold) : std::wstring(L"unknown")) +
+                     L", raw " + hex(r.raw, 12);
+    if (!r.decoded.empty()) s += L" (" + r.decoded + L")";
+    if (r.failingNow) s += L" - AT OR BELOW THRESHOLD";
+    return s;
+}
+
+const wchar_t* const kAtaJudgedKeys[] = {key::kSmartOverallPassed, key::kAtaReallocatedSectors,
+                                         key::kAtaReportedUncorrectable, key::kAtaPendingSectors,
+                                         key::kAtaOfflineUncorrectable, key::kAtaCrcErrors,
+                                         key::kAtaFailingAttributes};
+
+void addCounter(Component& c, const wchar_t* k, const std::optional<Result<std::uint64_t>>& v, const std::wstring& src) {
+    if (!v) return;  // The drive has no such attribute: nothing to judge.
+    c.properties.push_back(Property{k, v->ok() ? integer(v->value()) : Value{Unavailable{v->error()}}, L"", src});
+}
+
+void addAtaHealth(Component& c, const AtaSnapshot& a, const std::wstring& model) {
+    const std::wstring via = a.transport.empty() ? std::wstring{} : L" via " + a.transport;
+    const std::wstring srcData = L"ATA SMART READ DATA" + via;
+    if (!a.transport.empty()) c.properties.push_back(Property{key::kAtaTransport, Value{a.transport}, L"", L"PC Health Check"});
+
+    // Why SMART could not be read at all, if it could not.
+    std::optional<std::wstring> blocked;
+    if (a.identify && !a.identify->smartSupported) blocked = L"The drive does not support SMART";
+    else if (a.identify && !a.identify->smartEnabled)
+        blocked = L"SMART is turned off on this drive (this app never changes drive settings)";
+    else if (!a.data) blocked = a.data.error();
+
+    if (blocked) {
+        if (a.viaUsbBridge) {
+            // A bridge that does not pass ATA commands is common and not a problem with the drive,
+            // so no judged key is written; the collector words the reason ("USB bridge doesn't
+            // pass SMART: ..." or "requires administrator").
+            c.properties.push_back(Property{key::kDiskHealthData, Value{Unavailable{*blocked}}, L"", srcData});
+            return;
+        }
+        for (const wchar_t* k : kAtaJudgedKeys)
+            c.properties.push_back(Property{k, Value{Unavailable{*blocked}}, L"", srcData});
+        return;
+    }
+
+    const AtaDecoded d = decodeAtaAttributes(*a.data, a.thresholds ? &*a.thresholds : nullptr, ataVendorFromModel(model));
+    const auto attrSrc = [&](std::uint8_t id) { return L"ATA SMART attribute " + std::to_wstring(id) + via; };
+    c.properties.push_back(Property{key::kSmartOverallPassed, a.passed ? Value{*a.passed} : Value{Unavailable{a.passed.error()}},
+                                    L"", L"ATA SMART RETURN STATUS" + via});
+    addCounter(c, key::kAtaReallocatedSectors, d.reallocated, attrSrc(5));
+    addCounter(c, key::kAtaReportedUncorrectable, d.reportedUncorrectable, attrSrc(187));
+    addCounter(c, key::kAtaPendingSectors, d.pending, attrSrc(197));
+    addCounter(c, key::kAtaOfflineUncorrectable, d.offlineUncorrectable, attrSrc(198));
+    addCounter(c, key::kAtaCrcErrors, d.crcErrors, attrSrc(199));
+    c.properties.push_back(Property{key::kAtaFailingAttributes,
+                                    a.thresholds ? Value{join(d.failing, L", ")} : Value{Unavailable{a.thresholds.error()}},
+                                    L"", L"ATA SMART READ THRESHOLDS" + via});
+    if (d.life)
+        c.properties.push_back(Property{key::kAtaSsdLifeRemainingPct, Value{std::int64_t{d.life->remainingPct}}, L"%",
+                                        attrSrc(d.life->attributeId) + L" (normalized value)"});
+    if (d.temperatureC)
+        c.properties.push_back(Property{key::kDiskTemperatureC,
+                                        d.temperatureC->ok() ? Value{d.temperatureC->value()}
+                                                             : Value{Unavailable{d.temperatureC->error()}},
+                                        L"\u00b0C", attrSrc(d.temperatureAttributeId)});
+    if (d.powerOnHours)
+        c.properties.push_back(Property{key::kAtaPowerOnHours, integer(*d.powerOnHours), L"h", attrSrc(9)});
+    if (d.powerCycles)
+        c.properties.push_back(Property{key::kAtaPowerCycles, integer(*d.powerCycles), L"", attrSrc(12)});
+    if (d.hostWrittenGb)
+        c.properties.push_back(Property{key::kAtaHostWrittenGb, Value{*d.hostWrittenGb}, L"GB", attrSrc(241)});
+    if (d.hostReadGb) c.properties.push_back(Property{key::kAtaHostReadGb, Value{*d.hostReadGb}, L"GB", attrSrc(242)});
+    for (const AtaAttributeRow& r : d.rows)
+        c.properties.push_back(Property{L"ata.attr." + padded3(r.id), Value{attributeText(r)}, L"", attrSrc(r.id)});
+}
+
 }  // namespace
 
 Component diskComponent(const DiskSnapshot& d) {
     const DeviceDescriptor* desc = d.descriptor ? &*d.descriptor : nullptr;
     const NvmeIdentifyController* id =
         d.nvmeIdentify && d.nvmeIdentify->ok() ? &d.nvmeIdentify->value() : nullptr;
+    const AtaIdentify* ataId = d.ata && d.ata->identify ? &*d.ata->identify : nullptr;
 
     // Prefer what the NVMe controller reports about itself; fall back to the descriptor.
-    std::wstring model = id ? id->modelNumber : std::wstring{};
+    std::wstring model = id ? id->modelNumber : ataId ? ataId->model : std::wstring{};
     if (model.empty() && desc) {
         model = firstNonEmpty({&desc->productId});
         if (desc->vendorId && !desc->vendorId->empty() && !model.empty() && !equalsNoCase(*desc->vendorId, L"ATA") &&
             !equalsNoCase(*desc->vendorId, L"NVMe"))
             model = *desc->vendorId + L" " + model;
     }
-    std::wstring serial = id ? id->serialNumber : std::wstring{};
+    std::wstring serial = id ? id->serialNumber : ataId ? ataId->serial : std::wstring{};
     if (serial.empty() && desc && desc->serialNumber) serial = *desc->serialNumber;
-    std::wstring firmware = id ? id->firmwareRevision : std::wstring{};
+    std::wstring firmware = id ? id->firmwareRevision : ataId ? ataId->firmware : std::wstring{};
     if (firmware.empty() && desc && desc->productRevision) firmware = *desc->productRevision;
-    const wchar_t* idSource = id && !id->modelNumber.empty() ? kSrcIdentify : kSrcDescriptor;
+    const wchar_t* idSource = id && !id->modelNumber.empty()        ? kSrcIdentify
+                              : ataId && !ataId->model.empty() ? kSrcAtaIdentify
+                                                               : kSrcDescriptor;
 
     Component c;
     c.category = Category::Storage;
@@ -123,7 +208,7 @@ Component diskComponent(const DiskSnapshot& d) {
     c.name = L"Disk " + std::to_wstring(d.number) + (model.empty() ? L"" : L": " + model);
 
     add(c, key::kDiskNumber, Value{std::int64_t{d.number}}, L"", L"\\\\.\\PhysicalDrive<N>");
-    if (!desc && !id) {
+    if (!desc && !id && !ataId) {
         add(c, key::kDiskModel, unavailable(d.descriptor), L"", kSrcDescriptor);
     } else {
         add(c, key::kDiskModel, model.empty() ? Value{Unavailable{L"The drive reported no model name"}} : Value{model},
@@ -149,6 +234,9 @@ Component diskComponent(const DiskSnapshot& d) {
         add(c, key::kDiskMediaType, Value{std::wstring(L"NVMe")}, L"", kSrcDescriptor);
     else if (d.seekPenalty)
         add(c, key::kDiskMediaType, Value{std::wstring(*d.seekPenalty ? L"HDD" : L"SSD")}, L"", kSrcSeekPenalty);
+    else if (ataId && ataId->rotationRate)
+        add(c, key::kDiskMediaType, Value{std::wstring(*ataId->rotationRate == 1 ? L"SSD" : L"HDD")}, L"",
+            L"ATA IDENTIFY DEVICE (nominal rotation rate)");
     else
         add(c, key::kDiskMediaType, unavailable(d.seekPenalty), L"", kSrcSeekPenalty);
 
@@ -169,6 +257,8 @@ Component diskComponent(const DiskSnapshot& d) {
                            L"The drive does not report a critical temperature (CCTEMP = 0)");
         }
         addNvmeHealth(c, d.nvmeHealth ? *d.nvmeHealth : Result<NvmeHealthLog>::fail(L"Not queried"));
+    } else if (d.ata) {
+        addAtaHealth(c, *d.ata, model);
     } else {
         std::wstring kind = desc ? busTypeName(desc->busType) : std::wstring(L"this");
         if (desc) {
@@ -241,26 +331,34 @@ StorageRunSummary summarizeStorageRun(const std::vector<DiskSnapshot>& disks, st
         s.message = L"No physical disk could be opened. " + detail;
         return s;
     }
-    // Group failed NVMe health reads by reason so the message stays short.
-    std::vector<std::pair<std::wstring, std::size_t>> reasons;
-    for (const DiskSnapshot& d : disks) {
-        if (!d.descriptor || !d.nvmeHealth || d.nvmeHealth->ok()) continue;
-        bool found = false;
-        for (auto& [reason, count] : reasons)
-            if (reason == d.nvmeHealth->error()) ++count, found = true;
-        if (!found) reasons.emplace_back(d.nvmeHealth->error(), 1);
-    }
+    // Failed health reads, grouped by kind and reason so the message stays short. USB bridges
+    // that do not pass SMART are a normal limitation of the enclosure, not a partial run.
+    struct Group {
+        const wchar_t* what;
+        std::wstring reason;
+        std::size_t count;
+    };
+    std::vector<Group> groups;
+    const auto note = [&](const wchar_t* what, const std::wstring& reason) {
+        for (Group& g : groups)
+            if (g.what == what && g.reason == reason) return void(++g.count);
+        groups.push_back({what, reason, 1});
+    };
     std::size_t unreadable = 0;
-    for (const DiskSnapshot& d : disks) unreadable += d.descriptor ? 0 : 1;
-    if (reasons.empty() && unreadable == 0) {
-        s.message = detail;
-        return s;
+    for (const DiskSnapshot& d : disks) {
+        if (!d.descriptor) {
+            ++unreadable;
+            continue;
+        }
+        if (d.nvmeHealth && !d.nvmeHealth->ok()) note(L"NVMe health", d.nvmeHealth->error());
+        if (d.ata && !d.ata->viaUsbBridge && !d.ata->data.ok()) note(L"SMART data", d.ata->data.error());
     }
-    s.outcome = RunOutcome::Partial;
     s.message = detail;
-    for (const auto& [reason, count] : reasons)
-        s.message += L" NVMe health of " + std::to_wstring(count) + (count == 1 ? L" drive" : L" drives") +
-                     L" not read: " + reason + L".";
+    if (groups.empty() && unreadable == 0) return s;
+    s.outcome = RunOutcome::Partial;
+    for (const Group& g : groups)
+        s.message += L" " + std::wstring(g.what) + L" of " + std::to_wstring(g.count) +
+                     (g.count == 1 ? L" drive" : L" drives") + L" not read: " + g.reason + L".";
     if (unreadable != 0)
         s.message += L" " + std::to_wstring(unreadable) + (unreadable == 1 ? L" disk" : L" disks") +
                      L" could not be queried.";

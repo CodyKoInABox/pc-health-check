@@ -45,7 +45,9 @@ add_library(pchc_core STATIC
     src/core/storage/nvme.cpp
     src/core/storage/descriptors.cpp
     src/core/storage/identity.cpp
-    src/core/storage/storage_facts.cpp)
+    src/core/storage/storage_facts.cpp
+    src/core/storage/ata.cpp
+    src/core/storage/ata_attributes.cpp)
 target_include_directories(pchc_core PUBLIC src)
 target_link_libraries(pchc_core PUBLIC pchc_options)
 
@@ -121,7 +123,9 @@ if(PCHC_BUILD_TESTS)
         tests/nvme_tests.cpp
         tests/storage_descriptor_tests.cpp
         tests/storage_identity_tests.cpp
-        tests/storage_facts_tests.cpp)
+        tests/storage_facts_tests.cpp
+        tests/ata_tests.cpp
+        tests/ata_attribute_tests.cpp)
     target_include_directories(pchc_core_tests PRIVATE tests)
     target_link_libraries(pchc_core_tests PRIVATE pchc_core)
     add_test(NAME core COMMAND pchc_core_tests)
@@ -148,6 +152,9 @@ include(cmake/system_overview.cmake)
 
 # Rules engine and summary model (see cmake/rules.cmake).
 include(cmake/rules.cmake)
+
+# CPU collector sources (see cmake/cpu.cmake).
+include(cmake/cpu.cmake)
 
 # Stability collector (see cmake/stability.cmake).
 include(cmake/stability.cmake)
