@@ -36,6 +36,17 @@ TEST_CASE("classify: Kernel-Power 41 is a bug check only with a non-zero code") 
     CHECK(bsod && bsod->detail == L"Stop code 0x0000009F (DRIVER_POWER_STATE_FAILURE)");
 }
 
+TEST_CASE("classify: Kernel-Power 41 says when the power button or sleep was involved") {
+    // Real PC: three 41s in a month with nothing but "power loss, hang or reset" to go on.
+    CHECK(of(test::kernelPower41(kT, L"0"))->detail.empty());
+    const auto held = of(test::kernelPower41(kT, L"0", LR"(<Data Name='SleepInProgress'>0</Data><Data Name='PowerButtonTimestamp'>133790000000000000</Data><Data Name='LongPowerButtonPressDetected'>true</Data>)"));
+    CHECK(held && held->signal == Signal::UnexpectedShutdown && held->detail == L"The power button was held down to force it off");
+    const auto pressed = of(test::kernelPower41(kT, L"0", LR"(<Data Name='SleepInProgress'>0</Data><Data Name='PowerButtonTimestamp'>133790000000000000</Data><Data Name='LongPowerButtonPressDetected'>false</Data>)"));
+    CHECK(pressed && pressed->detail == L"The power button was pressed just before");
+    const auto sleep = of(test::kernelPower41(kT, L"0", LR"(<Data Name='SleepInProgress'>4</Data><Data Name='PowerButtonTimestamp'>0</Data>)"));
+    CHECK(sleep && sleep->detail == L"It happened while going to sleep or waking up");
+}
+
 TEST_CASE("classify: BugCheck 1001 parses the stop code from param1") {
     const auto e = of(test::bugCheck1001(kT, L"0x1000007e (0xffffffffc0000005, 0xfffff80312345678, 0, 0)"));
     CHECK(e && e->signal == Signal::BugCheck && e->origin == Origin::BugCheck1001);

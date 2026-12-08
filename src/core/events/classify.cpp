@@ -85,6 +85,24 @@ std::wstring firstData(const EventRecord& r, std::initializer_list<std::wstring_
     return {};
 }
 
+// What Kernel-Power 41 itself records about the moment power went: a held power button
+// (LongPowerButtonPressDetected, Windows 10 2004 and later), a power button press shortly before
+// (PowerButtonTimestamp), or a sleep transition in progress (SleepInProgress). Empty when none.
+std::wstring kernelPower41Detail(const EventRecord& r) {
+    std::vector<std::wstring> parts;
+    const std::wstring held = firstData(r, {L"LongPowerButtonPressDetected"});
+    const std::wstring pressed = firstData(r, {L"PowerButtonTimestamp"});
+    if (equalsNoCase(held, L"true")) parts.push_back(L"the power button was held down to force it off");
+    else if (!pressed.empty() && pressed != L"0") parts.push_back(L"the power button was pressed just before");
+    const std::wstring sleep = firstData(r, {L"SleepInProgress"});
+    if (!sleep.empty() && sleep != L"0" && !equalsNoCase(sleep, L"false"))
+        parts.push_back(L"it happened while going to sleep or waking up");
+    if (parts.empty()) return {};
+    std::wstring s = join(parts, L"; ");
+    s[0] = static_cast<wchar_t>(s[0] - L'a' + L'A');
+    return s;
+}
+
 // "0x0000009f (0x00000003, ...)" -> 0x9F; also bare hex or decimal.
 std::optional<std::uint32_t> parseCode(std::wstring_view s) {
     s = trim(s);
@@ -199,6 +217,7 @@ std::optional<ClassifiedEvent> classify(const EventRecord& r) {
         } else {
             e.signal = Signal::UnexpectedShutdown;
             e.summary = L"The system rebooted without cleanly shutting down first (power loss, hang or reset)";
+            e.detail = kernelPower41Detail(r);
         }
         return e;
     }
