@@ -5,11 +5,13 @@ target_sources(pchc_core PRIVATE
     src/core/active/workload.cpp
     src/core/active/memory_patterns.cpp
     src/core/active/load_stats.cpp
-    src/core/active/disk_class.cpp)
+    src/core/active/disk_class.cpp
+    src/core/active/active_report.cpp)
 
 if(TARGET pchc_core_tests)
     target_sources(pchc_core_tests PRIVATE
         tests/active_workload_tests.cpp
         tests/active_memory_tests.cpp
-        tests/active_stats_tests.cpp)
+        tests/active_stats_tests.cpp
+        tests/active_report_tests.cpp)
 endif()
