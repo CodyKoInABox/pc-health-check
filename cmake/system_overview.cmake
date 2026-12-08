@@ -5,12 +5,14 @@ target_sources(pchc_core PRIVATE
     src/core/format.cpp
     src/core/overview/os_identity.cpp
     src/core/overview/machine_identity.cpp
-    src/core/overview/hardware_summary.cpp)
+    src/core/overview/hardware_summary.cpp
+    src/core/overview/system_overview.cpp)
 
 if(TARGET pchc_core_tests)
     target_sources(pchc_core_tests PRIVATE
         tests/format_tests.cpp
         tests/os_identity_tests.cpp
         tests/machine_identity_tests.cpp
-        tests/hardware_summary_tests.cpp)
+        tests/hardware_summary_tests.cpp
+        tests/system_overview_tests.cpp)
 endif()
