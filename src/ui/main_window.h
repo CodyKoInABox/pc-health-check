@@ -51,6 +51,10 @@ private:
     void onSelectionChanged(HWND list, int item);
     int stripHeight() const { return scale(34); }
     void showTab(int tab);
+    void buildNavigation();
+    void onNavSelectionChanged(HTREEITEM item);
+    void stepPage(int direction);  // Ctrl+Tab / Ctrl+Shift+Tab: next or previous page.
+    void toggleNavFocus();         // F6: between the navigation tree and the page.
     void onCommand(int id);
     void startDiagnosis();
     void cancelDiagnosis();
@@ -67,7 +71,10 @@ private:
     int scale(int px) const { return MulDiv(px, dpi_, 96); }
 
     HWND hwnd_ = nullptr;
-    HWND tabs_ = nullptr;
+    HWND nav_ = nullptr;       // Navigation tree on the left: one entry per page, in groups.
+    std::array<HTREEITEM, kTabCount> navItems_{};
+    int currentTab_ = kSummary;
+    bool navSyncing_ = false;  // Set while the code (not the user) moves the tree selection.
     std::array<HWND, kTabCount> lists_{};
     HWND sections_ = nullptr;  // Summary tab: grouped findings (problems, wear, actions...).
     HWND details_ = nullptr;   // Read-only details of the selected finding.

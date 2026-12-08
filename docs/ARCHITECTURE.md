@@ -72,7 +72,7 @@ src/
                    SetupAPI, event log and PDH join in the collector PRs
   collectors/      one folder per source family (system, cpu, memory, storage,
                    gpu, battery, events, devices, os, security, config, active/)
-  ui/              Win32 windows: main window, tabs, list views, dialogs
+  ui/              Win32 windows: main window, navigation tree, list views, dialogs
   app/             wWinMain, manifest, resources, elevation relaunch
 tests/             host unit tests (+ fixtures: captured SMART pages, event XML)
 docs/              architecture, platform helpers, building, rule catalogue
@@ -188,10 +188,19 @@ Visual direction: a **Windows 7-era utility** (CPU-Z, HWiNFO, CrystalDiskInfo 8,
 Explorer details view). Compact and dense, native controls, no cards, heavy rounding,
 web-style flat design or flashy gradients.
 
-- **Main window**: a menu (File, Tools, Help), a header strip, a tab control (Summary,
-  Findings, Hardware, Storage, Stability, OS & Security, Log) with dense report-style list
-  views, a bottom bar with **Start Diagnosis**, Cancel and a progress bar, and a status bar
-  (current step · User/Administrator · version).
+- **Main window**: a menu (File, View, Tools, Help), a header strip, a **navigation tree** on
+  the left and the selected page on the right (dense report-style list views), a bottom bar
+  with **Start Diagnosis**, Cancel and a progress bar, and a status bar (current step ·
+  User/Administrator · version).
+- **Navigation**: a tree in the Explorer style of Windows 7 (Overview: Summary, Findings,
+  Log; This computer: System, Processor, Memory, Hardware, Storage, GPU, Power, Devices;
+  Health and security: Stability, Windows & Security, Configuration). With 14 pages a tab
+  strip overflows into scroll arrows at the default width; a tree scales to more pages, lists
+  them all at once and gets arrow keys, Home/End and type-ahead from the control. Keyboard:
+  **Ctrl+Tab / Ctrl+Shift+Tab** (or Ctrl+PgDn / Ctrl+PgUp) step through the pages in tree
+  order, **F6** switches between the tree and the page, **Tab / Shift+Tab** move between the
+  panes and buttons. A new page needs an entry in `kTabTitles` and in `kNavGroupOf`
+  (`ui/main_window.cpp`); a `static_assert` fails the build if one is missing.
 - **Summary tab**: left, a category overview (one row per category, counts only) that
   filters the list on the right; right, the findings regrouped as Problems, Needs attention,
   Wear, Recommended actions, Could not verify and Working fine; below, the selected
