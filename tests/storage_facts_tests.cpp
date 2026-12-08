@@ -148,6 +148,12 @@ TEST_CASE("disk facts: SATA SSD and HDD use the seek penalty; health is marked n
     CHECK(is(diskComponent(d), L"disk.media_type", std::wstring(L"SSD")));
     d.seekPenalty = Result<bool>::fail(L"Not supported");
     CHECK(unavailableWith(diskComponent(d), L"disk.media_type", L"Not supported"));
+    desc.busType = static_cast<std::uint32_t>(BusType::Scsi);  // Virtual disks are usually SCSI.
+    d.descriptor = desc;
+    CHECK(unavailableWith(diskComponent(d), L"disk.health_data", L"for SCSI drives is not read by this version"));
+    desc.busType = static_cast<std::uint32_t>(BusType::Usb);
+    d.descriptor = desc;
+    CHECK(unavailableWith(diskComponent(d), L"disk.health_data", L"USB drives (behind a USB bridge)"));
 
     desc.vendorId = L"Kingston";
     desc.productId = L"DataTraveler";

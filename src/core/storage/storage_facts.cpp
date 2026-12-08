@@ -170,9 +170,16 @@ Component diskComponent(const DiskSnapshot& d) {
         }
         addNvmeHealth(c, d.nvmeHealth ? *d.nvmeHealth : Result<NvmeHealthLog>::fail(L"Not queried"));
     } else {
-        add(c, key::kDiskHealthData,
-            Value{Unavailable{L"Health data for " + (desc ? busTypeName(desc->busType) : std::wstring(L"this")) +
-                              L" drives (ATA SMART) is not read by this version yet"}},
+        std::wstring kind = desc ? busTypeName(desc->busType) : std::wstring(L"this");
+        if (desc) {
+            const auto bus = static_cast<BusType>(desc->busType);
+            if (bus == BusType::Ata || bus == BusType::Sata || bus == BusType::Atapi) kind += L" drives (ATA SMART)";
+            else if (bus == BusType::Usb) kind += L" drives (behind a USB bridge)";
+            else kind += L" drives";
+        } else {
+            kind += L" drive";
+        }
+        add(c, key::kDiskHealthData, Value{Unavailable{L"Health data for " + kind + L" is not read by this version yet"}},
             L"", L"PC Health Check");
     }
     return c;
