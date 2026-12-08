@@ -7,13 +7,16 @@
 //   pchc_platform_probe --wmi "<WQL>"   run a WQL query and print every row
 //   pchc_platform_probe --reg <HKLM|HKCU>\<key> [value]   read a registry key or value
 //   pchc_platform_probe --storage       every disk and volume fact the storage collector reports
+//   pchc_platform_probe --devices       present devices and drivers: one line each, details for those with findings
 //   pchc_platform_probe --events        stability events (90 days), crash dumps, as the collector sees them
 #include <windows.h>
 
 #include <cstdio>
 #include <string>
 
+#include "collectors/devices_collector.h"
 #include "core/cpu/cpu_report.h"
+#include "core/rules/devices.h"
 #include "core/events/classify.h"
 #include "core/overview/labels.h"
 #include "core/overview/system_overview.h"
@@ -22,6 +25,7 @@
 #include "platform/com.h"
 #include "platform/cpu.h"
 #include "platform/crash_dumps.h"
+#include "platform/devices.h"
 #include "platform/dll.h"
 #include "platform/eventlog.h"
 #include "platform/firmware.h"
@@ -220,6 +224,31 @@ int runStorage() {
     return 0;
 }
 
+int runDevices() {
+    ::pchc::DevicesCollector collector;
+    ::pchc::CollectorOutput result;
+    collector.collect(::pchc::CollectContext{}, result);
+    out(L"Outcome: " + std::wstring(toString(result.outcome)) + (result.message.empty() ? L"" : L" - " + result.message));
+    Report report;
+    report.components = result.components;
+    std::vector<Finding> findings;
+    rules::evaluateDevices(report, findings);
+    for (const Component& c : report.components) {
+        const auto prop = [&](std::wstring_view key) {
+            for (const Property& p : c.properties)
+                if (p.key == key) return formatValue(p.value);
+            return std::wstring(L"-");
+        };
+        out(c.id + L"  " + prop(L"device.class") + L"  " + c.name + L"  code " + prop(L"device.problem_code") + L"  " +
+            prop(L"driver.provider") + L" " + prop(L"driver.version") + L" " + prop(L"driver.date"));
+    }
+    out(L"");
+    out(std::to_wstring(report.components.size()) + L" components, " + std::to_wstring(findings.size()) + L" finding(s)");
+    for (const Finding& f : findings)
+        out(std::wstring(toString(f.status)) + L"  " + f.ruleId + L"  " + f.subject + L": " + f.title);
+    return 0;
+}
+
 int runEvents() {
     for (const events::EventQuery& q : events::eventQueries(90)) {
         const auto r = readEvents(q.channel, q.xpath);
@@ -288,6 +317,18 @@ int smoke() {
     }
     const auto fw = firmwareType();
     out(L"INFO  firmware type: " + (fw ? std::to_wstring(static_cast<int>(fw.value())) : fw.error()));
+
+    // Devices: every Windows has some present devices; names and drivers vary (Wine exposes few).
+    const auto present = enumeratePresentDevices();
+    check(present.ok() && !present->empty(), L"devices: SetupAPI lists present devices",
+          present ? std::to_wstring(present->size()) + L" devices" : present.error());
+    if (present) {
+        bool allHaveIds = true;
+        for (const PresentDevice& d : *present) allHaveIds = allHaveIds && !d.snapshot.instanceId.empty();
+        check(allHaveIds, L"devices: every device has an instance id");
+    }
+    check(readSpeedSetting(L"").maxSpeedMbps.error().find(L"does not list") != std::wstring::npos,
+          L"devices: no driver key means no speed list, with a reason");
 
     // WMI.
     ComApartment com;
@@ -404,10 +445,11 @@ int wmain(int argc, wchar_t** argv) {
     if (argc >= 2 && std::wstring(argv[1]) == L"--cpu") return runCpu();
     if (argc >= 3 && std::wstring(argv[1]) == L"--wmi") return runWmi(argv[2]);
     if (argc >= 2 && std::wstring(argv[1]) == L"--storage") return runStorage();
+    if (argc >= 2 && std::wstring(argv[1]) == L"--devices") return runDevices();
     if (argc >= 2 && std::wstring(argv[1]) == L"--events") return runEvents();
     if (argc >= 3 && std::wstring(argv[1]) == L"--reg") return runReg(argv[2], argc >= 4 ? argv[3] : L"");
     if (argc >= 2) {
-        out(L"usage: pchc_platform_probe [--smoke | --system | --cpu | --storage | --events | --wmi \"<WQL>\" | --reg <hive\\key> [value]]");
+        out(L"usage: pchc_platform_probe [--smoke | --system | --cpu | --storage | --devices | --events | --wmi \"<WQL>\" | --reg <hive\\key> [value]]");
         return 2;
     }
     return runOverview();

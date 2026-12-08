@@ -23,3 +23,7 @@ if(TARGET pc-health-check)
     target_sources(pc-health-check PRIVATE src/collectors/devices_collector.cpp
         src/ui/devices_list.cpp)
 endif()
+
+if(TARGET pchc_platform_probe)
+    target_sources(pchc_platform_probe PRIVATE src/collectors/devices_collector.cpp)
+endif()
