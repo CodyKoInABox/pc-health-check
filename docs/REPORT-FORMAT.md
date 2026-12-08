@@ -103,3 +103,7 @@ Ids: categories `system processor memory storage graphics battery thermal stabil
 os-integrity security configuration performance`; statuses `ok info unavailable possible
 confirmed`; outcomes `completed partial skipped failed cancelled`; tags `wear maintenance
 bottleneck misconfiguration security`.
+
+`File > Open / Compare Reports` reads this format back. It accepts exactly `schemaVersion` 1 with
+`"format": "pc-health-check-report"`, ignores unknown fields, and refuses newer or damaged files
+with a message; see [COMPARE.md](COMPARE.md).
