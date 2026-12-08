@@ -8,6 +8,7 @@
 //   pchc_platform_probe --reg <HKLM|HKCU>\<key> [value]   read a registry key or value
 //   pchc_platform_probe --storage       every disk and volume fact the storage collector reports
 //   pchc_platform_probe --events        stability events (90 days), crash dumps, as the collector sees them
+//   pchc_platform_probe --gpu           DXGI adapters, display devices, NVML, and the GPU components built
 #include <windows.h>
 
 #include <cstdio>
@@ -15,6 +16,7 @@
 
 #include "core/cpu/cpu_report.h"
 #include "core/events/classify.h"
+#include "core/gpu/gpu_report.h"
 #include "core/overview/labels.h"
 #include "core/overview/system_overview.h"
 #include "core/smbios.h"
@@ -22,9 +24,12 @@
 #include "platform/com.h"
 #include "platform/cpu.h"
 #include "platform/crash_dumps.h"
+#include "platform/display_devices.h"
 #include "platform/dll.h"
+#include "platform/dxgi_adapters.h"
 #include "platform/eventlog.h"
 #include "platform/firmware.h"
+#include "platform/nvml.h"
 #include "platform/elevation.h"
 #include "platform/registry.h"
 #include "platform/storage.h"
@@ -247,6 +252,29 @@ int runEvents() {
     return 0;
 }
 
+int runGpu() {
+    gpu::GpuInputs in;
+    FILETIME ft{};
+    GetSystemTimeAsFileTime(&ft);
+    in.nowMs = static_cast<std::int64_t>(((std::uint64_t{ft.dwHighDateTime} << 32 | ft.dwLowDateTime) - 116444736000000000ull) / 10000);
+    in.adapters = listDxgiAdapters();
+    if (!in.adapters) out(L"DXGI FAILED: " + in.adapters.error());
+    else
+        for (const gpu::DxgiAdapter& a : *in.adapters)
+            out(L"DXGI: " + a.description + L"  " + hex(a.vendorId, 4) + L":" + hex(a.deviceId, 4) +
+                (a.software ? L"  (software)" : L"") + L"  dedicated " + std::to_wstring(a.dedicatedVideoBytes) + L" B");
+    in.devices = listDisplayDevices();
+    if (!in.devices) out(L"SetupAPI FAILED: " + in.devices.error());
+    else
+        for (const gpu::DisplayDevice& d : *in.devices) out(L"Display device: " + d.description + L"  " + d.hardwareId);
+    auto nv = readNvidiaGpus();
+    out(nv ? (nv->error ? L"NVML: started with error: " + *nv->error : L"NVML: " + std::to_wstring(nv->devices.size()) + L" device(s)")
+           : L"NVML: " + nv.error());
+    in.nvml = std::move(nv);
+    for (const Component& c : gpu::buildGpuComponents(in)) printComponent(c);
+    return 0;
+}
+
 int failures = 0;
 void check(bool ok, const std::wstring& what, const std::wstring& detail = L"") {
     out(std::wstring(ok ? L"PASS  " : L"FAIL  ") + what + (detail.empty() ? L"" : L"  -- " + detail));
@@ -391,6 +419,18 @@ int smoke() {
     const auto noLog = readEvents(L"pchc-no-such-log", L"*");
     check(!noLog.ok(), L"eventlog: unknown log gives a reason", noLog.error());
 
+    // Graphics: DXGI always lists at least the Basic Render Driver; SetupAPI lists display devices.
+    const auto adapters = listDxgiAdapters();
+    check(adapters.ok() && !adapters->empty(), L"gpu: DXGI lists adapters",
+          adapters ? std::to_wstring(adapters->size()) + L" adapter(s)" : adapters.error());
+    const auto displays = listDisplayDevices();
+    check(displays.ok(), L"gpu: SetupAPI lists display devices",
+          displays ? std::to_wstring(displays->size()) + L" device(s)" : displays.error());
+    const auto escape = DynamicLibrary::loadFromProgramFiles(L"..\\Windows\\System32\\kernel32.dll");
+    check(!escape.ok(), L"dll: Program Files loader refuses to climb out", escape.ok() ? L"" : escape.error());
+    const auto nv = readNvidiaGpus();
+    out(L"INFO  gpu: NVML " + (nv ? (nv->error ? *nv->error : std::to_wstring(nv->devices.size()) + L" device(s)") : nv.error()));
+
     out(failures == 0 ? L"ALL CHECKS PASSED" : std::to_wstring(failures) + L" CHECK(S) FAILED");
     return failures == 0 ? 0 : 1;
 }
@@ -405,9 +445,10 @@ int wmain(int argc, wchar_t** argv) {
     if (argc >= 3 && std::wstring(argv[1]) == L"--wmi") return runWmi(argv[2]);
     if (argc >= 2 && std::wstring(argv[1]) == L"--storage") return runStorage();
     if (argc >= 2 && std::wstring(argv[1]) == L"--events") return runEvents();
+    if (argc >= 2 && std::wstring(argv[1]) == L"--gpu") return runGpu();
     if (argc >= 3 && std::wstring(argv[1]) == L"--reg") return runReg(argv[2], argc >= 4 ? argv[3] : L"");
     if (argc >= 2) {
-        out(L"usage: pchc_platform_probe [--smoke | --system | --cpu | --storage | --events | --wmi \"<WQL>\" | --reg <hive\\key> [value]]");
+        out(L"usage: pchc_platform_probe [--smoke | --system | --cpu | --storage | --events | --gpu | --wmi \"<WQL>\" | --reg <hive\\key> [value]]");
         return 2;
     }
     return runOverview();

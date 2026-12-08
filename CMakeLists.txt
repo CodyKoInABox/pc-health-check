@@ -158,3 +158,6 @@ include(cmake/cpu.cmake)
 
 # Stability collector (see cmake/stability.cmake).
 include(cmake/stability.cmake)
+
+# GPU collector (see cmake/gpu.cmake).
+include(cmake/gpu.cmake)
