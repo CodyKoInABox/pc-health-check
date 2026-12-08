@@ -178,5 +178,8 @@ include(cmake/config.cmake)
 # Report comparison (see cmake/compare.cmake).
 include(cmake/compare.cmake)
 
+# Application icon dependency (see cmake/app_icon.cmake).
+include(cmake/app_icon.cmake)
+
 # Opt-in active tests (see cmake/active_tests.cmake).
 include(cmake/active_tests.cmake)

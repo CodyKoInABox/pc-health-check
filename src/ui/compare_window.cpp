@@ -13,6 +13,7 @@
 #include "core/format.h"
 #include "platform/dpi.h"
 #include "platform/win_error.h"
+#include "ui/app_icon.h"
 #include "ui/compare_files.h"
 #include "ui/list_view.h"
 
@@ -44,7 +45,7 @@ public:
             wc.lpfnWndProc = &CompareWindow::wndProc;
             wc.hInstance = instance;
             wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
-            wc.hIcon = LoadIconW(nullptr, IDI_APPLICATION);
+            setClassIcons(wc, instance);
             wc.hbrBackground = GetSysColorBrush(COLOR_BTNFACE);
             wc.lpszClassName = kClass;
             return RegisterClassExW(&wc);
