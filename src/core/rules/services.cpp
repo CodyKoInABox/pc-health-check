@@ -18,7 +18,8 @@ constexpr RuleInfo kRules[] = {
      L"ERROR_SERVICE_NEVER_STARTED (1077)"},
     {L"services.crash-events", Stab, L"Services that keep crashing or failing to start",
      L"service.crash_events, service.start_failures, service.event_days",
-     L">= 3 events (7031, 7034, 7000, 7009, 7023) for one service in 30 days = possible; 2 = information",
+     L">= 3 events (7031, 7034, 7000, 7009, 7023) for one service in 30 days = possible; 2 = information; folded into the "
+     L"missing-binary or auto-stopped finding when that one already explains the service",
      L"Heuristic; System log, provider Service Control Manager"},
     {L"services.core-disabled", Cfg, L"Core Windows services that are disabled",
      L"service.core_disabled, service.core_role, service.start_type",
@@ -59,6 +60,23 @@ void autoStopped(const Component& c, const Facts& f, std::vector<Finding>& out) 
                        L"event logs around the time it stopped. If you no longer use the program, set the service to Manual "
                        L"or Disabled yourself.";
     out.push_back(makeFinding(rule(L"services.auto-stopped"), c, std::move(p)));
+}
+
+// When another finding already explains a service (its program is missing, or it is stopped
+// with an error), its crash and start-failure events are the same story: they become evidence
+// there instead of a second finding for the same service.
+void foldEvents(const Facts& f, Finding& into) {
+    const auto crashes = f.number(fact::kSvcCrashEvents);
+    const auto starts = f.number(fact::kSvcStartFailures);
+    const double nCrash = crashes.present() ? crashes.value : 0, nStart = starts.present() ? starts.value : 0;
+    if (nCrash + nStart <= 0) return;
+    const auto days = f.number(fact::kSvcEventDays);
+    for (const Property* p : {crashes.property, starts.property, days.property})
+        if (p) into.evidence.push_back(evidenceOf(*p));
+    std::wstring what;
+    if (nCrash > 0) what += L"crashed " + countText(nCrash, L"time", L"times");
+    if (nStart > 0) what += (what.empty() ? L"" : L" and ") + std::wstring(L"failed to start ") + countText(nStart, L"time", L"times");
+    into.explanation += L" The System log shows it " + what + (days.present() ? L" in the last " + num(days.value) + L" days" : L"") + L".";
 }
 
 void crashEvents(const Component& c, const Facts& f, std::vector<Finding>& out) {
@@ -173,10 +191,12 @@ void evaluateServices(const Report& report, std::vector<Finding>& out) {
             continue;
         }
         const Facts f(c);
-        autoStopped(c, f, out);
-        crashEvents(c, f, out);
-        coreDisabled(c, f, out);
+        const std::size_t first = out.size();
         missingBinary(c, f, out);
+        autoStopped(c, f, out);
+        if (out.size() > first) foldEvents(f, out[first]);
+        else crashEvents(c, f, out);
+        coreDisabled(c, f, out);
     }
     bool anyProblem = false;
     for (std::size_t i = before; i < out.size(); ++i) anyProblem = anyProblem || severityRank(out[i].status) >= 2;
