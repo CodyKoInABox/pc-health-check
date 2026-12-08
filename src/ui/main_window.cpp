@@ -205,7 +205,10 @@ void MainWindow::createChildren() {
         hwnd_, kIdListBase + static_cast<int>(kFindings),
         {{L"Status", 130}, {L"Category", 100}, {L"Subject", 170}, {L"Finding", 300}}, dpi_);
     // The System tab's values include the reason for anything unavailable, so Value gets the width.
-    for (int t : {kSystem, kProcessor, kGpu}) {
+    // Adapter names are long ("NVIDIA GeForce RTX 4070 Ti SUPER"), so the GPU tab's first column is wider.
+    lists_[kGpu] = createReportList(hwnd_, kIdListBase + static_cast<int>(kGpu),
+                                    {{L"Adapter", 175}, {L"Property", 165}, {L"Value", 245}, {L"Source", 140}}, dpi_);
+    for (int t : {kSystem, kProcessor}) {
         lists_[t] = createReportList(hwnd_, kIdListBase + static_cast<int>(t),
                                      {{L"Component", 110}, {L"Property", 165}, {L"Value", 270}, {L"Source", 150}}, dpi_);
     }
