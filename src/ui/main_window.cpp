@@ -21,6 +21,7 @@
 #include "core/devices/devices_view.h"
 #include "core/export/report_export.h"
 #include "core/gpu/labels.h"
+#include "core/lifetime/lifetime_report.h"
 #include "core/memory/memory_report.h"
 #include "core/os/labels.h"
 #include "core/overview/labels.h"
@@ -86,6 +87,7 @@ const NavGroup kNavGroupOf[] = {
     NavGroup::Computer,  // Power
     NavGroup::Computer,  // Devices
     NavGroup::Computer,  // Network
+    NavGroup::Computer,  // Lifetime
     NavGroup::Health,    // Stability
     NavGroup::Health,    // Windows & Security
     NavGroup::Health,    // Configuration
@@ -94,7 +96,7 @@ const NavGroup kNavGroupOf[] = {
 };
 
 const wchar_t* const kTabTitles[] = {L"Summary", L"System",  L"Findings", L"Processor", L"Memory",    L"Hardware", L"Storage",
-                                     L"GPU",     L"Power",   L"Devices",  L"Network", L"Stability", L"Windows && Security", L"Configuration", L"Services", L"Log"};
+                                     L"GPU",     L"Power",   L"Devices",  L"Network", L"Uptime && lifetime", L"Stability", L"Windows && Security", L"Configuration", L"Services", L"Log"};
 
 HWND createChild(HWND parent, DWORD exStyle, const wchar_t* cls, const wchar_t* text, DWORD style, int id) {
     return CreateWindowExW(exStyle, cls, text, WS_CHILD | WS_VISIBLE | style, 0, 0, 0, 0, parent,
@@ -263,6 +265,9 @@ void MainWindow::createChildren() {
     // Adapter names and the "Share of packets in error" style labels need room; Source is the API read.
     lists_[kNetwork] = createReportList(hwnd_, kIdListBase + static_cast<int>(kNetwork),
                                         {{L"Adapter", 190}, {L"Property", 220}, {L"Value", 300}, {L"Source", 150}}, dpi_);
+    // Lifetime values carry long notes ("Only since 2026-09-10, where the System log begins...").
+    lists_[kLifetime] = createReportList(hwnd_, kIdListBase + static_cast<int>(kLifetime),
+                                         {{L"Item", 190}, {L"Property", 210}, {L"Value", 330}, {L"Source", 220}}, dpi_);
     for (int t : {kHardware, kStorage}) {
         lists_[t] = createReportList(hwnd_, kIdListBase + static_cast<int>(t),
                                      {{L"Component", 160}, {L"Property", 160}, {L"Value", 170}, {L"Source", 190}},
@@ -956,6 +961,7 @@ bool MainWindow::tabHasDetails(int tab) {
 // everything else goes by category.
 MainWindow::Tab MainWindow::tabFor(const Component& c) {
     if (overview::isOverviewComponent(c.id)) return kSystem;
+    if (lifetime::isLifetimeComponent(c.id)) return kLifetime;  // Before the category switch: GPU entries live here too.
     if (active::isActiveTestComponent(c))  // Active test results sit with what they tested.
         return c.category == Category::Memory ? kMemory : c.category == Category::Storage ? kStorage : kProcessor;
     if (devices::isDevicesTabComponent(c)) return kDevices;
@@ -1011,6 +1017,7 @@ void MainWindow::populate(const Report& report) {
                                        : tab == kConfig && config::propertyLabel(p.key) != p.key ? config::propertyLabel(p.key)
                                        : tab == kServices                                      ? services::propertyLabel(p.key)
                                        : tab == kNetwork                                       ? network::propertyLabel(p.key)
+                                       : tab == kLifetime                                      ? std::wstring(lifetime::propertyLabel(p.key))
                                                             : std::wstring(overview::propertyLabel(p.key));
             addRow(lists_[tab], {c.name, label, value, p.source});
         }
