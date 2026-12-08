@@ -4,6 +4,7 @@
 //   pchc_platform_probe --smoke         self-checks with PASS/FAIL, exit code 0 when all pass
 //   pchc_platform_probe --wmi "<WQL>"   run a WQL query and print every row
 //   pchc_platform_probe --reg <HKLM|HKCU>\<key> [value]   read a registry key or value
+//   pchc_platform_probe --storage       every disk and volume fact the storage collector reports
 #include <windows.h>
 
 #include <cstdio>
@@ -14,7 +15,9 @@
 #include "platform/com.h"
 #include "platform/dll.h"
 #include "platform/firmware.h"
+#include "platform/elevation.h"
 #include "platform/registry.h"
+#include "platform/storage.h"
 #include "platform/win_error.h"
 #include "platform/wmi.h"
 
@@ -147,6 +150,32 @@ int overview() {
 
 // ---- --smoke -------------------------------------------------------------------------
 
+void printComponent(const Component& c) {
+    out(L"");
+    out(c.name + L"  [" + c.id + L"]");
+    for (const Property& p : c.properties) {
+        std::wstring v = formatValue(p.value);
+        if (const auto* u = std::get_if<Unavailable>(&p.value)) v += L" (" + u->reason + L")";
+        else if (!p.unit.empty()) v += L" " + p.unit;
+        out(L"  " + p.key + L" = " + v + L"    <" + p.source + L">");
+    }
+}
+
+int runStorage() {
+    const bool elevated = isProcessElevated();
+    out(elevated ? L"Running as administrator." : L"Running as a standard user (NVMe health usually needs administrator).");
+    std::vector<storage::DiskSnapshot> disks;
+    for (std::uint32_t n : listPhysicalDisks()) {
+        disks.push_back(readDisk(n, elevated));
+        printComponent(storage::diskComponent(disks.back()));
+    }
+    const auto volumes = readVolumes();
+    for (const auto& v : volumes) printComponent(storage::volumeComponent(v));
+    out(L"");
+    out(storage::summarizeStorageRun(disks, volumes.size()).message);
+    return 0;
+}
+
 int failures = 0;
 void check(bool ok, const std::wstring& what, const std::wstring& detail = L"") {
     out(std::wstring(ok ? L"PASS  " : L"FAIL  ") + what + (detail.empty() ? L"" : L"  -- " + detail));
@@ -212,6 +241,25 @@ int smoke() {
     const auto badNs = WmiConnection::connect(L"ROOT\\pchc_no_such_namespace");
     check(!badNs.ok(), L"wmi: unknown namespace gives a reason", badNs.error());
 
+    // Storage: every Windows system has a fixed volume; disks depend on the machine (VMs
+    // expose virtual disks), so only their consistency is checked.
+    const auto volumes = readVolumes();
+    check(!volumes.empty(), L"storage: at least one fixed volume", std::to_wstring(volumes.size()) + L" volume(s)");
+    for (const auto& v : volumes) {
+        check(v.totalBytes.ok() && v.freeBytes.ok() && *v.freeBytes <= *v.totalBytes,
+              L"storage: free space of " + (v.mountPoints.empty() ? v.volumeName : v.mountPoints.front()),
+              v.totalBytes.ok() ? std::to_wstring(*v.freeBytes) + L" of " + std::to_wstring(*v.totalBytes) + L" bytes free"
+                                : v.totalBytes.error());
+    }
+    for (std::uint32_t n : listPhysicalDisks()) {
+        const auto d = readDisk(n, isProcessElevated());
+        check(d.descriptor.ok(), L"storage: descriptor of PhysicalDrive" + std::to_wstring(n),
+              d.descriptor.ok() ? storage::busTypeName(d.descriptor->busType) : d.descriptor.error());
+        if (d.nvmeHealth)
+            out(L"INFO  storage: NVMe health of PhysicalDrive" + std::to_wstring(n) + L": " +
+                (d.nvmeHealth->ok() ? std::wstring(L"read") : d.nvmeHealth->error()));
+    }
+
     out(failures == 0 ? L"ALL CHECKS PASSED" : std::to_wstring(failures) + L" CHECK(S) FAILED");
     return failures == 0 ? 0 : 1;
 }
@@ -222,9 +270,10 @@ int wmain(int argc, wchar_t** argv) {
     SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32);
     if (argc >= 2 && std::wstring(argv[1]) == L"--smoke") return smoke();
     if (argc >= 3 && std::wstring(argv[1]) == L"--wmi") return runWmi(argv[2]);
+    if (argc >= 2 && std::wstring(argv[1]) == L"--storage") return runStorage();
     if (argc >= 3 && std::wstring(argv[1]) == L"--reg") return runReg(argv[2], argc >= 4 ? argv[3] : L"");
     if (argc >= 2) {
-        out(L"usage: pchc_platform_probe [--smoke | --wmi \"<WQL>\" | --reg <hive\\key> [value]]");
+        out(L"usage: pchc_platform_probe [--smoke | --storage | --wmi \"<WQL>\" | --reg <hive\\key> [value]]");
         return 2;
     }
     return overview();

@@ -132,8 +132,8 @@ endif()
 # Developer tools (not shipped): exercises the Windows helpers against the real OS.
 # ---------------------------------------------------------------------------
 if(WIN32 AND PCHC_BUILD_TOOLS)
-    add_executable(pchc_platform_probe tools/platform_probe.cpp)
-    target_link_libraries(pchc_platform_probe PRIVATE pchc_platform)
+    add_executable(pchc_platform_probe tools/platform_probe.cpp src/platform/elevation.cpp)
+    target_link_libraries(pchc_platform_probe PRIVATE pchc_platform shell32)
     if(MSVC)
         target_link_options(pchc_platform_probe PRIVATE /DEPENDENTLOADFLAG:0x800)
     else()
