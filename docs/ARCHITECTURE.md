@@ -228,6 +228,17 @@ web-style flat design or flashy gradients.
 - Exporters live in `src/core/export/` (portable, unit tested); the Save dialog in
   `src/ui/report_save.cpp`.
 
+### Privacy in reports
+
+Reports are meant to be shared, so they carry no more identifying data than a diagnosis needs:
+
+- Device serial numbers (drives now; others as collectors arrive) are masked to their last four
+  characters (`core/storage/identity.h`), enough to tell two identical drives apart.
+- Components are matched across reports by ids derived from model + serial with a one-way hash,
+  never by the raw serial.
+- The computer name is kept (it names the report); no user names, IP or MAC addresses, product
+  keys or file contents are collected.
+
 ## 9. Safety guarantees (enforced in review)
 
 - No API calls that write system state: no `Set*` configuration APIs, no registry writes,
@@ -268,8 +279,9 @@ Each PR is one concern, builds on both toolchains and keeps host tests green.
    coverage, thresholds in one table, Summary sections and details pane.
 7. **CPU collector**: CPUID/topology/clocks, power plan, throttling counters, ACPI zones.
 8. **Memory collector**: SMBIOS 17, usage/commit/pagefile, rated vs configured speed.
-9. **Storage I**: enumeration, descriptors, NVMe health log, temperatures, volumes/free
-   space/TRIM.
+9. **Storage I** (done): enumeration, descriptors, NVMe health log and Identify,
+   temperatures, volumes/free space, device TRIM support. ATA/USB health plugs in as another
+   optional member of `storage::DiskSnapshot`.
 10. **Storage II**: ATA SMART attributes/thresholds, USB SAT passthrough,
     reliability counters.
 11. **Stability**: event-log collector, minidump index, Reliability Monitor.

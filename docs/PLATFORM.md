@@ -33,6 +33,8 @@ boundary, and nothing in it changes the PC.
 | `platform/registry.h` | `RegKey` read-only registry | 64-bit view by default; enumerates keys and values |
 | `platform/firmware.h` | `readFirmwareTable`, `enumFirmwareTables`, `readSmbios`, `firmwareType` | No driver, no admin rights |
 | `platform/wmi.h` | `WmiConnection::connect/query` over raw COM | Per-row timeout and row cap; NULL becomes `Unavailable` |
+| `core/storage/*.h` | NVMe SMART / Health log and Identify Controller parsers, `STORAGE_DEVICE_DESCRIPTOR` and protocol-data parsers, serial masking, disk and volume facts | Bounds-checked; truncated buffers fail with a reason; 128-bit counters stay exact |
+| `platform/storage.h` | `listPhysicalDisks`, `readDisk`, `readVolumes` | Opens `\\.\PhysicalDriveN` without read/write access where it can; NVMe queries fall back to a read-only handle; never opens for write |
 
 ## Example
 
@@ -58,4 +60,5 @@ if (smbios) for (const auto& dimm : memoryDevices(*smbios)) { /* dimm.speedMTs, 
 - Windows wrappers: `pchc_platform_probe --smoke` (built with `-DPCHC_BUILD_TOOLS=ON`; the
   `msvc` preset registers it with `ctest`, so CI runs it on a real Windows runner). It also
   runs under Wine. `pchc_platform_probe` with no arguments prints what the helpers read on
-  the current machine, and `--wmi "<WQL>"` / `--reg <key> [value]` run ad-hoc reads.
+  the current machine, and `--wmi "<WQL>"` / `--reg <key> [value]` run ad-hoc reads. `--storage` prints every disk and
+  volume fact the storage collector reports (run it elevated to include NVMe health).
