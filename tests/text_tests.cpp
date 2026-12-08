@@ -63,3 +63,10 @@ TEST_CASE("Result carries a value or a reason") {
     Result<std::wstring> s = std::wstring(L"x");
     CHECK(s->size() == 1);
 }
+
+TEST_CASE("Result dereference operators") {
+    Result<std::wstring> s = std::wstring(L"abc");
+    CHECK(*s == L"abc" && s->size() == 3);
+    *s = L"x";
+    CHECK(s.value() == L"x");
+}

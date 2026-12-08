@@ -29,6 +29,8 @@ public:
     // Precondition: ok(). Check first; there is no throwing accessor on purpose.
     T& value() noexcept { return *std::get_if<0>(&v_); }
     const T& value() const noexcept { return *std::get_if<0>(&v_); }
+    T& operator*() noexcept { return value(); }
+    const T& operator*() const noexcept { return value(); }
     T* operator->() noexcept { return &value(); }
     const T* operator->() const noexcept { return &value(); }
 
