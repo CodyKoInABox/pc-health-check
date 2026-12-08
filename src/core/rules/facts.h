@@ -87,6 +87,19 @@ inline constexpr const wchar_t* kBatteryFullMwh = L"battery.full_charge_capacity
 // --- Graphics ----------------------------------------------------------------------------
 inline constexpr const wchar_t* kGpuPcieWidth = L"gpu.pcie_link_width";
 inline constexpr const wchar_t* kGpuPcieMaxWidth = L"gpu.pcie_max_link_width";
+// Vendor-reported (NVML) temperatures and limits, degrees C.
+inline constexpr const wchar_t* kGpuTemperatureC = L"gpu.temperature_c";
+inline constexpr const wchar_t* kGpuSlowdownTempC = L"gpu.temperature_slowdown_c";
+inline constexpr const wchar_t* kGpuShutdownTempC = L"gpu.temperature_shutdown_c";
+inline constexpr const wchar_t* kGpuMaxOperatingTempC = L"gpu.temperature_max_operating_c";
+// NVML clocks event (throttle) reason bit mask at the time of the scan (int).
+inline constexpr const wchar_t* kGpuClocksEventReasons = L"gpu.clocks_event_reasons";
+inline constexpr const wchar_t* kGpuEccEnabled = L"gpu.ecc_enabled";  // bool
+inline constexpr const wchar_t* kGpuEccUncorrectedAggregate = L"gpu.ecc_uncorrected_aggregate";  // lifetime
+inline constexpr const wchar_t* kGpuEccUncorrectedVolatile = L"gpu.ecc_uncorrected_volatile";    // since driver load
+inline constexpr const wchar_t* kGpuEccCorrectedAggregate = L"gpu.ecc_corrected_aggregate";
+inline constexpr const wchar_t* kGpuDriverAgeDays = L"gpu.driver_age_days";  // from the driver package date
+// Display driver resets (TDR) are counted by the stability collector: kEventsGpuResets.
 
 // --- Devices and drivers (Component ids "devices/<hash>", one per present device) -------------
 // The class is Windows' device setup class name ("Net", "Display", "USB", "HDC", ...).

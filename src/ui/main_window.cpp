@@ -14,6 +14,7 @@
 #include "core/cpu/cpu_report.h"
 #include "core/devices/devices_view.h"
 #include "core/export/report_export.h"
+#include "core/gpu/labels.h"
 #include "core/overview/labels.h"
 #include "core/overview/system_overview.h"
 #include "core/rules/rules.h"
@@ -56,8 +57,8 @@ constexpr bool isSectionHeader(LPARAM param) { return param <= kSectionHeaderBas
 constexpr const wchar_t kDetailsHint[] =
     L"Select a category to filter the lists, or an item to see what it means, what you can do and the evidence.";
 
-const wchar_t* const kTabTitles[] = {L"Summary", L"System",    L"Findings",       L"Processor", L"Hardware",
-                                     L"Storage", L"Devices", L"Stability", L"OS && Security", L"Log"};
+const wchar_t* const kTabTitles[] = {L"Summary", L"System",  L"Findings", L"Processor",      L"Hardware", L"Storage",
+                                     L"GPU",     L"Devices", L"Stability", L"OS && Security", L"Log"};
 
 HWND createChild(HWND parent, DWORD exStyle, const wchar_t* cls, const wchar_t* text, DWORD style, int id) {
     return CreateWindowExW(exStyle, cls, text, WS_CHILD | WS_VISIBLE | style, 0, 0, 0, 0, parent,
@@ -206,6 +207,9 @@ void MainWindow::createChildren() {
         hwnd_, kIdListBase + static_cast<int>(kFindings),
         {{L"Status", 130}, {L"Category", 100}, {L"Subject", 170}, {L"Finding", 300}}, dpi_);
     // The System tab's values include the reason for anything unavailable, so Value gets the width.
+    // Adapter names are long ("NVIDIA GeForce RTX 4070 Ti SUPER"), so the GPU tab's first column is wider.
+    lists_[kGpu] = createReportList(hwnd_, kIdListBase + static_cast<int>(kGpu),
+                                    {{L"Adapter", 175}, {L"Property", 165}, {L"Value", 245}, {L"Source", 140}}, dpi_);
     for (int t : {kSystem, kProcessor}) {
         lists_[t] = createReportList(hwnd_, kIdListBase + static_cast<int>(t),
                                      {{L"Component", 110}, {L"Property", 165}, {L"Value", 270}, {L"Source", 150}}, dpi_);
@@ -759,6 +763,7 @@ MainWindow::Tab MainWindow::tabFor(const Component& c) {
     switch (c.category) {
         case Category::Storage: return kStorage;
         case Category::Stability: return kStability;
+        case Category::Graphics: return kGpu;
         case Category::OsIntegrity:
         case Category::Security:
         case Category::Configuration:
@@ -766,7 +771,6 @@ MainWindow::Tab MainWindow::tabFor(const Component& c) {
         case Category::System:
         case Category::Processor:
         case Category::Memory:
-        case Category::Graphics:
         case Category::Battery:
         case Category::Thermal: break;
     }
@@ -795,7 +799,8 @@ void MainWindow::populate(const Report& report) {
                 value += L" (" + u->reason + L")";
             else if (!p.unit.empty())
                 value += L" " + p.unit;
-            addRow(lists_[tab], {c.name, std::wstring(overview::propertyLabel(p.key)), value, p.source});
+            const std::wstring label(tab == kGpu ? gpu::propertyLabel(p.key) : overview::propertyLabel(p.key));
+            addRow(lists_[tab], {c.name, label, value, p.source});
         }
     }
 

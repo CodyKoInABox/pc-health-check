@@ -29,7 +29,7 @@ boundary, and nothing in it changes the PC.
 | `platform/handle.h` | `UniqueHandle`, `UniqueRegKey` | Move-only RAII |
 | `platform/com.h` | `ComApartment` (MTA), `ComPtr`, `Bstr`, `Variant` | One `ComApartment` per thread that uses COM |
 | `platform/win_error.h` | `win32ErrorMessage`, `hresultMessage` | Message plus numeric code |
-| `platform/dll.h` | `DynamicLibrary::loadSystem` | Bare file names, System32 search only |
+| `platform/dll.h` | `DynamicLibrary::loadSystem`, `loadFromProgramFiles` | Bare file names, System32 search only; Program Files path from HKLM, no `..`, imports from its folder and System32 |
 | `platform/registry.h` | `RegKey` read-only registry | 64-bit view by default; enumerates keys and values |
 | `platform/firmware.h` | `readFirmwareTable`, `enumFirmwareTables`, `readSmbios`, `firmwareType` | No driver, no admin rights |
 | `platform/wmi.h` | `WmiConnection::connect/query` over raw COM | Per-row timeout and row cap; NULL becomes `Unavailable` |
@@ -37,6 +37,10 @@ boundary, and nothing in it changes the PC.
 | `platform/storage.h` | `listPhysicalDisks`, `readDisk`, `readVolumes` | Opens `\\.\PhysicalDriveN` without read/write access where it can; NVMe queries fall back to a read-only handle. ATA SMART (SATA: `IOCTL_ATA_PASS_THROUGH`, then `SMART_RCV_DRIVE_DATA`; USB: SAT (16), then (12)) needs a read/write handle, through which only the four read-only commands in `core/storage/ata.h` are sent |
 | `core/events/*.h` | Event XML reader, event record decoding, classification, incident merging, dump header parser (see `docs/STABILITY.md`) | No DTDs or external entities; malformed XML fails with a reason |
 | `platform/eventlog.h` | `readEvents` over `EvtQuery`/`EvtNext`/`EvtRender`, messages via `EvtFormatMessage` | Newest first, record cap, per-batch timeout; read-only API surface |
+| `core/gpu/*.h` | NVML entry point declarations and reader, PCI hardware-ID parsing, GPU component builder, labels (see `docs/GPU.md`) | Reads through a function table, so tests use a fake NVML |
+| `platform/dxgi_adapters.h` | `listDxgiAdapters` (DXGI, DXGI 1.4 memory use, D3D12 UMA) | `dxgi.dll` / `d3d12.dll` loaded from System32 at run time |
+| `platform/display_devices.h` | `listDisplayDevices` (SetupAPI device properties) | Missing property = not reported; failed query = reason |
+| `platform/nvml.h` | `readNvidiaGpus` | `nvml.dll` from System32, else NVSMI under Program Files |
 | `platform/crash_dumps.h` | `dumpLocations`, `scanDumpFolder`, `scanDumpFile` | Read-only with full sharing; header bytes only; access denied becomes an error with the reason |
 | `core/devices/*.h` | Device Manager problem codes in plain language, device snapshots to components, link state from adapter rows, Devices tab rows (see `docs/DEVICES.md`) | Pure; privacy masking and hashed ids; missing data is `Unavailable` with a reason |
 | `platform/devices.h` | `enumeratePresentDevices`, `readDriverSignatures`, `readNetworkLinks`, `readSpeedSetting` | SetupAPI/CfgMgr32 read only; signatures and link state through WMI; the driver key is opened with `KEY_READ` |

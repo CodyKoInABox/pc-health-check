@@ -31,6 +31,11 @@ public:
     // DLL planted next to a downloaded exe cannot be picked up.
     static Result<DynamicLibrary> loadSystem(std::wstring_view fileName);
 
+    // Loads a library installed under the 64-bit Program Files folder (read from HKLM, not the
+    // environment), e.g. L"NVIDIA Corporation\\NVSMI\\nvml.dll". The relative path may not
+    // climb out ("..") or be absolute. Its own imports resolve from its folder and System32.
+    static Result<DynamicLibrary> loadFromProgramFiles(std::wstring_view relativePath);
+
     // Typed export lookup; nullptr when the export is missing (older driver version...).
     template <class Fn>
     Fn proc(const char* name) const {
