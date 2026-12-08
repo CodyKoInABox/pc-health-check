@@ -43,7 +43,7 @@ struct Glyph {
 
 constexpr Segment kCheck[] = {{0.27, 0.52, 0.43, 0.68}, {0.43, 0.68, 0.74, 0.32}};
 constexpr Segment kInfo[] = {{0.5, 0.45, 0.5, 0.74}, {0.5, 0.27, 0.5, 0.27}};
-constexpr Segment kDash[] = {{0.30, 0.5, 0.70, 0.5}};
+constexpr Segment kDots[] = {{0.27, 0.5, 0.27, 0.5}, {0.5, 0.5, 0.5, 0.5}, {0.73, 0.5, 0.73, 0.5}};
 constexpr Segment kBang[] = {{0.5, 0.24, 0.5, 0.55}, {0.5, 0.74, 0.5, 0.74}};
 constexpr Segment kCross[] = {{0.32, 0.32, 0.68, 0.68}, {0.68, 0.32, 0.32, 0.68}};
 
@@ -51,7 +51,7 @@ Glyph glyphFor(Status s) {
     switch (s) {
         case Status::Ok: return {kCheck, 2, 0.15};
         case Status::Info: return {kInfo, 2, 0.15};
-        case Status::Unavailable: return {kDash, 1, 0.14};
+        case Status::Unavailable: return {kDots, 3, 0.15};
         case Status::Possible: return {kBang, 2, 0.16};
         case Status::Confirmed: return {kCross, 2, 0.15};
     }

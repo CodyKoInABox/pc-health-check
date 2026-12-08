@@ -1,6 +1,6 @@
 // Small round status indicators (green / yellow / red / gray, plus blue for plain info),
 // drawn at run time so they stay crisp at any DPI and cost no resource bytes.
-// Each one carries a glyph (check, !, x, -, i) so colour is never the only signal.
+// Each one carries a glyph (check, !, x, ..., i) so colour is never the only signal.
 #pragma once
 
 #include <windows.h>
