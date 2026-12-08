@@ -2,10 +2,13 @@
 # Mode / GPU scheduling / visual effects, NVMe PCIe links), kept apart from the main source
 # lists so parallel work does not collide. Included last from the top-level CMakeLists.txt.
 target_sources(pchc_core PRIVATE
+    src/core/config/config_report.cpp
     src/core/config/display.cpp
+    src/core/config/labels.cpp
     src/core/config/startup.cpp)
 
 if(TARGET pchc_core_tests)
     target_sources(pchc_core_tests PRIVATE
+        tests/config_report_tests.cpp
         tests/config_startup_tests.cpp)
 endif()
