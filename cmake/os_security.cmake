@@ -16,3 +16,8 @@ if(TARGET pchc_core_tests)
         tests/os_security_report_tests.cpp
         tests/os_security_rules_tests.cpp)
 endif()
+
+if(TARGET pchc_platform)
+    target_sources(pchc_platform PRIVATE
+        src/platform/os_state.cpp)
+endif()
