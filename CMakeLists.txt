@@ -51,11 +51,12 @@ if(WIN32)
         src/platform/dll.cpp
         src/platform/firmware.cpp
         src/platform/registry.cpp
-        src/platform/win_error.cpp)
+        src/platform/win_error.cpp
+        src/platform/wmi.cpp)
     target_include_directories(pchc_platform PUBLIC src)
     target_compile_definitions(pchc_platform PUBLIC
         UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX _WIN32_WINNT=0x0A00 NTDDI_VERSION=0x0A000000)
-    target_link_libraries(pchc_platform PUBLIC pchc_core ole32 oleaut32 advapi32)
+    target_link_libraries(pchc_platform PUBLIC pchc_core ole32 oleaut32 advapi32 wbemuuid)
 
     add_executable(pc-health-check WIN32
         src/app/main.cpp
