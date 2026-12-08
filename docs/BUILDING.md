@@ -41,6 +41,21 @@ cmake --build --preset host-tests
 ctest --preset host-tests
 ```
 
+## Platform probe and Windows smoke test
+
+`-DPCHC_BUILD_TOOLS=ON` (already set by the `msvc` preset) also builds
+`pchc_platform_probe.exe`, a developer console tool that is not part of the shipped app:
+
+```powershell
+pchc_platform_probe.exe                              # what the helpers read on this PC
+pchc_platform_probe.exe --smoke                      # self-checks, exit code 0 when all pass
+pchc_platform_probe.exe --wmi "SELECT * FROM Win32_BIOS"
+pchc_platform_probe.exe --reg "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion" ProductName
+```
+
+`ctest --preset msvc-release` runs the smoke test next to the core unit tests. On Linux:
+`cmake --preset mingw-release -DPCHC_BUILD_TOOLS=ON`, then `wine build/mingw-release/pchc_platform_probe.exe --smoke`.
+
 ## Notes
 
 - Only the `msvc` preset adds `/DEPENDENTLOADFLAG:0x800` (static imports from System32
