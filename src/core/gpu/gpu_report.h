@@ -21,7 +21,8 @@ struct DxgiAdapter {
     std::uint64_t dedicatedVideoBytes = 0, dedicatedSystemBytes = 0, sharedSystemBytes = 0;
     std::uint32_t luidHigh = 0, luidLow = 0;
     bool software = false;  // DXGI_ADAPTER_FLAG_SOFTWARE (WARP / Basic Render Driver).
-    Result<std::uint64_t> localUsageBytes = notRead<std::uint64_t>();   // IDXGIAdapter3, local segment
+    // IDXGIAdapter3 local segment budget. Its CurrentUsage is this program's own use, not the
+    // GPU's, so it is not read (NVML reports the whole GPU's use on NVIDIA).
     Result<std::uint64_t> localBudgetBytes = notRead<std::uint64_t>();
     Result<bool> unifiedMemory = notRead<bool>();  // D3D12 architecture UMA: integrated GPU.
 };

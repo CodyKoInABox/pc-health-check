@@ -81,6 +81,13 @@ std::optional<std::size_t> matchNvml(const DxgiAdapter& a, const DisplayDevice* 
     return std::nullopt;
 }
 
+bool sameHardware(const DxgiAdapter& a, const DxgiAdapter& b) {
+    return a.vendorId == b.vendorId && a.deviceId == b.deviceId && a.subsystemId == b.subsystemId &&
+           a.revision == b.revision && a.description == b.description && a.dedicatedVideoBytes == b.dedicatedVideoBytes;
+}
+
+std::wstring luidText(const DxgiAdapter& a) { return hex((std::uint64_t{a.luidHigh} << 32) | a.luidLow, 16); }
+
 void addDxgi(Builder& b, const DxgiAdapter& a) {
     b.add(L"gpu.vendor", Value{vendorName(a.vendorId)}, kSrcDxgi);
     b.add(L"gpu.pci_ids", Value{L"VEN_" + hex(a.vendorId, 4).substr(2) + L" DEV_" + hex(a.deviceId, 4).substr(2) +
@@ -93,10 +100,8 @@ void addDxgi(Builder& b, const DxgiAdapter& a) {
         b.add(L"gpu.type", Value{Unavailable{a.unifiedMemory.error()}}, L"Direct3D 12 architecture (UMA)");
     b.add(L"gpu.dedicated_memory_mb", Value{mib(a.dedicatedVideoBytes)}, kSrcDxgi, L"MB");
     b.add(L"gpu.shared_memory_mb", Value{mib(a.sharedSystemBytes)}, kSrcDxgi, L"MB");
-    if (a.localUsageBytes) b.add(L"gpu.vram_used_mb", Value{mib(*a.localUsageBytes)}, kSrcDxgi, L"MB");
-    else b.add(L"gpu.vram_used_mb", Value{Unavailable{a.localUsageBytes.error()}}, kSrcDxgi, L"MB");
     if (a.localBudgetBytes) b.add(L"gpu.vram_budget_mb", Value{mib(*a.localBudgetBytes)}, kSrcDxgi, L"MB");
-    b.add(L"gpu.luid", Value{hex((std::uint64_t{a.luidHigh} << 32) | a.luidLow, 16)}, kSrcDxgi);
+    b.add(L"gpu.luid", Value{luidText(a)}, kSrcDxgi);
 }
 
 void addDevice(Builder& b, const DisplayDevice& d, std::int64_t nowMs) {
@@ -217,12 +222,31 @@ std::vector<Component> buildGpuComponents(const GpuInputs& in) {
     };
 
     if (in.adapters) {
+        struct Shown {
+            const DxgiAdapter* adapter;
+            std::size_t component;
+        };
+        std::vector<Shown> shown;
         for (const DxgiAdapter& a : *in.adapters) {
             if (a.software) continue;
+            const auto di = matchDevice(a, devices, deviceClaimed);
+            // DXGI can list one GPU twice under two LUIDs (seen on a real PC: same name, PCI ids and
+            // memory, one display device). When the device properties were read and have no device
+            // left for this entry, it is the same hardware as an earlier one: note it there rather
+            // than showing a second card without driver, link or sensor data.
+            if (!di && in.devices) {
+                const Shown* twin = nullptr;
+                for (const Shown& s : shown)
+                    if (sameHardware(*s.adapter, a)) twin = &s;
+                if (twin) {
+                    Builder{out[twin->component]}.add(L"gpu.dxgi_other_luid", Value{luidText(a)}, kSrcDxgi);
+                    continue;
+                }
+            }
+            shown.push_back({&a, out.size()});
             Builder b{newComponent(a.description)};
             b.add(L"gpu.name", Value{a.description}, kSrcDxgi);
             addDxgi(b, a);
-            const auto di = matchDevice(a, devices, deviceClaimed);
             const DisplayDevice* dev = di ? &devices[*di] : nullptr;
             if (dev) addDevice(b, *dev, in.nowMs);
             else if (!in.devices) b.add(L"gpu.driver_version", Value{Unavailable{in.devices.error()}}, kSrcSetupApi);
