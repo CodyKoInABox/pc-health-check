@@ -5,6 +5,7 @@
 #include <cwctype>
 #include <optional>
 
+#include "core/cim.h"
 #include "core/format.h"
 #include "core/lifetime/lifetime_report.h"
 #include "core/text.h"
@@ -338,6 +339,126 @@ void configurationRow(const Report& r, Section& s) {
     s.rows.push_back(std::move(row));
 }
 
+// ---- Lifetime rows -----------------------------------------------------------------------
+
+void uptimeRows(const Report& r, Section& s) {
+    const Component* os = byId(r, L"system/os");
+    const Component* up = byId(r, lifetime::kUptimeId);
+    const Component* power = byId(r, L"power/settings");
+
+    Row uptime{L"Uptime", L"", kind(Status::Info, L"Counter"), Target::Lifetime, L"GetTickCount64"};
+    const auto running = text(os, L"os.uptime");
+    const auto since = firstText({{os, L"os.last_boot"}, {up, L"lifetime.kernel_started"}});
+    if (running || since) {
+        uptime.value = joinParts({running.value_or(L""), since ? L"since " + *since : L""});
+        const auto lastOn = text(up, L"lifetime.last_power_on");
+        const auto lastKind = text(up, L"lifetime.last_power_on_kind");
+        if (lastOn && since && *lastOn != *since && lastKind && lastKind->starts_with(L"Fast Startup"))
+            uptime.value += std::wstring(kDot) + L"last power-on " + *lastOn + L" (Fast Startup)";
+    } else {
+        uptime = Row{L"Uptime", L"Not in this report", kind(Status::Unavailable, L"Unavailable"), Target::Lifetime, L""};
+    }
+    s.rows.push_back(std::move(uptime));
+
+    const auto fast = up && flag(up, L"lifetime.fast_startup") ? flag(up, L"lifetime.fast_startup") : flag(power, L"power.fast_startup");
+    if (fast)
+        s.rows.push_back({L"Fast Startup",
+                          *fast ? L"On: Shut down hibernates Windows, so uptime only restarts after Restart"
+                                : L"Off: Shut down closes Windows completely",
+                          kind(Status::Info, L"Setting"), Target::Lifetime, L"HiberbootEnabled"});
+
+    if (auto installed = text(os, L"os.install_date")) {
+        std::wstring value = *installed;
+        if (installed->size() >= 10) {
+            const auto y = parseInt64(std::wstring_view(*installed).substr(0, 4));
+            const auto mo = parseInt64(std::wstring_view(*installed).substr(5, 2));
+            const auto d = parseInt64(std::wstring_view(*installed).substr(8, 2));
+            if (y && mo && d && r.finishedUnixMs > 0) {
+                const double days = static_cast<double>(r.finishedUnixMs / 86'400'000 -
+                                                        daysFromCivil(static_cast<int>(*y), static_cast<int>(*mo), static_cast<int>(*d)));
+                if (days >= 0) value += std::wstring(kDot) + formatDecimal(days / 365.25, 1) + L" years ago";
+            }
+        }
+        s.rows.push_back({L"Windows installed", value, kind(Status::Info, L"Recorded date"), Target::System,
+                          L"Registry: InstallDate (an in-place upgrade keeps the original date)"});
+    }
+}
+
+void historyRow(const Report& r, Section& s) {
+    const Component* h = byId(r, lifetime::kHistoryId);
+    if (!h) return;
+    Row row{L"Power-on history", L"", kind(Status::Info, L"Event log (minimum)"), Target::Lifetime,
+            L"System event log: start, sleep and shutdown events"};
+    const auto awake = number(h, L"lifetime.awake_h");
+    if (!awake) {
+        row.value = unavailableReason(h, L"lifetime.awake_h").value_or(L"Not available");
+        row.health = kind(Status::Unavailable, L"Unavailable");
+    } else {
+        const auto since = text(h, L"lifetime.log_since");
+        const auto days = number(h, L"lifetime.log_days");
+        const auto perDay = number(h, L"lifetime.awake_per_day_h");
+        std::wstring lead = L"at least " + groupThousands(static_cast<std::int64_t>(std::llround(*awake))) + L" h awake";
+        if (since) lead += L" since " + since->substr(0, 10);
+        if (days) lead += L" (" + formatDecimal(*days, 0) + L" days" + (perDay ? L", " + formatDecimal(*perDay, 1) + L" h/day" : L"") + L")";
+        const auto boots = number(h, L"lifetime.boots");
+        const auto resumes = number(h, L"lifetime.resumes");
+        row.value = joinParts({lead, boots ? groupThousands(static_cast<std::int64_t>(*boots)) + L" starts" : L"",
+                               resumes ? groupThousands(static_cast<std::int64_t>(*resumes)) + L" resumes" : L""});
+    }
+    s.rows.push_back(std::move(row));
+}
+
+void diskLifetimeRows(const Report& r, Section& s) {
+    for (const Component* d : byPrefix(r, L"storage/disk")) {
+        Row row{diskLabel(d), L"", kind(Status::Info, L"Drive counter"), Target::Storage, L"The drive's own SMART / NVMe counters"};
+        const auto hours = firstNumber({{d, L"nvme.power_on_hours"}, {d, L"ata.power_on_hours"}});
+        const auto cycles = firstNumber({{d, L"nvme.power_cycles"}, {d, L"ata.power_cycles"}});
+        const auto unsafe = number(d, L"nvme.unsafe_shutdowns");
+        const auto written = firstNumber({{d, L"nvme.data_written_gb"}, {d, L"ata.host_written_gb"}});
+        if (!hours && !cycles && !written) {
+            row.value = unavailableReason(d, L"disk.health_data").value_or(L"This drive reports no lifetime counters");
+            row.health = kind(Status::Unavailable, L"Unavailable");
+        } else {
+            row.value = joinParts({hours ? groupThousands(static_cast<std::int64_t>(*hours)) + L" h powered on (" + years(*hours) + L")" : L"",
+                                   cycles ? groupThousands(static_cast<std::int64_t>(*cycles)) + L" power cycles" : L"",
+                                   unsafe ? groupThousands(static_cast<std::int64_t>(*unsafe)) + L" unsafe shutdowns" : L"",
+                                   written ? formatDecimal(*written / 1000.0, 1) + L" TB written" : L""});
+        }
+        const std::wstring model = diskModel(d);
+        if (!model.empty()) row.item += L" (" + model + L")";
+        s.rows.push_back(std::move(row));
+    }
+}
+
+void gpuLifetimeRows(const Report& r, Section& s) {
+    for (const Component* g : byPrefix(r, lifetime::kGpuIdPrefix)) {
+        Row row{tidyName(g->name), L"", kind(Status::Info, L"Estimate"), Target::Lifetime,
+                L"Estimate: Windows awake time (System event log) since the card was installed. No GPU records its own running hours."};
+        const auto est = number(g, L"lifetime.gpu_on_hours_estimate");
+        const auto from = text(g, L"lifetime.estimate_from");
+        const auto installed = text(g, L"lifetime.device_first_installed");
+        if (est) {
+            row.value = joinParts({L"about " + groupThousands(static_cast<std::int64_t>(std::llround(*est))) + L" h on" + (from ? L" since " + *from : L""),
+                                   installed ? L"installed " + *installed : L""});
+        } else {
+            row.value = joinParts({unavailableReason(g, L"lifetime.gpu_on_hours_estimate").value_or(L"No estimate"),
+                                   installed ? L"installed " + *installed : L""});
+            row.health = kind(Status::Unavailable, L"Unavailable");
+        }
+        s.rows.push_back(std::move(row));
+    }
+}
+
+void monitorRows(const Report& r, Section& s) {
+    for (const Component* m : byPrefix(r, lifetime::kMonitorIdPrefix)) {
+        const auto made = text(m, L"lifetime.monitor_made");
+        const auto first = text(m, L"lifetime.device_first_installed");
+        if (!made && !first) continue;
+        s.rows.push_back({m->name, joinParts({made ? L"made " + *made : L"", first ? L"first connected " + *first : L""}),
+                          kind(Status::Info, made ? L"EDID" : L"Recorded date"), Target::Lifetime, L"Monitor EDID; device install date"});
+    }
+}
+
 }  // namespace
 
 Health healthFrom(const Report& r, const std::vector<std::size_t>& findings) {
@@ -395,6 +516,17 @@ Dashboard buildDashboard(const Report& r) {
     configurationRow(r, specs);
     d.sections.push_back(std::move(specs));
 
+    Section life{L"Uptime and lifetime",
+                 L"How long this PC and its parts have been running. Drive counters are kept by the drives themselves. Event log "
+                 L"figures only cover the period the System log still holds and are a minimum. A graphics card records no running "
+                 L"hours, so its figure is an estimate.",
+                 {}};
+    uptimeRows(r, life);
+    historyRow(r, life);
+    diskLifetimeRows(r, life);
+    gpuLifetimeRows(r, life);
+    monitorRows(r, life);
+    d.sections.push_back(std::move(life));
     return d;
 }
 

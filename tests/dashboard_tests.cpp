@@ -3,6 +3,7 @@
 
 #include "core/compare/report_reader.h"
 #include "core/dashboard/dashboard.h"
+#include "core/lifetime/lifetime_report.h"
 #include "test_support.h"
 
 using namespace pchc;
@@ -51,7 +52,7 @@ Finding finding(std::wstring rule, Category c, Status s, std::wstring subject, s
 TEST_CASE("dashboard: the real report's specs read like a CPU-Z summary") {
     const Report r = realReport();
     const Dashboard d = buildDashboard(r);
-    CHECK(d.sections.size() == 1);
+    CHECK(d.sections.size() == 2);
     const Row* cpu = row(d, L"Processor");
     CHECK(cpu && cpu->value == L"Intel Core i9-9900K CPU @ 3.60GHz \u00B7 8 cores / 16 threads \u00B7 3.6 GHz base");
     CHECK(cpu && cpu->target == Target::Processor);
@@ -87,6 +88,60 @@ TEST_CASE("dashboard: disks take their own findings, their NVMe link and their v
     CHECK(d2 && d2->value.starts_with(L"Model not reported"));
 }
 
+TEST_CASE("dashboard: lifetime section uses real counters and says what kind each figure is") {
+    const Report r = realReport();
+    const Dashboard d = buildDashboard(r);
+    const Row* up = rowIn(d, 1, L"Uptime");
+    CHECK(up && up->value == L"4 d 6 h 35 min \u00B7 since 2026-12-04 15:24:36 UTC");
+    CHECK(up && up->health.word == L"Counter");
+    const Row* fast = rowIn(d, 1, L"Fast Startup");
+    CHECK(fast && fast->value.starts_with(L"On:"));
+    const Row* inst = rowIn(d, 1, L"Windows installed");
+    CHECK(inst && inst->value == L"2023-07-14 (UTC) \u00B7 3.4 years ago");
+    bool disk0 = false;
+    for (const Row& x : d.sections[1].rows)
+        if (x.item.starts_with(L"Disk 0")) {
+            disk0 = true;
+            CHECK(x.value == L"15,711 h powered on (1.8 years) \u00B7 986 power cycles \u00B7 75 unsafe shutdowns \u00B7 35.0 TB written");
+            CHECK(x.health.word == L"Drive counter");
+        }
+    CHECK(disk0);
+    // This report predates the lifetime collector: no history row, nothing made up.
+    CHECK(!rowIn(d, 1, L"Power-on history"));
+}
+
+TEST_CASE("dashboard: lifetime collector output becomes history and estimate rows") {
+    Report r;
+    r.finishedUnixMs = 1'796'767'203'223;
+    r.components.push_back({lifetime::kHistoryId, Category::System, L"Power-on history",
+                            {p(L"lifetime.log_since", std::wstring(L"2026-09-10 00:00:00 UTC")), p(L"lifetime.log_days", 89.9),
+                             p(L"lifetime.awake_h", 812.46, L"h"), p(L"lifetime.awake_per_day_h", 9.0, L"h"),
+                             p(L"lifetime.boots", std::int64_t{120}), p(L"lifetime.resumes", std::int64_t{41})}});
+    r.components.push_back({L"lifetime/gpu/0", Category::Graphics, L"NVIDIA GeForce RTX 4060 Ti",
+                            {p(L"lifetime.device_first_installed", std::wstring(L"2024-03-02")),
+                             p(L"lifetime.gpu_on_hours_estimate", 812.4, L"h"), p(L"lifetime.estimate_from", std::wstring(L"2026-09-10"))}});
+    r.components.push_back({L"lifetime/monitor/0", Category::System, L"LG ULTRAGEAR",
+                            {p(L"lifetime.monitor_made", std::wstring(L"week 23 of 2019")),
+                             p(L"lifetime.device_first_installed", std::wstring(L"2023-07-14"))}});
+    const Dashboard d = buildDashboard(r);
+    const Row* h = rowIn(d, 1, L"Power-on history");
+    CHECK(h && h->value == L"at least 812 h awake since 2026-09-10 (90 days, 9.0 h/day) \u00B7 120 starts \u00B7 41 resumes");
+    CHECK(h && h->health.word == L"Event log (minimum)");
+    const Row* g = rowIn(d, 1, L"NVIDIA GeForce RTX 4060 Ti");
+    CHECK(g && g->value == L"about 812 h on since 2026-09-10 \u00B7 installed 2024-03-02");
+    CHECK(g && g->health.word == L"Estimate" && g->source.starts_with(L"Estimate:"));
+    const Row* m = rowIn(d, 1, L"LG ULTRAGEAR");
+    CHECK(m && m->value == L"made week 23 of 2019 \u00B7 first connected 2023-07-14");
+
+    r.components[0].properties = {p(L"lifetime.awake_h", Unavailable{L"The System event log could not be read: Access is denied"}, L"h")};
+    r.components[1].properties = {p(L"lifetime.gpu_on_hours_estimate", Unavailable{L"No power-on history"}, L"h")};
+    const Dashboard d2 = buildDashboard(r);
+    const Row* h2 = rowIn(d2, 1, L"Power-on history");
+    CHECK(h2 && h2->health.status == Status::Unavailable && h2->value.find(L"Access is denied") != std::wstring::npos);
+    const Row* g2 = rowIn(d2, 1, L"NVIDIA GeForce RTX 4060 Ti");
+    CHECK(g2 && g2->health.status == Status::Unavailable && g2->value == L"No power-on history");
+}
+
 TEST_CASE("dashboard: health words, empty reports and details text") {
     Report r;
     r.findings = {finding(L"cpu.a", Category::Processor, Status::Ok, L"x"), finding(L"cpu.b", Category::Processor, Status::Unavailable, L"x"),
@@ -103,6 +158,7 @@ TEST_CASE("dashboard: health words, empty reports and details text") {
     const Row* cpu = row(empty, L"Processor");
     CHECK(cpu && cpu->health.word == L"Not checked" && cpu->value == L"Name not read");
     CHECK(row(empty, L"Graphics") && row(empty, L"Graphics")->value == L"No graphics adapter in this report");
+    CHECK(rowIn(empty, 1, L"Uptime") && rowIn(empty, 1, L"Uptime")->health.status == Status::Unavailable);
 
     const Dashboard full = buildDashboard(r);
     const std::wstring text = describeRow(r, *row(full, L"Processor"));
