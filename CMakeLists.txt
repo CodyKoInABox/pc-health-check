@@ -42,7 +42,8 @@ add_library(pchc_core STATIC
     src/core/export/json_export.cpp
     src/core/export/text_export.cpp
     src/core/export/html_export.cpp
-    src/core/storage/nvme.cpp)
+    src/core/storage/nvme.cpp
+    src/core/storage/descriptors.cpp)
 target_include_directories(pchc_core PUBLIC src)
 target_link_libraries(pchc_core PUBLIC pchc_options)
 
@@ -114,7 +115,8 @@ if(PCHC_BUILD_TESTS)
         tests/export_common_tests.cpp
         tests/text_export_tests.cpp
         tests/html_export_tests.cpp
-        tests/nvme_tests.cpp)
+        tests/nvme_tests.cpp
+        tests/storage_descriptor_tests.cpp)
     target_include_directories(pchc_core_tests PRIVATE tests)
     target_link_libraries(pchc_core_tests PRIVATE pchc_core)
     add_test(NAME core COMMAND pchc_core_tests)
