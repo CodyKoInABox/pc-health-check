@@ -58,3 +58,49 @@ jobs:
           name: pc-health-check-mingw
           path: build/mingw-release/pc-health-check.exe
           if-no-files-found: error
+
+  # Runs the mingw build under Wine: the probe's --smoke self-checks and a screenshot of the UI
+  # (with a diagnosis run). Informational: Wine lacks parts of Windows (event log, firewall API,
+  # SMBIOS, some counters), so a failure here never blocks a merge; the known gaps are listed in
+  # tools/ci-wine-smoke.sh and reported as notices. Ubuntu only, no MSVC involved.
+  wine-smoke:
+    runs-on: ubuntu-24.04
+    continue-on-error: true
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install toolchain and Wine
+        timeout-minutes: 10
+        run: |
+          APT_OPTS="-o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30"
+          sudo apt-get $APT_OPTS update
+          sudo apt-get $APT_OPTS install -y --no-install-recommends \
+            mingw-w64 ninja-build wine64 xvfb xauth xdotool imagemagick fonts-dejavu-core
+      - name: Cross-compile app and probe
+        run: |
+          cmake --preset mingw-release -DPCHC_BUILD_TOOLS=ON
+          cmake --build --preset mingw-release
+      - name: Create the Wine prefix
+        timeout-minutes: 4
+        run: |
+          echo "WINEPREFIX=$RUNNER_TEMP/wineprefix" >> "$GITHUB_ENV"
+          echo "WINEDEBUG=-all" >> "$GITHUB_ENV"
+          . tools/wine-env.sh
+          echo "WINE=$WINE" >> "$GITHUB_ENV"
+          WINEPREFIX=$RUNNER_TEMP/wineprefix WINEARCH=win64 xvfb-run -a "$WINE" wineboot --init || true
+      - name: Probe --smoke under Wine
+        timeout-minutes: 8
+        run: tools/ci-wine-smoke.sh build/mingw-release/pchc_platform_probe.exe wine-smoke.log
+      - name: Screenshot of the app under Wine
+        if: always()
+        timeout-minutes: 6
+        run: tools/wine-screenshot.sh build/mingw-release/pc-health-check.exe wine-screenshot.png --run
+      - name: Upload screenshot and log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wine-smoke
+          path: |
+            wine-screenshot.png
+            wine-smoke.log
+          if-no-files-found: warn
