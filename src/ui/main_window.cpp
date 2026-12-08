@@ -2,6 +2,7 @@
 
 #include <commctrl.h>
 #include <objbase.h>
+#include <uxtheme.h>
 
 #include <algorithm>
 #include <span>
@@ -44,7 +45,7 @@ constexpr UINT WM_APP_FINISHED = WM_APP + 2;
 constexpr int kProgressRange = 1000;
 
 enum ControlId : int {
-    kIdTabs = 200,
+    kIdNav = 200,
     kIdStart,
     kIdCancel,
     kIdProgress,
@@ -62,6 +63,27 @@ constexpr LPARAM kSectionHeaderBase = -2;
 constexpr bool isSectionHeader(LPARAM param) { return param <= kSectionHeaderBase; }
 constexpr const wchar_t kDetailsHint[] =
     L"Select a category to filter the lists, or an item to see what it means, what you can do and the evidence.";
+
+// Navigation groups, in display order. Every page belongs to exactly one group; the order of
+// the pages inside a group follows the Tab enum, and Summary is always first.
+enum class NavGroup : int { Overview, Computer, Health, kCount };
+const wchar_t* const kNavGroupTitles[] = {L"Overview", L"This computer", L"Health and security"};
+const NavGroup kNavGroupOf[] = {
+    NavGroup::Overview,  // Summary
+    NavGroup::Computer,  // System
+    NavGroup::Overview,  // Findings
+    NavGroup::Computer,  // Processor
+    NavGroup::Computer,  // Memory
+    NavGroup::Computer,  // Hardware
+    NavGroup::Computer,  // Storage
+    NavGroup::Computer,  // GPU
+    NavGroup::Computer,  // Power
+    NavGroup::Computer,  // Devices
+    NavGroup::Health,    // Stability
+    NavGroup::Health,    // Windows & Security
+    NavGroup::Health,    // Configuration
+    NavGroup::Overview,  // Log
+};
 
 const wchar_t* const kTabTitles[] = {L"Summary", L"System",  L"Findings", L"Processor", L"Memory",    L"Hardware", L"Storage",
                                      L"GPU",     L"Power",   L"Devices",  L"Stability", L"Windows && Security", L"Configuration", L"Log"};
@@ -113,7 +135,7 @@ bool MainWindow::create(HINSTANCE instance, int showCmd) {
     std::wstring title = PCHC_PRODUCT_WNAME L" " PCHC_VERSION_WSTRING;
     if (elevated_) title += L" (Administrator)";
     hwnd_ = CreateWindowExW(0, kWindowClass, title.c_str(), WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN, CW_USEDEFAULT,
-                            CW_USEDEFAULT, scale(900), scale(640), nullptr, nullptr, instance, this);
+                            CW_USEDEFAULT, scale(1080), scale(660), nullptr, nullptr, instance, this);
     if (!hwnd_) return false;
     if (const int actual = platform::windowDpi(hwnd_); actual != dpi_) {
         RECT rc;
@@ -140,6 +162,9 @@ LRESULT CALLBACK MainWindow::wndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) 
 LRESULT MainWindow::handle(UINT msg, WPARAM wp, LPARAM lp) {
     switch (msg) {
         case WM_CREATE: createChildren(); return 0;
+        case WM_SETFOCUS:
+            if (nav_) SetFocus(nav_);
+            return 0;
         case WM_SIZE:
             SendMessageW(statusBar_, WM_SIZE, 0, 0);
             layout();
@@ -154,12 +179,12 @@ LRESULT MainWindow::handle(UINT msg, WPARAM wp, LPARAM lp) {
         case WM_DPICHANGED: applyDpi(HIWORD(wp), reinterpret_cast<const RECT*>(lp)); return 0;
         case WM_GETMINMAXINFO: {
             auto* mmi = reinterpret_cast<MINMAXINFO*>(lp);
-            mmi->ptMinTrackSize = {scale(700), scale(480)};
+            mmi->ptMinTrackSize = {scale(820), scale(480)};
             return 0;
         }
         case WM_NOTIFY: {
             const auto* hdr = reinterpret_cast<const NMHDR*>(lp);
-            if (hdr->hwndFrom == tabs_ && hdr->code == TCN_SELCHANGE) showTab(TabCtrl_GetCurSel(tabs_));
+            if (hdr->hwndFrom == nav_ && hdr->code == TVN_SELCHANGEDW) onNavSelectionChanged(reinterpret_cast<const NMTREEVIEWW*>(lp)->itemNew.hItem);
             if ((hdr->hwndFrom == sections_ || hdr->hwndFrom == lists_[kDevices]) && hdr->code == NM_CUSTOMDRAW)
                 return onCustomDrawSections(reinterpret_cast<NMLVCUSTOMDRAW*>(lp));
             if (hdr->code == LVN_ITEMCHANGED) {
@@ -197,13 +222,7 @@ void MainWindow::createChildren() {
     font_ = platform::createMessageFont(dpi_);
     boldFont_ = platform::createMessageFont(dpi_, true);
 
-    tabs_ = createChild(hwnd_, 0, WC_TABCONTROLW, L"", WS_CLIPSIBLINGS | WS_TABSTOP, kIdTabs);
-    for (int i = 0; i < kTabCount; ++i) {
-        TCITEMW item{};
-        item.mask = TCIF_TEXT;
-        item.pszText = const_cast<wchar_t*>(kTabTitles[i]);
-        TabCtrl_InsertItem(tabs_, i, &item);
-    }
+    buildNavigation();
 
     lists_[kSummary] = createReportList(hwnd_, kIdListBase + static_cast<int>(kSummary),
                                         {{L"Category", 130}, {L"Overview", 250}}, dpi_);
@@ -335,18 +354,18 @@ void MainWindow::layout() {
     const int bottomY = rc.bottom - statusH - margin - buttonH;
     const int width = rc.right - 2 * margin;
 
-    HDWP dwp = BeginDeferWindowPos(6 + kTabCount);
+    HDWP dwp = BeginDeferWindowPos(7 + kTabCount);
     const int tabTop = stripHeight() + margin;
     const int tabH = bottomY - margin - tabTop + scale(2);
-    dwp = DeferWindowPos(dwp, tabs_, nullptr, margin, tabTop, width, tabH, SWP_NOZORDER);
+    const int navW = scale(176);
+    dwp = DeferWindowPos(dwp, nav_, nullptr, margin, tabTop, navW, tabH, SWP_NOZORDER);
 
-    RECT page{margin, tabTop, margin + width, tabTop + tabH};
-    TabCtrl_AdjustRect(tabs_, FALSE, &page);
+    const RECT page{margin + navW + margin, tabTop, margin + width, tabTop + tabH};
     const int pageW = page.right - page.left;
     const int pageH = page.bottom - page.top;
 
     // Some tabs share a details pane along the bottom.
-    const int tab = TabCtrl_GetCurSel(tabs_);
+    const int tab = currentTab_;
     const bool hasDetails = tabHasDetails(tab);
     const int detailsH = hasDetails ? std::clamp(pageH * 3 / 10, scale(90), scale(220)) : 0;
     const int paneGap = hasDetails ? scale(6) : 0;
@@ -456,7 +475,81 @@ void MainWindow::paintStrip(HDC dc) {
               DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS | DT_NOPREFIX);
 }
 
+// The pages are listed in a tree on the left (the Explorer/Device Manager pattern of Windows 7)
+// instead of a tab strip: 14 tabs no longer fit in a row, a tree scales to more pages, and its
+// keyboard model (arrows, Home/End, type-ahead) comes for free. Group nodes are always expanded.
+void MainWindow::buildNavigation() {
+    static_assert(sizeof(kTabTitles) / sizeof(kTabTitles[0]) == kTabCount, "every page needs a title");
+    static_assert(sizeof(kNavGroupOf) / sizeof(kNavGroupOf[0]) == kTabCount, "give every page a navigation group (kNavGroupOf)");
+    nav_ = createChild(hwnd_, WS_EX_CLIENTEDGE, WC_TREEVIEWW, L"",
+                       WS_CLIPSIBLINGS | WS_TABSTOP | TVS_HASBUTTONS | TVS_SHOWSELALWAYS | TVS_FULLROWSELECT | TVS_NOHSCROLL |
+                           TVS_DISABLEDRAGDROP,
+                       kIdNav);
+    SetWindowTheme(nav_, L"Explorer", nullptr);
+    TreeView_SetExtendedStyle(nav_, TVS_EX_DOUBLEBUFFER | TVS_EX_FADEINOUTEXPANDOS, TVS_EX_DOUBLEBUFFER | TVS_EX_FADEINOUTEXPANDOS);
+    HTREEITEM groups[static_cast<int>(NavGroup::kCount)] = {};
+    for (int g = 0; g < static_cast<int>(NavGroup::kCount); ++g) {
+        TVINSERTSTRUCTW ins{};
+        ins.hParent = TVI_ROOT;
+        ins.hInsertAfter = TVI_LAST;
+        ins.item.mask = TVIF_TEXT | TVIF_PARAM | TVIF_STATE;
+        ins.item.pszText = const_cast<wchar_t*>(kNavGroupTitles[g]);
+        ins.item.lParam = -1 - g;  // Negative: a group, not a page.
+        ins.item.state = TVIS_EXPANDED | TVIS_BOLD;
+        ins.item.stateMask = TVIS_EXPANDED | TVIS_BOLD;
+        groups[g] = TreeView_InsertItem(nav_, &ins);
+    }
+    for (int i = 0; i < kTabCount; ++i) {
+        std::wstring title = kTabTitles[i];
+        for (std::size_t at; (at = title.find(L"&&")) != std::wstring::npos;) title.replace(at, 2, L"&");
+        TVINSERTSTRUCTW ins{};
+        ins.hParent = groups[static_cast<int>(kNavGroupOf[i])];
+        ins.hInsertAfter = TVI_LAST;
+        ins.item.mask = TVIF_TEXT | TVIF_PARAM;
+        ins.item.pszText = title.data();
+        ins.item.lParam = i;
+        navItems_[static_cast<std::size_t>(i)] = TreeView_InsertItem(nav_, &ins);
+    }
+}
+
+// Clicking or arrowing onto a group heading shows its first page, so the tree never points at nothing.
+void MainWindow::onNavSelectionChanged(HTREEITEM item) {
+    if (navSyncing_ || !item) return;
+    TVITEMW tv{};
+    tv.mask = TVIF_PARAM;
+    tv.hItem = item;
+    if (!TreeView_GetItem(nav_, &tv)) return;
+    if (tv.lParam >= 0) {
+        showTab(static_cast<int>(tv.lParam));
+        return;
+    }
+    const auto group = static_cast<NavGroup>(-1 - tv.lParam);
+    for (int i = 0; i < kTabCount; ++i)
+        if (kNavGroupOf[i] == group) {
+            showTab(i);
+            return;
+        }
+}
+
+// Pages in the order the tree shows them (group by group), so Ctrl+Tab walks down the tree.
+void MainWindow::stepPage(int direction) {
+    std::vector<int> order;
+    for (int g = 0; g < static_cast<int>(NavGroup::kCount); ++g)
+        for (int i = 0; i < kTabCount; ++i)
+            if (static_cast<int>(kNavGroupOf[i]) == g) order.push_back(i);
+    const auto it = std::find(order.begin(), order.end(), currentTab_);
+    const int at = it == order.end() ? 0 : static_cast<int>(it - order.begin());
+    const int n = static_cast<int>(order.size());
+    showTab(order[static_cast<std::size_t>((at + direction + n) % n)]);
+}
+
+void MainWindow::toggleNavFocus() {
+    if (GetFocus() == nav_) SetFocus(lists_[currentTab_]);
+    else SetFocus(nav_);
+}
+
 void MainWindow::showTab(int tab) {
+    currentTab_ = tab;
     const bool leavingHintTab = (tab != kStability && IsWindowVisible(lists_[kStability])) ||
                                 (tab != kDevices && IsWindowVisible(lists_[kDevices]));
     for (int i = 0; i < kTabCount; ++i) ShowWindow(lists_[i], i == tab ? SW_SHOW : SW_HIDE);
@@ -465,7 +558,11 @@ void MainWindow::showTab(int tab) {
     if (tab == kStability) showDetails(stabilityDetailsHint());
     else if (tab == kDevices) showDetails(report_ ? describeDevicesRow(*report_, -1) : std::wstring(devicesDetailsHint()));
     else if (leavingHintTab) showDetails(kDetailsHint);
-    TabCtrl_SetCurSel(tabs_, tab);
+    if (HTREEITEM item = navItems_[static_cast<std::size_t>(tab)]; item && TreeView_GetSelection(nav_) != item) {
+        navSyncing_ = true;
+        TreeView_SelectItem(nav_, item);
+        navSyncing_ = false;
+    }
     layout();
 }
 
@@ -476,6 +573,9 @@ void MainWindow::onCommand(int id) {
         case kIdCancel:
         case IDM_TOOLS_CANCEL: cancelDiagnosis(); break;
         case IDM_TOOLS_ELEVATE: restartElevated(); break;
+        case IDM_VIEW_NEXT_PAGE: stepPage(1); break;
+        case IDM_VIEW_PREVIOUS_PAGE: stepPage(-1); break;
+        case IDM_VIEW_FOCUS_NAV: toggleNavFocus(); break;
         case IDM_FILE_EXIT: PostMessageW(hwnd_, WM_CLOSE, 0, 0); break;
         case IDM_HELP_ABOUT:
             MessageBoxW(hwnd_,

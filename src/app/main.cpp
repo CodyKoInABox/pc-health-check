@@ -119,6 +119,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCmd) {
     MSG msg;
     while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
         if (TranslateAcceleratorW(window.hwnd(), accelerators, &msg)) continue;
+        if (IsDialogMessageW(window.hwnd(), &msg)) continue;  // Tab and Shift+Tab move between the panes and buttons.
         TranslateMessage(&msg);
         DispatchMessageW(&msg);
     }
