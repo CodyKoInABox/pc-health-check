@@ -325,13 +325,21 @@ void stabilityRow(const Report& r, Section& s) {
     s.rows.push_back(std::move(row));
 }
 
+// A device finding's title ("No driver is installed") does not say which device, so the device
+// leads; other titles already carry what they are about.
+std::wstring headline(const Finding& f) {
+    if (f.ruleId.starts_with(L"devices.") && !f.subject.empty() && f.title.find(f.subject) == std::wstring::npos)
+        return f.subject + L": " + f.title;
+    return f.title;
+}
+
 void configurationRow(const Report& r, Section& s) {
     Row row{L"Settings and drivers", L"", {}, Target::Configuration, L"Configuration, devices, services and power checks"};
     row.health = healthFrom(r, findingsWhere(r, [](const Finding& f) { return f.category == Category::Configuration; }));
     std::size_t notable = 0;
     for (std::size_t i : row.health.findings) notable += severityRank(r.findings[i].status) >= 2 ? 1 : 0;
     if (notable > 0)
-        row.value = r.findings[row.health.findings.front()].title + (notable > 1 ? L" (+" + std::to_wstring(notable - 1) + L" more)" : L"");
+        row.value = headline(r.findings[row.health.findings.front()]) + (notable > 1 ? L" (+" + std::to_wstring(notable - 1) + L" more)" : L"");
     else if (row.health.ok > 0)
         row.value = L"No misconfigured drivers, services or settings found";
     else

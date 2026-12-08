@@ -71,6 +71,9 @@ TEST_CASE("dashboard: the real report's specs read like a CPU-Z summary") {
     const Row* stab = row(d, L"Stability");
     CHECK(stab && stab->health.status == Status::Confirmed);
     CHECK(stab && stab->health.word == L"Problem");
+    // "No driver is installed" alone does not say for which device.
+    const Row* cfg = row(d, L"Settings and drivers");
+    CHECK(cfg && cfg->value == L"Synthetic Gamepad: No driver is installed (+3 more)");
 }
 
 TEST_CASE("dashboard: disks take their own findings, their NVMe link and their volumes") {
