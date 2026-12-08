@@ -221,6 +221,15 @@ web-style flat design or flashy gradients.
   turns themes off, Windows falls back to the classic controls by itself.
 - **Font**: the user's message font from `SPI_GETNONCLIENTMETRICS` (Segoe UI 9 pt on
   Vista and later), never a hard-coded face.
+- **No saved settings**: the window size, position and selected page are not remembered
+  between runs. The program promises not to change the PC, and persisting them would mean
+  writing to the registry or next to the exe; a portable tool that leaves no trace is worth
+  more than a remembered window size. The default size fits the monitor's work area at any
+  DPI, and maximizing is one click.
+- **Wording**: one vocabulary in the UI and in every export: *Problem* (confirmed), *Possible
+  problem*, *Could not verify* (unavailable data, with its reason) and *OK*. Category counts
+  are formatted by `categoryHeadline` for both the Summary tab and the text report; the HTML
+  report uses the same headings and column names.
 - **DPI**: per-monitor v2 (manifest `true/pm` + `PerMonitorV2`). Fonts, layout, list
   columns and the status icons are rescaled on `WM_DPICHANGED`. The per-monitor APIs are
   looked up at run time (`platform/dpi`), so older Windows keeps working at system DPI.
