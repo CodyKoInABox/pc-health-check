@@ -35,6 +35,9 @@ boundary, and nothing in it changes the PC.
 | `platform/wmi.h` | `WmiConnection::connect/query` over raw COM | Per-row timeout and row cap; NULL becomes `Unavailable` |
 | `core/storage/*.h` | NVMe SMART / Health log and Identify Controller parsers, ATA IDENTIFY / SMART data / threshold parsers and SAT sense decoding, attribute interpretation, `STORAGE_DEVICE_DESCRIPTOR` and protocol-data parsers, serial masking, disk and volume facts | Bounds-checked; truncated, all-zero or bad-checksum sectors fail with a reason; 128-bit counters stay exact; vendor-specific raw values are shown, not interpreted |
 | `platform/storage.h` | `listPhysicalDisks`, `readDisk`, `readVolumes` | Opens `\\.\PhysicalDriveN` without read/write access where it can; NVMe queries fall back to a read-only handle. ATA SMART (SATA: `IOCTL_ATA_PASS_THROUGH`, then `SMART_RCV_DRIVE_DATA`; USB: SAT (16), then (12)) needs a read/write handle, through which only the four read-only commands in `core/storage/ata.h` are sent |
+| `core/events/*.h` | Event XML reader, event record decoding, classification, incident merging, dump header parser (see `docs/STABILITY.md`) | No DTDs or external entities; malformed XML fails with a reason |
+| `platform/eventlog.h` | `readEvents` over `EvtQuery`/`EvtNext`/`EvtRender`, messages via `EvtFormatMessage` | Newest first, record cap, per-batch timeout; read-only API surface |
+| `platform/crash_dumps.h` | `dumpLocations`, `scanDumpFolder`, `scanDumpFile` | Read-only with full sharing; header bytes only; access denied becomes an error with the reason |
 
 ## Example
 
