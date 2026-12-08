@@ -44,6 +44,17 @@ target_link_libraries(pchc_core PUBLIC pchc_options)
 if(WIN32)
     configure_file(src/app/version.h.in ${CMAKE_CURRENT_BINARY_DIR}/generated/app/version.h @ONLY)
 
+    # Windows-only helpers (registry, WMI, firmware tables, ...). Built as a library so every
+    # source is compiled by every Windows build, even before a collector uses it.
+    add_library(pchc_platform STATIC
+        src/platform/com.cpp
+        src/platform/dll.cpp
+        src/platform/win_error.cpp)
+    target_include_directories(pchc_platform PUBLIC src)
+    target_compile_definitions(pchc_platform PUBLIC
+        UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX _WIN32_WINNT=0x0A00 NTDDI_VERSION=0x0A000000)
+    target_link_libraries(pchc_platform PUBLIC pchc_core ole32 oleaut32 advapi32)
+
     add_executable(pc-health-check WIN32
         src/app/main.cpp
         src/app/resources.rc
@@ -55,6 +66,8 @@ if(WIN32)
     target_compile_definitions(pc-health-check PRIVATE
         UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX _WIN32_WINNT=0x0A00 NTDDI_VERSION=0x0A000000)
     target_link_libraries(pc-health-check PRIVATE pchc_core comctl32 uxtheme ole32 shell32)
+
+    target_link_libraries(pc-health-check PRIVATE pchc_platform)
 
     if(MSVC)
         # MSVC merges .manifest sources into the embedded manifest.
