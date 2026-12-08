@@ -14,8 +14,10 @@ constexpr RuleInfo kRules[] = {
     {L"memory.speed-below-rated", Category::Memory, L"Memory speed vs. rated speed",
      L"memory.rated_mhz, memory.configured_mhz", L"Configured speed below the modules' rated speed = possible",
      L"SMBIOS type 17 (Speed vs. Configured Memory Speed)"},
-    {L"memory.diagnostic-errors", Category::Memory, L"Windows Memory Diagnostic result", L"memory.diagnostic_errors",
-     L"> 0 errors in the last test = confirmed problem", L"Windows Memory Diagnostic results (event log)"},
+    {L"memory.diagnostic-errors", Category::Memory, L"Windows Memory Diagnostic result",
+     L"memory.diagnostic_errors, memory.diagnostic_last_run",
+     L"> 0 bad pages, or a failed result, in the newest test = confirmed problem",
+     L"MemoryDiagnostics-Results events 1101/1201 (pass), 1102/1202 (hardware errors)"},
     {L"cpu.thermal-throttling", Category::Processor, L"Processor thermal throttling",
      L"cpu.thermal_throttling_observed, cpu.performance_limit_pct",
      L"% Performance Limit < 100 in at least half the samples = possible",
@@ -88,6 +90,7 @@ void memoryDiagnostic(const Component& c, const Facts& f, std::vector<Finding>& 
     if (unavailable(n, L"memory.diagnostic-errors", c, L"Memory diagnostic result", out) || !n.present()) return;
     FindingParts p;
     p.evidence = evidenceFrom({n.property});
+    if (const auto when = f.text(fact::kMemDiagnosticLastRun); when.present()) p.evidence.push_back(evidenceOf(*when.property));
     if (n.value > 0) {
         p.status = Status::Confirmed;
         p.title = L"The last Windows Memory Diagnostic found errors";

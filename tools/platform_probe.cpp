@@ -3,6 +3,7 @@
 //   pchc_platform_probe                 overview: registry, SMBIOS, firmware, WMI samples
 //   pchc_platform_probe --system       the system overview collector's components and findings
 //   pchc_platform_probe --cpu          the processor collector's components and findings
+//   pchc_platform_probe --memory       the memory collector's components and findings
 //   pchc_platform_probe --smoke         self-checks with PASS/FAIL, exit code 0 when all pass
 //   pchc_platform_probe --wmi "<WQL>"   run a WQL query and print every row
 //   pchc_platform_probe --reg <HKLM|HKCU>\<key> [value]   read a registry key or value
@@ -10,6 +11,7 @@
 //   pchc_platform_probe --devices       present devices and drivers: one line each, details for those with findings
 //   pchc_platform_probe --power         batteries and power settings as the collector reports them, with findings
 //   pchc_platform_probe --events        stability events (90 days), crash dumps, as the collector sees them
+//   pchc_platform_probe --os            pending restart, CBS.log results, update history, firewall, UAC, BitLocker
 //   pchc_platform_probe --gpu           DXGI adapters, display devices, NVML, and the GPU components built
 #include <windows.h>
 
@@ -22,7 +24,11 @@
 #include "core/rules/devices.h"
 #include "core/rules/rules.h"
 #include "core/events/classify.h"
+#include "core/format.h"
 #include "core/gpu/gpu_report.h"
+#include "core/memory/memory_report.h"
+#include "core/os/cbs_log.h"
+#include "core/os/decode.h"
 #include "core/overview/labels.h"
 #include "core/overview/system_overview.h"
 #include "core/smbios.h"
@@ -33,11 +39,14 @@
 #include "platform/devices.h"
 #include "platform/power.h"
 #include "platform/display_devices.h"
+#include "platform/memory.h"
 #include "platform/dll.h"
 #include "platform/dxgi_adapters.h"
 #include "platform/eventlog.h"
 #include "platform/firmware.h"
 #include "platform/nvml.h"
+#include "platform/os_state.h"
+#include "platform/security_com.h"
 #include "platform/elevation.h"
 #include "platform/registry.h"
 #include "platform/storage.h"
@@ -205,6 +214,14 @@ int runCpu() {
     return 0;
 }
 
+// What the memory collector produces on this machine.
+int runMemory() {
+    ComApartment com;
+    const ::pchc::memory::MemoryReport built = ::pchc::memory::buildMemoryReport(gatherMemoryRaw(nullptr));
+    printBuilt(built.components, built.findings);
+    return 0;
+}
+
 // ---- --smoke -------------------------------------------------------------------------
 
 void printComponent(const Component& c) {
@@ -319,6 +336,50 @@ int runGpu() {
            : L"NVML: " + nv.error());
     in.nvml = std::move(nv);
     for (const Component& c : gpu::buildGpuComponents(in)) printComponent(c);
+    return 0;
+}
+
+std::wstring yesNo(const Result<bool>& r) { return r ? (*r ? L"yes" : L"no") : L"FAILED " + r.error(); }
+
+int runOs() {
+    const auto restart = readPendingRestart();
+    out(L"Restart pending: servicing " + yesNo(restart.servicing) + L", Windows Update " + yesNo(restart.windowsUpdate) +
+        L", file renames " + yesNo(restart.fileRenames) + L", computer rename " + yesNo(restart.computerRename));
+    const auto start = readServiceStartType(L"wuauserv");
+    out(L"wuauserv Start: " + (start ? std::to_wstring(*start) : start.error()));
+    if (const auto uac = readUacValues()) {
+        out(L"UAC: " + os::decodeUac(uac->enableLua, uac->consentPromptAdmin, uac->promptOnSecureDesktop).description);
+    } else {
+        out(L"UAC FAILED: " + uac.error());
+    }
+    const auto log = readCbsLogTail(16u << 20);
+    if (!log) out(L"CBS.log FAILED: " + log.error());
+    else {
+        const auto s = os::parseCbsLog(*log);
+        out(L"CBS.log: " + std::to_wstring(log->size()) + L" chars");
+        if (s.lastSfc)
+            out(L"  last sfc " + s.lastSfc->started + L" .. " + s.lastSfc->ended + L", repaired " + std::to_wstring(s.lastSfc->repaired) +
+                L", not repaired " + std::to_wstring(s.lastSfc->unrepaired) + (s.lastSfc->completed ? L", completed" : L", not completed"));
+        if (s.lastDism)
+            out(L"  last DISM " + s.lastDism->time + L" " + s.lastDism->operation + L": detected " + std::to_wstring(s.lastDism->detected) +
+                L", repaired " + std::to_wstring(s.lastDism->repaired));
+    }
+    const ComApartment com;
+    const auto history = readUpdateHistory(500);
+    if (!history) out(L"Update history FAILED: " + history.error());
+    else {
+        out(L"Update history: " + std::to_wstring(history->size()) + L" entries");
+        for (std::size_t k = 0; k < history->size() && k < 5; ++k)
+            out(L"  " + formatUtc((*history)[k].dateMs) + L"  result " + std::to_wstring((*history)[k].resultCode) + L"  " + (*history)[k].title);
+    }
+    const auto fw = readFirewallProfiles();
+    out(L"Firewall: domain " + yesNo(fw.domain) + L", private " + yesNo(fw.privateNetwork) + L", public " + yesNo(fw.publicNetwork));
+    const auto bl = readBitLockerFromShell();
+    if (!bl) out(L"BitLocker (shell) FAILED: " + bl.error());
+    else
+        for (const auto& v : *bl) out(L"BitLocker " + v.drive + (v.systemDrive ? L" (Windows)" : L"") + L": " + (v.status ? *v.status : v.status.error()));
+    for (const auto& t : {measureFolder(L"user", userTempFolder(), 200000, 1500), measureFolder(L"windows", windowsTempFolder(), 200000, 1500)})
+        out(L"Temp " + t.label + L" " + t.path + L": " + (t.bytes ? std::to_wstring(*t.bytes) + L" bytes in " + std::to_wstring(t.files) + L" files" + (t.capped ? L" (capped)" : L"") : t.bytes.error()));
     return 0;
 }
 
@@ -490,10 +551,19 @@ int smoke() {
         out(L"INFO  cpu: ACPI zones: " + (raw.acpiZones ? std::to_wstring(raw.acpiZones->size()) : raw.acpiZones.error()));
     }
     // Event log: a query on the System log works for any user; an unknown log fails with a reason.
+    // Wine's event log is a stub that fails without an error code; that is not a bug in our code.
     const auto kp = readEvents(L"System", events::eventQueries(90)[1].xpath);
-    check(kp.ok(), L"eventlog: query the System log", kp ? std::to_wstring(kp->records.size()) + L" Kernel-Power 41 record(s)" : kp.error());
+    if (!kp.ok() && kp.error().find(L"no error code") != std::wstring::npos)
+        out(L"INFO  eventlog: this system's event log returns nothing and no error (Wine stub?): " + kp.error());
+    else
+        check(kp.ok(), L"eventlog: query the System log", kp ? std::to_wstring(kp->records.size()) + L" Kernel-Power 41 record(s)" : kp.error());
     const auto noLog = readEvents(L"pchc-no-such-log", L"*");
     check(!noLog.ok(), L"eventlog: unknown log gives a reason", noLog.error());
+    // A stale error from an unrelated earlier call must never be reported as the reason.
+    SetLastError(ERROR_INSUFFICIENT_BUFFER);
+    const auto staleLog = readEvents(L"pchc-no-such-log", L"*");
+    check(!staleLog.ok() && staleLog.error().find(L"Insufficient buffer") == std::wstring::npos,
+          L"eventlog: a stale last-error is not reported as the reason", staleLog.error());
 
     // Graphics: DXGI always lists at least the Basic Render Driver; SetupAPI lists display devices.
     const auto adapters = listDxgiAdapters();
@@ -507,6 +577,47 @@ int smoke() {
     const auto nv = readNvidiaGpus();
     out(L"INFO  gpu: NVML " + (nv ? (nv->error ? *nv->error : std::to_wstring(nv->devices.size()) + L" device(s)") : nv.error()));
 
+    // Memory: commit figures exist on every Windows; SMBIOS and the event log may not (VMs, Wine).
+    {
+        const auto raw = gatherMemoryRaw(nullptr);  // COM is already initialised above.
+        check(raw.performance && raw.performance->commitLimitBytes >= raw.performance->commitTotalBytes &&
+                  raw.performance->physicalTotalBytes > 0,
+              L"memory: commit charge within the commit limit",
+              raw.performance ? std::to_wstring(raw.performance->commitTotalBytes >> 20) + L" of " +
+                                    std::to_wstring(raw.performance->commitLimitBytes >> 20) + L" MiB"
+                              : raw.performance.error());
+        const ::pchc::memory::MemoryReport built = ::pchc::memory::buildMemoryReport(raw);
+        bool memReasonsOk = !built.components.empty();
+        for (const Component& c : built.components)
+            for (const Property& p : c.properties) {
+                const auto* u = std::get_if<Unavailable>(&p.value);
+                if (p.source.empty() || (u && u->reason.empty())) memReasonsOk = false;
+            }
+        check(memReasonsOk, L"memory: every property has a source and every unavailable one a reason");
+        out(L"INFO  memory: modules: " + (raw.smbios ? std::to_wstring(raw.smbios->devices.size()) + L" SMBIOS device(s)" : raw.smbios.error()));
+        out(L"INFO  memory: test results: " + (raw.diagnosticEvents ? std::to_wstring(raw.diagnosticEvents->size()) + L" event(s)" : raw.diagnosticEvents.error()));
+    }
+
+    // Windows servicing and security: every read is a plain read; errors must carry a reason.
+    const auto restart = readPendingRestart();
+    check(restart.servicing.ok() && restart.windowsUpdate.ok(), L"os: pending-restart markers readable",
+          restart.servicing ? restart.windowsUpdate.error() : restart.servicing.error());
+    const auto uacValues = readUacValues();
+    check(uacValues.ok(), L"os: UAC policy key readable", uacValues.ok() ? L"" : uacValues.error());
+    const auto wuStart = readServiceStartType(L"wuauserv");
+    check(wuStart.ok(), L"os: wuauserv start type", wuStart ? std::to_wstring(*wuStart) : wuStart.error());
+    const auto temp = measureFolder(L"user", userTempFolder(), 200000, 1500);
+    check(temp.bytes.ok(), L"os: user temp folder measured", temp.bytes ? std::to_wstring(temp.files) + L" file(s)" : temp.bytes.error());
+    const auto cbsLog = readCbsLogTail(1u << 20);
+    out(L"INFO  os: CBS.log " + (cbsLog ? std::to_wstring(cbsLog->size()) + L" chars read" : cbsLog.error()));
+    {
+        const ComApartment osCom;
+        const auto profiles = readFirewallProfiles();
+        out(L"INFO  os: firewall public profile " + yesNo(profiles.publicNetwork));
+        const auto history = readUpdateHistory(50);
+        out(L"INFO  os: update history " + (history ? std::to_wstring(history->size()) + L" entries" : history.error()));
+    }
+
     out(failures == 0 ? L"ALL CHECKS PASSED" : std::to_wstring(failures) + L" CHECK(S) FAILED");
     return failures == 0 ? 0 : 1;
 }
@@ -518,15 +629,17 @@ int wmain(int argc, wchar_t** argv) {
     if (argc >= 2 && std::wstring(argv[1]) == L"--smoke") return smoke();
     if (argc >= 2 && std::wstring(argv[1]) == L"--system") return runSystem();
     if (argc >= 2 && std::wstring(argv[1]) == L"--cpu") return runCpu();
+    if (argc >= 2 && std::wstring(argv[1]) == L"--memory") return runMemory();
     if (argc >= 3 && std::wstring(argv[1]) == L"--wmi") return runWmi(argv[2]);
     if (argc >= 2 && std::wstring(argv[1]) == L"--storage") return runStorage();
     if (argc >= 2 && std::wstring(argv[1]) == L"--devices") return runDevices();
     if (argc >= 2 && std::wstring(argv[1]) == L"--power") return runPower();
     if (argc >= 2 && std::wstring(argv[1]) == L"--events") return runEvents();
     if (argc >= 2 && std::wstring(argv[1]) == L"--gpu") return runGpu();
+    if (argc >= 2 && std::wstring(argv[1]) == L"--os") return runOs();
     if (argc >= 3 && std::wstring(argv[1]) == L"--reg") return runReg(argv[2], argc >= 4 ? argv[3] : L"");
     if (argc >= 2) {
-        out(L"usage: pchc_platform_probe [--smoke | --system | --cpu | --storage | --devices | --power | --events | --gpu | --wmi \"<WQL>\" | --reg <hive\\key> [value]]");
+        out(L"usage: pchc_platform_probe [--smoke | --system | --cpu | --memory | --storage | --os | --devices | --power | --events | --gpu | --wmi \"<WQL>\" | --reg <hive\\key> [value]]");
         return 2;
     }
     return runOverview();

@@ -289,7 +289,8 @@ Each PR is one concern, builds on both toolchains and keeps host tests green.
    coverage, thresholds in one table, Summary sections and details pane.
 7. **CPU collector** (done, see `docs/CPU.md`): CPUID/topology/caches/clocks, power plan,
    throttling counters, microcode, ACPI zones, Processor tab.
-8. **Memory collector**: SMBIOS 17, usage/commit/pagefile, rated vs configured speed.
+8. **Memory collector** (done, see `docs/MEMORY.md`): per-module SMBIOS 17, likely channel
+   layout, commit/page file/hardware-reserved, Windows Memory Diagnostic results, Memory tab.
 9. **Storage I** (done): enumeration, descriptors, NVMe health log and Identify,
    temperatures, volumes/free space, device TRIM support. ATA/USB health plugs in as another
    optional member of `storage::DiskSnapshot`.
@@ -304,8 +305,9 @@ Each PR is one concern, builds on both toolchains and keeps host tests green.
     link, NVML sensors (dynamically loaded), GPU tab. AMD ADLX/ADL sensors still to do.
 14. **Battery & power** (done, see `docs/POWER.md`): battery class IOCTLs (capacity, wear, cycles,
     state), processor limits of the active plan, Fast Startup, sleep states, Power tab.
-15. **OS integrity & security**: pending reboot, DISM CheckHealth, WU history, Defender,
-    Secure Boot, TPM, BitLocker, VBS.
+15. **OS integrity & security** (done, see `docs/OS_SECURITY.md`): pending restart, CBS.log
+    sfc/DISM results, Windows Update history, Security Center and Defender, firewall, UAC,
+    core isolation, SMBv1, BitLocker, activation, restore points, Windows & Security tab.
 16. **Configuration & bottlenecks**: startup items, services, PCIe link, RAM speed,
     network adapter errors.
 17. **Compare reports**: open a previous JSON, show deltas.

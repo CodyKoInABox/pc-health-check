@@ -97,6 +97,14 @@ inline constexpr double kBatteryWearConfirmedPct = 60.0;
 inline constexpr double kBatteryCyclesInfo = 500.0;
 inline constexpr double kBatteryCyclesPossible = 1000.0;
 
+// --- OS integrity and security --------------------------------------------------------------
+// [heuristic] Windows quality updates ship monthly; no successful install for two months
+// means at least one monthly update was missed.
+inline constexpr double kDaysWithoutUpdatesPossible = 60.0;
+// [heuristic] Defender normally updates its signatures several times a day; a week old
+// means updates are not reaching it.
+inline constexpr double kDefenderSignatureAgeDaysPossible = 7.0;
+
 // --- Configuration ---------------------------------------------------------------------------
 // [heuristic] Firmware older than this deserves a look at the vendor's support page.
 inline constexpr double kBiosAgeYearsInfo = 5.0;

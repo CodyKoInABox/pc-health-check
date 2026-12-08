@@ -15,6 +15,8 @@
 #include "core/devices/devices_view.h"
 #include "core/export/report_export.h"
 #include "core/gpu/labels.h"
+#include "core/memory/memory_report.h"
+#include "core/os/labels.h"
 #include "core/overview/labels.h"
 #include "core/power/labels.h"
 #include "core/overview/system_overview.h"
@@ -58,8 +60,8 @@ constexpr bool isSectionHeader(LPARAM param) { return param <= kSectionHeaderBas
 constexpr const wchar_t kDetailsHint[] =
     L"Select a category to filter the lists, or an item to see what it means, what you can do and the evidence.";
 
-const wchar_t* const kTabTitles[] = {L"Summary", L"System",  L"Findings", L"Processor",      L"Hardware", L"Storage",
-                                     L"GPU",     L"Power",   L"Devices", L"Stability", L"OS && Security", L"Log"};
+const wchar_t* const kTabTitles[] = {L"Summary", L"System",  L"Findings", L"Processor", L"Memory",    L"Hardware", L"Storage",
+                                     L"GPU",     L"Power",   L"Devices",  L"Stability", L"Windows && Security", L"Log"};
 
 HWND createChild(HWND parent, DWORD exStyle, const wchar_t* cls, const wchar_t* text, DWORD style, int id) {
     return CreateWindowExW(exStyle, cls, text, WS_CHILD | WS_VISIBLE | style, 0, 0, 0, 0, parent,
@@ -211,13 +213,16 @@ void MainWindow::createChildren() {
     // Adapter names are long ("NVIDIA GeForce RTX 4070 Ti SUPER"), so the GPU tab's first column is wider.
     lists_[kGpu] = createReportList(hwnd_, kIdListBase + static_cast<int>(kGpu),
                                     {{L"Adapter", 175}, {L"Property", 165}, {L"Value", 245}, {L"Source", 140}}, dpi_);
-    for (int t : {kSystem, kProcessor}) {
+    for (int t : {kSystem, kProcessor, kMemory}) {
         lists_[t] = createReportList(hwnd_, kIdListBase + static_cast<int>(t),
                                      {{L"Component", 110}, {L"Property", 165}, {L"Value", 270}, {L"Source", 150}}, dpi_);
     }
     lists_[kDevices] = createDevicesList(hwnd_, kIdListBase + static_cast<int>(kDevices), dpi_);
     lists_[kStability] = createStabilityList(hwnd_, kIdListBase + static_cast<int>(kStability), dpi_);
-    for (int t : {kHardware, kStorage, kOsSecurity}) {
+    // Windows & Security values carry long reasons ("requires administrator"...), so Value is wider.
+    lists_[kOsSecurity] = createReportList(hwnd_, kIdListBase + static_cast<int>(kOsSecurity),
+                                           {{L"Area", 150}, {L"Property", 185}, {L"Value", 260}, {L"Source", 150}}, dpi_);
+    for (int t : {kHardware, kStorage}) {
         lists_[t] = createReportList(hwnd_, kIdListBase + static_cast<int>(t),
                                      {{L"Component", 160}, {L"Property", 160}, {L"Value", 170}, {L"Source", 190}},
                                      dpi_);
@@ -753,18 +758,19 @@ void MainWindow::onSelectionChanged(HWND list, int item) {
         showDetails(describeFinding(report_->findings[static_cast<std::size_t>(row.lParam)]));
 }
 
-// The Summary, Findings, Devices and Stability tabs share a details pane along the bottom.
 bool MainWindow::tabHasDetails(int tab) {
     return tab == kSummary || tab == kFindings || tab == kDevices || tab == kStability;
 }
 
-// The overview's "system/..." components live on the System tab and the processor collector's
-// "cpu/..." components on the Processor tab; everything else goes by category.
+// The overview's "system/..." components live on the System tab, the processor collector's
+// "cpu/..." on the Processor tab and the memory collector's "memory/..." on the Memory tab;
+// everything else goes by category.
 MainWindow::Tab MainWindow::tabFor(const Component& c) {
     if (overview::isOverviewComponent(c.id)) return kSystem;
     if (devices::isDeviceComponent(c)) return kDevices;
     if (power::isPowerComponent(c)) return kPower;
     if (std::wstring_view(c.id).substr(0, cpu::kCpuIdPrefix.size()) == cpu::kCpuIdPrefix) return kProcessor;
+    if (std::wstring_view(c.id).substr(0, memory::kMemoryIdPrefix.size()) == memory::kMemoryIdPrefix) return kMemory;
     switch (c.category) {
         case Category::Storage: return kStorage;
         case Category::Stability: return kStability;
@@ -804,8 +810,10 @@ void MainWindow::populate(const Report& report) {
                 value += L" (" + u->reason + L")";
             else if (!p.unit.empty())
                 value += L" " + p.unit;
-            const std::wstring label(tab == kGpu ? gpu::propertyLabel(p.key)
-                                     : tab == kPower ? power::propertyLabel(p.key) : overview::propertyLabel(p.key));
+            const std::wstring label = tab == kGpu          ? std::wstring(gpu::propertyLabel(p.key))
+                                       : tab == kPower      ? std::wstring(power::propertyLabel(p.key))
+                                       : tab == kOsSecurity && os::propertyLabel(p.key) != p.key ? os::propertyLabel(p.key)
+                                                            : std::wstring(overview::propertyLabel(p.key));
             addRow(lists_[tab], {c.name, label, value, p.source});
         }
     }

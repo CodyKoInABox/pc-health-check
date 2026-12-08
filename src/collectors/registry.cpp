@@ -3,6 +3,8 @@
 #include "collectors/cpu_collector.h"
 #include "collectors/devices_collector.h"
 #include "collectors/gpu_collector.h"
+#include "collectors/memory_collector.h"
+#include "collectors/os_security_collector.h"
 #include "collectors/power_collector.h"
 #include "collectors/stability_collector.h"
 #include "collectors/storage_collector.h"
@@ -14,10 +16,12 @@ std::vector<std::unique_ptr<Collector>> createCollectors() {
     std::vector<std::unique_ptr<Collector>> out;
     out.push_back(createSystemOverviewCollector());
     out.push_back(createCpuCollector());
+    out.push_back(createMemoryCollector());
     out.push_back(std::make_unique<StorageCollector>());
     out.push_back(std::make_unique<StabilityCollector>());
     out.push_back(std::make_unique<DevicesCollector>());
     out.push_back(createGpuCollector());
+    out.push_back(createOsSecurityCollector());
     out.push_back(std::make_unique<PowerCollector>());
     return out;
 }

@@ -57,6 +57,7 @@ inline constexpr const wchar_t* kMemCommitPct = L"memory.commit_pct";  // commit
 inline constexpr const wchar_t* kMemRatedMhz = L"memory.rated_mhz";            // SMBIOS type 17 Speed
 inline constexpr const wchar_t* kMemConfiguredMhz = L"memory.configured_mhz";  // Configured Memory Speed
 inline constexpr const wchar_t* kMemDiagnosticErrors = L"memory.diagnostic_errors";  // int, last test
+inline constexpr const wchar_t* kMemDiagnosticLastRun = L"memory.diagnostic_last_run";  // text, date of that test
 
 // --- Processor ---------------------------------------------------------------------------
 inline constexpr const wchar_t* kCpuThermalThrottling = L"cpu.thermal_throttling_observed";  // bool
@@ -137,6 +138,25 @@ inline constexpr const wchar_t* kOsComponentStoreCorrupt = L"os.component_store_
 inline constexpr const wchar_t* kSecDefenderRealtime = L"security.defender_realtime";  // bool
 inline constexpr const wchar_t* kSecFirewallAllProfiles = L"security.firewall_all_profiles";  // bool
 inline constexpr const wchar_t* kSecSecureBoot = L"security.secure_boot";  // bool
+// Windows servicing and update (os_security collector).
+inline constexpr const wchar_t* kOsSfcUnrepairedFiles = L"os.sfc_unrepaired_files";  // last sfc run in CBS.log
+inline constexpr const wchar_t* kOsSfcRepairedFiles = L"os.sfc_repaired_files";
+inline constexpr const wchar_t* kOsSfcCompleted = L"os.sfc_completed";                // bool
+inline constexpr const wchar_t* kOsSfcLastRun = L"os.sfc_last_run";                    // text, local time
+inline constexpr const wchar_t* kOsUpdateServiceDisabled = L"os.update_service_disabled";  // bool (wuauserv Start = 4)
+inline constexpr const wchar_t* kOsDaysSinceLastUpdate = L"os.days_since_last_update";     // last successful install
+inline constexpr const wchar_t* kOsActivationStatus = L"os.activation_status";             // text
+inline constexpr const wchar_t* kOsActivated = L"os.activated";                            // bool
+// Protection (os_security collector).
+inline constexpr const wchar_t* kSecAntivirusActive = L"security.antivirus_active";  // bool, any enabled product
+inline constexpr const wchar_t* kSecAntivirusUpToDate = L"security.antivirus_up_to_date";  // bool, enabled ones
+inline constexpr const wchar_t* kSecThirdPartyAntivirusActive = L"security.third_party_antivirus_active";  // bool
+inline constexpr const wchar_t* kSecDefenderSignatureAgeDays = L"security.defender_signature_age_days";
+inline constexpr const wchar_t* kSecUacEnabled = L"security.uac_enabled";          // bool (EnableLUA)
+inline constexpr const wchar_t* kSecUacPrompts = L"security.uac_prompts";          // bool (admins are asked)
+inline constexpr const wchar_t* kSecSmb1Enabled = L"security.smb1_enabled";        // bool
+inline constexpr const wchar_t* kSecMemoryIntegrity = L"security.memory_integrity";  // bool (HVCI running)
+inline constexpr const wchar_t* kSecBitLockerSystemDrive = L"security.bitlocker_system_drive";  // text
 inline constexpr const wchar_t* kPowerPlanGuid = L"power.plan_guid";       // text, lower-case GUID
 inline constexpr const wchar_t* kPowerPlanName = L"power.plan_name";       // text, display only
 inline constexpr const wchar_t* kPowerOnAc = L"power.on_ac";               // bool

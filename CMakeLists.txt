@@ -159,10 +159,15 @@ include(cmake/cpu.cmake)
 # Stability collector (see cmake/stability.cmake).
 include(cmake/stability.cmake)
 
+# Memory collector sources (see cmake/memory.cmake).
+include(cmake/memory.cmake)
+
 # GPU collector (see cmake/gpu.cmake).
 include(cmake/gpu.cmake)
 # Devices and drivers collector (see cmake/devices.cmake).
 include(cmake/devices.cmake)
 
+# OS integrity and security collector (see cmake/os_security.cmake).
+include(cmake/os_security.cmake)
 # Battery and power collector (see cmake/power.cmake).
 include(cmake/power.cmake)
