@@ -2,9 +2,11 @@
 # kept apart from the main source lists so parallel work on other collectors does not collide.
 # Included last from the top-level CMakeLists.txt, after the targets exist.
 target_sources(pchc_core PRIVATE
-    src/core/gpu/nvml_reader.cpp)
+    src/core/gpu/nvml_reader.cpp
+    src/core/gpu/pci.cpp)
 
 if(TARGET pchc_core_tests)
     target_sources(pchc_core_tests PRIVATE
-        tests/nvml_reader_tests.cpp)
+        tests/nvml_reader_tests.cpp
+        tests/gpu_pci_tests.cpp)
 endif()
