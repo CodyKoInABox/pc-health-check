@@ -4,6 +4,7 @@
 #include "collectors/cpu_collector.h"
 #include "collectors/devices_collector.h"
 #include "collectors/gpu_collector.h"
+#include "collectors/lifetime_collector.h"
 #include "collectors/memory_collector.h"
 #include "collectors/os_security_collector.h"
 #include "collectors/power_collector.h"
@@ -29,6 +30,7 @@ std::vector<std::unique_ptr<Collector>> createCollectors() {
     out.push_back(createConfigCollector());
     out.push_back(createServicesCollector());
     out.push_back(createNetworkCollector());
+    out.push_back(createLifetimeCollector());
     return out;
 }
 
