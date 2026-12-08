@@ -289,7 +289,8 @@ Each PR is one concern, builds on both toolchains and keeps host tests green.
 11. **Stability** (done, see `docs/STABILITY.md`): event-log collector, minidump index,
     Reliability Monitor, Stability tab event list.
 12. **Devices & drivers**: SetupAPI problem codes, driver age/signing.
-13. **GPU**: DXGI + NVML/NVAPI + ADLX (optional, dynamically loaded).
+13. **GPU** (done, see `docs/GPU.md`): DXGI adapters and VRAM use, SetupAPI driver and PCIe
+    link, NVML sensors (dynamically loaded), GPU tab. AMD ADLX/ADL sensors still to do.
 14. **Battery & power**.
 15. **OS integrity & security**: pending reboot, DISM CheckHealth, WU history, Defender,
     Secure Boot, TPM, BitLocker, VBS.
