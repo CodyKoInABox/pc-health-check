@@ -125,3 +125,24 @@ TEST_CASE("service rules: every rule is in the catalogue under a documented id")
     }
     CHECK(servicesRules().size() == 5);
 }
+
+TEST_CASE("service rules: one finding per service when its events are explained by another") {
+    // Real PC: a leftover bank-security service (program missing, automatic) failed to start 3 times
+    // and got two findings; a capture-card helper stopped with 1067 and crashed 3 times, also two.
+    std::vector<Finding> keep;
+    keep = evaluateRules(reportOf({svcComponent({{fact::kSvcBinaryMissing, b(true)}, {fact::kSvcBinary, t(L"C:\\Program Files\\Gone\\core.exe")},
+                                                 {fact::kSvcStartType, t(L"Automatic")}, {fact::kSvcCrashEvents, i(0)},
+                                                 {fact::kSvcStartFailures, i(3)}, {fact::kSvcEventDays, i(30)}})}));
+    const Finding* missing = find(keep, L"services.missing-binary");
+    CHECK(missing && missing->status == Status::Possible && !find(keep, L"services.crash-events"));
+    if (missing) CHECK(missing->explanation.find(L"failed to start 3 times in the last 30 days") != std::wstring::npos);
+
+    keep = evaluateRules(reportOf({svcComponent({{fact::kSvcAutoFailed, b(true)}, {fact::kSvcExitCode, i(1067)},
+                                                 {fact::kSvcCrashEvents, i(3)}, {fact::kSvcStartFailures, i(0)}, {fact::kSvcEventDays, i(30)}})}));
+    const Finding* stopped = find(keep, L"services.auto-stopped");
+    CHECK(stopped && !find(keep, L"services.crash-events"));
+    if (stopped) CHECK(stopped->explanation.find(L"crashed 3 times") != std::wstring::npos && stopped->evidence.size() >= 5);
+
+    // Nothing else to explain them: the events keep their own finding.
+    CHECK(status({{fact::kSvcCrashEvents, i(3)}, {fact::kSvcStartFailures, i(0)}}, L"services.crash-events") == Status::Possible);
+}
