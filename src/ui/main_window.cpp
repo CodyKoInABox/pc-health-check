@@ -3,6 +3,7 @@
 #include <commctrl.h>
 #include <objbase.h>
 
+#include <algorithm>
 #include <span>
 #include <string>
 #include <vector>
@@ -123,6 +124,13 @@ LRESULT MainWindow::handle(UINT msg, WPARAM wp, LPARAM lp) {
             SendMessageW(statusBar_, WM_SIZE, 0, 0);
             layout();
             return 0;
+        case WM_PAINT: {
+            PAINTSTRUCT ps;
+            HDC dc = BeginPaint(hwnd_, &ps);
+            paintStrip(dc);
+            EndPaint(hwnd_, &ps);
+            return 0;
+        }
         case WM_DPICHANGED: applyDpi(HIWORD(wp), reinterpret_cast<const RECT*>(lp)); return 0;
         case WM_GETMINMAXINFO: {
             auto* mmi = reinterpret_cast<MINMAXINFO*>(lp);
@@ -184,7 +192,7 @@ void MainWindow::createChildren() {
 
     updateIcons();
 
-    progress_ = createChild(hwnd_, 0, PROGRESS_CLASSW, L"", 0, kIdProgress);
+    progress_ = createChild(hwnd_, 0, PROGRESS_CLASSW, L"", PBS_SMOOTH, kIdProgress);
     SendMessageW(progress_, PBM_SETRANGE32, 0, kProgressRange);
     startButton_ = createChild(hwnd_, 0, WC_BUTTONW, L"&Start Diagnosis", WS_TABSTOP | BS_DEFPUSHBUTTON, kIdStart);
     cancelButton_ = createChild(hwnd_, 0, WC_BUTTONW, L"&Cancel", WS_TABSTOP | WS_DISABLED, kIdCancel);
@@ -256,6 +264,8 @@ void MainWindow::applyDpi(int dpi, const RECT* suggested) {
 void MainWindow::layout() {
     RECT rc;
     GetClientRect(hwnd_, &rc);
+    RECT strip{0, 0, rc.right, stripHeight()};
+    InvalidateRect(hwnd_, &strip, FALSE);
     RECT sb;
     GetWindowRect(statusBar_, &sb);
     const int statusH = sb.bottom - sb.top;
@@ -269,10 +279,11 @@ void MainWindow::layout() {
     const int width = rc.right - 2 * margin;
 
     HDWP dwp = BeginDeferWindowPos(4 + kTabCount);
-    const int tabH = bottomY - 2 * margin + scale(2);
-    dwp = DeferWindowPos(dwp, tabs_, nullptr, margin, margin, width, tabH, SWP_NOZORDER);
+    const int tabTop = stripHeight() + margin;
+    const int tabH = bottomY - margin - tabTop + scale(2);
+    dwp = DeferWindowPos(dwp, tabs_, nullptr, margin, tabTop, width, tabH, SWP_NOZORDER);
 
-    RECT page{margin, margin, margin + width, margin + tabH};
+    RECT page{margin, tabTop, margin + width, tabTop + tabH};
     TabCtrl_AdjustRect(tabs_, FALSE, &page);
     for (HWND list : lists_)
         dwp = DeferWindowPos(dwp, list, HWND_TOP, page.left, page.top, page.right - page.left, page.bottom - page.top,
@@ -285,6 +296,84 @@ void MainWindow::layout() {
     dwp = DeferWindowPos(dwp, startButton_, nullptr, startX, bottomY, buttonW, buttonH, SWP_NOZORDER);
     dwp = DeferWindowPos(dwp, cancelButton_, nullptr, cancelX, bottomY, buttonW, buttonH, SWP_NOZORDER);
     EndDeferWindowPos(dwp);
+}
+
+// The header strip: one headline with the overall state on the left, counters on the right.
+// No score is computed: it only restates counts of findings.
+void MainWindow::paintStrip(HDC dc) {
+    RECT rc;
+    GetClientRect(hwnd_, &rc);
+    const RECT strip{0, 0, rc.right, stripHeight()};
+    FillRect(dc, &strip, GetSysColorBrush(COLOR_WINDOW));
+    const RECT line{0, strip.bottom - 1, strip.right, strip.bottom};
+    FillRect(dc, &line, GetSysColorBrush(COLOR_3DLIGHT));
+
+    int iconW = 0, iconH = 0;
+    if (icons_) ImageList_GetIconSize(icons_, &iconW, &iconH);
+    const int iconY = (strip.bottom - 1 - iconH) / 2;
+    const int pad = scale(10);
+    SetBkMode(dc, TRANSPARENT);
+
+    // Counters, right to left.
+    int right = strip.right - pad;
+    if (strip_.hasReport) {
+        SelectObject(dc, font_);
+        struct Counter {
+            Status status;
+            std::size_t n;
+            const wchar_t* label;
+        };
+        const Counter counters[] = {{Status::Ok, strip_.ok, L"OK"},
+                                    {Status::Unavailable, strip_.unavailable, L"not verified"},
+                                    {Status::Possible, strip_.possible, L"possible"},
+                                    {Status::Confirmed, strip_.confirmed, L"problems"}};
+        for (const Counter& c : counters) {
+            const std::wstring text = std::to_wstring(c.n) + L" " + c.label;
+            SIZE size{};
+            GetTextExtentPoint32W(dc, text.c_str(), static_cast<int>(text.size()), &size);
+            right -= size.cx;
+            SetTextColor(dc, GetSysColor(c.n ? COLOR_WINDOWTEXT : COLOR_GRAYTEXT));
+            TextOutW(dc, right, (strip.bottom - 1 - size.cy) / 2, text.c_str(), static_cast<int>(text.size()));
+            right -= scale(4) + iconW;
+            if (icons_) ImageList_Draw(icons_, statusIcon(c.status), dc, right, iconY, ILD_NORMAL);
+            right -= pad;
+        }
+    }
+
+    // Headline.
+    Status headStatus = Status::Unavailable;
+    std::wstring head = L"Ready. Start a diagnosis to check this PC.";
+    if (running_) {
+        headStatus = Status::Info;
+        head = L"Diagnosis in progress...";
+    } else if (strip_.hasReport) {
+        const auto plural = [](std::size_t n, const wchar_t* one, const wchar_t* many) {
+            return std::to_wstring(n) + L" " + (n == 1 ? one : many);
+        };
+        if (strip_.confirmed) {
+            headStatus = Status::Confirmed;
+            head = plural(strip_.confirmed, L"confirmed problem found", L"confirmed problems found");
+        } else if (strip_.possible) {
+            headStatus = Status::Possible;
+            head = plural(strip_.possible, L"possible problem found", L"possible problems found");
+        } else if (strip_.ok == 0 && strip_.unavailable == 0) {
+            head = L"No results yet: no checks are available in this build.";
+        } else if (strip_.unavailable) {
+            head = L"No problems found; " + plural(strip_.unavailable, L"item", L"items") + L" could not be verified.";
+            headStatus = Status::Info;
+        } else {
+            headStatus = Status::Ok;
+            head = L"No problems found.";
+        }
+    }
+    if (icons_) ImageList_Draw(icons_, statusIcon(headStatus), dc, pad, iconY, ILD_NORMAL);
+    SelectObject(dc, boldFont_);
+    SetTextColor(dc, GetSysColor(COLOR_WINDOWTEXT));
+    SIZE size{};
+    GetTextExtentPoint32W(dc, head.c_str(), static_cast<int>(head.size()), &size);
+    RECT textRc{pad + iconW + scale(6), 0, std::max(right, pad + iconW + scale(6)), strip.bottom - 1};
+    DrawTextW(dc, head.c_str(), static_cast<int>(head.size()), &textRc,
+              DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS | DT_NOPREFIX);
 }
 
 void MainWindow::showTab(int tab) {
@@ -320,6 +409,7 @@ void MainWindow::startDiagnosis() {
     cancel_ = false;
     progressPosted_ = false;
     for (HWND list : lists_) ListView_DeleteAllItems(list);
+    populateSummary(nullptr);  // Back to "Not checked" and an empty header strip.
     SendMessageW(progress_, PBM_SETPOS, 0, 0);
     setRunning(true);
     setStatus(L"Starting diagnosis...");
@@ -416,6 +506,8 @@ void MainWindow::onFinished() {
 
 void MainWindow::setRunning(bool running) {
     running_ = running;
+    const RECT stripRc{0, 0, scale(4000), stripHeight()};
+    InvalidateRect(hwnd_, &stripRc, FALSE);
     EnableWindow(startButton_, !running);
     EnableWindow(cancelButton_, running);
     HMENU menu = GetMenu(hwnd_);
@@ -432,6 +524,16 @@ void MainWindow::populateSummary(const Report* report) {
     HWND list = lists_[kSummary];
     ListView_DeleteAllItems(list);
     const auto summary = summarize(report ? report->findings : std::vector<Finding>{});
+    strip_ = {};
+    strip_.hasReport = report != nullptr;
+    for (const CategorySummary& c : summary) {
+        strip_.confirmed += c.confirmed;
+        strip_.possible += c.possible;
+        strip_.unavailable += c.unavailable;
+        strip_.ok += c.ok;
+    }
+    const RECT stripRc{0, 0, scale(4000), stripHeight()};
+    InvalidateRect(hwnd_, &stripRc, FALSE);
     for (const CategorySummary& s : summary) {
         if (!s.checked()) {
             addRow(list, {std::wstring(toString(s.category)), L"Not checked", L"-", L"-", L"-", L"-"},

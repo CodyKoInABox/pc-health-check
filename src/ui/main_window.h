@@ -37,6 +37,8 @@ private:
     void updateFonts();
     void layoutStatusBar();
     void updateIcons();
+    void paintStrip(HDC dc);
+    int stripHeight() const { return scale(34); }
     void showTab(int tab);
     void onCommand(int id);
     void startDiagnosis();
@@ -61,6 +63,12 @@ private:
     HFONT boldFont_ = nullptr;
     HIMAGELIST icons_ = nullptr;  // Status indicators shared by the list views.
     int dpi_ = 96;
+
+    // What the header strip shows: counts over all findings of the last completed report.
+    struct StripState {
+        bool hasReport = false;
+        std::size_t confirmed = 0, possible = 0, unavailable = 0, ok = 0;
+    } strip_;
     bool elevated_ = false;
 
     // Worker state. The worker writes `latest_` / `result_` under `mutex_` and posts a
