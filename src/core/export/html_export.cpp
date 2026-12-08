@@ -4,6 +4,7 @@
 #include <string_view>
 #include <variant>
 
+#include "core/dashboard/dashboard.h"
 #include "core/export/encoding.h"
 #include "core/export/report_export.h"
 #include "core/export/timefmt.h"
@@ -160,6 +161,26 @@ void valueCell(Html& h, const Property& p) {
     h.raw("</td>");
 }
 
+// The app's Overview page: specs with a status per part, then uptime and lifetime figures.
+void overviewSection(Html& h, const Report& r) {
+    if (r.components.empty()) return;
+    const dashboard::Dashboard d = dashboard::buildDashboard(r);
+    h.raw("<h2 id=\"overview\">At a glance</h2>\n");
+    for (const dashboard::Section& s : d.sections) {
+        const bool lifetime = &s != &d.sections.front();
+        h.raw("<table><caption>").text(s.title).raw("</caption>\n<thead><tr><th style=\"width:150px\">Item</th><th>Value</th>");
+        h.raw(lifetime ? "<th style=\"width:150px\">Kind</th>" : "<th style=\"width:150px\">Status</th>").raw("</tr></thead><tbody>\n");
+        for (const dashboard::Row& row : s.rows) {
+            h.raw("<tr><td>").text(row.item).raw("</td><td>").text(row.value).raw("</td><td>");
+            if (row.health.word == L"Not checked") h.raw("<span class=\"badge s-none\">Not checked</span>");
+            else h.badge(row.health.status, row.health.word);
+            h.raw("</td></tr>\n");
+        }
+        h.raw("</tbody></table>\n");
+    }
+    h.raw("<p class=\"sub\">").text(d.sections.size() > 1 ? d.sections[1].meaning : std::wstring()).raw("</p>\n");
+}
+
 }  // namespace
 
 std::string toHtml(const Report& r) {
@@ -185,7 +206,9 @@ std::string toHtml(const Report& r) {
         .raw("</td></tr>\n");
     h.raw("<tr><th>Tool version</th><td>").text(r.toolVersion).raw(" (report schema ").num(Report::kSchemaVersion).raw(")</td></tr>\n");
     h.raw("</tbody></table>\n");
-    h.raw("<p class=\"nav\"><a href=\"#summary\">Summary</a><a href=\"#confirmed\">Problems</a>"
+    h.raw("<p class=\"nav\"><a href=\"#summary\">Summary</a>");
+    if (!r.components.empty()) h.raw("<a href=\"#overview\">At a glance</a>");
+    h.raw("<a href=\"#confirmed\">Problems</a>"
           "<a href=\"#possible\">Possible problems</a><a href=\"#unavailable\">Could not verify</a>"
           "<a href=\"#ok\">OK</a><a href=\"#details\">Details</a><a href=\"#checks\">Checks that ran</a></p>\n");
 
@@ -193,6 +216,8 @@ std::string toHtml(const Report& r) {
     h.raw("<div class=\"verdict s-").raw(toId(verdict.severity)).raw("\" id=\"summary\"><b>").text(verdict.headline).raw("</b>");
     if (!verdict.note.empty()) h.raw("<div class=\"note\">").text(verdict.note).raw("</div>");
     h.raw("</div>\n");
+
+    overviewSection(h, r);
 
     h.raw("<h2>Overview by category</h2>\n<table><thead><tr><th>Category</th><th>Status</th><th class=\"num\">Problems</th>"
           "<th class=\"num\">Possible</th><th class=\"num\">Not verified</th><th class=\"num\">OK</th></tr></thead><tbody>\n");
