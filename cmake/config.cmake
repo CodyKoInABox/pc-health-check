@@ -19,3 +19,7 @@ if(TARGET pchc_platform)
     target_sources(pchc_platform PRIVATE src/platform/config_state.cpp)
     target_link_libraries(pchc_platform PUBLIC setupapi cfgmgr32 shell32 ole32 oleaut32)
 endif()
+
+if(TARGET pc-health-check)
+    target_sources(pc-health-check PRIVATE src/collectors/config_collector.cpp)
+endif()
