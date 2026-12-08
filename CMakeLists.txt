@@ -82,7 +82,6 @@ if(WIN32)
         src/ui/status_icons.cpp
         src/platform/dpi.cpp
         src/platform/elevation.cpp
-        src/platform/files.cpp
         src/platform/clipboard.cpp
         src/ui/report_save.cpp)
     target_include_directories(pc-health-check PRIVATE src ${CMAKE_CURRENT_BINARY_DIR}/generated)
@@ -147,6 +146,9 @@ if(WIN32 AND PCHC_BUILD_TOOLS)
         add_test(NAME platform_smoke COMMAND pchc_platform_probe --smoke)
     endif()
 endif()
+
+# System overview collector sources (kept in their own file to keep this one short).
+include(cmake/system_overview.cmake)
 
 # Rules engine and summary model (see cmake/rules.cmake).
 include(cmake/rules.cmake)

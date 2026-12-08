@@ -57,6 +57,7 @@ cmake --build build/mingw-tests && wine build/mingw-tests/pchc_core_tests.exe
 ```powershell
 pchc_platform_probe.exe                              # what the helpers read on this PC
 pchc_platform_probe.exe --smoke                      # self-checks, exit code 0 when all pass
+pchc_platform_probe.exe --system                     # the system overview exactly as the app shows it
 pchc_platform_probe.exe --wmi "SELECT * FROM Win32_BIOS"
 pchc_platform_probe.exe --reg "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion" ProductName
 ```
