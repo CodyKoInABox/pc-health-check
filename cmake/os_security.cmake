@@ -5,11 +5,14 @@
 target_sources(pchc_core PRIVATE
     src/core/os/cbs_log.cpp
     src/core/os/decode.cpp
+    src/core/os/labels.cpp
+    src/core/os/os_security_report.cpp
     src/core/rules/os_security.cpp)
 
 if(TARGET pchc_core_tests)
     target_sources(pchc_core_tests PRIVATE
         tests/cbs_log_tests.cpp
         tests/os_decode_tests.cpp
+        tests/os_security_report_tests.cpp
         tests/os_security_rules_tests.cpp)
 endif()
