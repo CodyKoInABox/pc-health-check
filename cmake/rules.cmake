@@ -2,7 +2,8 @@
 # so that parallel work on the core library does not collide with them.
 # Included last from the top-level CMakeLists.txt, after the targets exist.
 target_sources(pchc_core PRIVATE
-    src/core/rules/facts.cpp)
+    src/core/rules/facts.cpp
+    src/core/rules/rule.cpp)
 
 if(TARGET pchc_core_tests)
     target_sources(pchc_core_tests PRIVATE
