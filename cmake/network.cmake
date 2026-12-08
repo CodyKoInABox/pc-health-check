@@ -2,9 +2,11 @@
 # configuration, Wi-Fi link, driver reset events), kept apart from the main source lists so
 # parallel work does not collide. Included last from the top-level CMakeLists.txt.
 target_sources(pchc_core PRIVATE
-    src/core/network/adapter_info.cpp)
+    src/core/network/adapter_info.cpp
+    src/core/network/network_events.cpp)
 
 if(TARGET pchc_core_tests)
     target_sources(pchc_core_tests PRIVATE
+        tests/network_events_tests.cpp
         tests/network_info_tests.cpp)
 endif()
