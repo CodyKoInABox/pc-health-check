@@ -3,7 +3,9 @@
 # Included last from the top-level CMakeLists.txt.
 target_sources(pchc_core PRIVATE
     src/core/compare/json_value.cpp
-    src/core/compare/report_reader.cpp)
+    src/core/compare/report_reader.cpp
+    src/core/compare/metric_policy.cpp
+    src/core/compare/diff.cpp)
 
 if(TARGET pchc_core_tests)
     target_sources(pchc_core_tests PRIVATE
