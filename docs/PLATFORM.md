@@ -41,6 +41,9 @@ boundary, and nothing in it changes the PC.
 | `platform/dxgi_adapters.h` | `listDxgiAdapters` (DXGI, DXGI 1.4 memory use, D3D12 UMA) | `dxgi.dll` / `d3d12.dll` loaded from System32 at run time |
 | `platform/display_devices.h` | `listDisplayDevices` (SetupAPI device properties) | Missing property = not reported; failed query = reason |
 | `platform/nvml.h` | `readNvidiaGpus` | `nvml.dll` from System32, else NVSMI under Program Files |
+| `core/os/*.h` | CBS.log sfc/DISM parser, Security Center / UAC / licensing / BitLocker / Device Guard decoders, servicing and security component builder, labels (see `docs/OS_SECURITY.md`) | Pure; tested on synthetic log text |
+| `platform/os_state.h` | `readPendingRestart`, `readServiceStartType`, `readUacValues`, `readCbsLogTail`, `measureFolder` | `KEY_READ` only; CBS.log read-only with full sharing; folder walk capped |
+| `platform/security_com.h` | `readUpdateHistory` (WUA, offline), `readFirewallProfiles` (INetFwPolicy2 getters), `readBitLockerFromShell` | Getters only; the shell query runs on its own STA thread |
 | `platform/crash_dumps.h` | `dumpLocations`, `scanDumpFolder`, `scanDumpFile` | Read-only with full sharing; header bytes only; access denied becomes an error with the reason |
 | `core/devices/*.h` | Device Manager problem codes in plain language, device snapshots to components, link state from adapter rows, Devices tab rows (see `docs/DEVICES.md`) | Pure; privacy masking and hashed ids; missing data is `Unavailable` with a reason |
 | `platform/devices.h` | `enumeratePresentDevices`, `readDriverSignatures`, `readNetworkLinks`, `readSpeedSetting` | SetupAPI/CfgMgr32 read only; signatures and link state through WMI; the driver key is opened with `KEY_READ` |
