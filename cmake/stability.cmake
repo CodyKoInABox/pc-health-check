@@ -25,3 +25,8 @@ if(TARGET pchc_platform)
         src/platform/crash_dumps.cpp)
     target_link_libraries(pchc_platform PUBLIC wevtapi)
 endif()
+
+if(TARGET pc-health-check)
+    target_sources(pc-health-check PRIVATE
+        src/collectors/stability_collector.cpp)
+endif()
