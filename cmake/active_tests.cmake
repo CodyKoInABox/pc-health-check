@@ -25,3 +25,7 @@ if(TARGET pchc_platform)
         src/platform/active_memory.cpp
         src/platform/active_disk.cpp)
 endif()
+
+if(TARGET pc-health-check)
+    target_sources(pc-health-check PRIVATE src/ui/active_tests_window.cpp)
+endif()
