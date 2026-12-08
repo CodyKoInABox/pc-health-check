@@ -1,0 +1,10 @@
+# Sources of the network adapter collector (error and discard counters, media state, DHCP and DNS
+# configuration, Wi-Fi link, driver reset events), kept apart from the main source lists so
+# parallel work does not collide. Included last from the top-level CMakeLists.txt.
+target_sources(pchc_core PRIVATE
+    src/core/network/adapter_info.cpp)
+
+if(TARGET pchc_core_tests)
+    target_sources(pchc_core_tests PRIVATE
+        tests/network_info_tests.cpp)
+endif()

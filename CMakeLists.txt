@@ -188,3 +188,6 @@ include(cmake/active_tests.cmake)
 
 # Services collector (see cmake/services.cmake).
 include(cmake/services.cmake)
+
+# Network adapter collector (see cmake/network.cmake).
+include(cmake/network.cmake)
