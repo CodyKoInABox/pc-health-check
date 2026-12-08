@@ -18,3 +18,9 @@ if(TARGET pchc_core_tests)
         tests/dump_header_tests.cpp
         tests/stability_report_tests.cpp)
 endif()
+
+if(TARGET pchc_platform)
+    target_sources(pchc_platform PRIVATE
+        src/platform/eventlog.cpp)
+    target_link_libraries(pchc_platform PUBLIC wevtapi)
+endif()
