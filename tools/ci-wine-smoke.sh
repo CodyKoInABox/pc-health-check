@@ -22,6 +22,7 @@ known_wine_limitations=(
   '^os: update history'        # IUpdateSearcher is not implemented
   '^os: CBS'                   # no component store
   '^cpu: performance counters' # PDH "Processor Information" counters are missing
+  '^gpu: DXGI'                 # no GPU/driver under xvfb: DXGI_ERROR_UNSUPPORTED (0x887A0004)
 )
 
 timeout 300 "$WINE" "$probe" --smoke >"$log" 2>&1
