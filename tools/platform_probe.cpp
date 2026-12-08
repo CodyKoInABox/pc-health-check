@@ -258,6 +258,9 @@ int smoke() {
         if (d.nvmeHealth)
             out(L"INFO  storage: NVMe health of PhysicalDrive" + std::to_wstring(n) + L": " +
                 (d.nvmeHealth->ok() ? std::wstring(L"read") : d.nvmeHealth->error()));
+        if (d.ata)
+            out(L"INFO  storage: ATA SMART of PhysicalDrive" + std::to_wstring(n) + L": " +
+                (d.ata->data.ok() ? L"read via " + d.ata->transport : d.ata->data.error()));
     }
 
     out(failures == 0 ? L"ALL CHECKS PASSED" : std::to_wstring(failures) + L" CHECK(S) FAILED");
