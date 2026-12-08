@@ -180,3 +180,5 @@ include(cmake/compare.cmake)
 
 # DPI polish (see cmake/dpi.cmake).
 include(cmake/dpi.cmake)
+# Application icon dependency (see cmake/app_icon.cmake).
+include(cmake/app_icon.cmake)
