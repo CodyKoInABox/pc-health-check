@@ -12,6 +12,7 @@
 #include "app/version.h"
 #include "collectors/registry.h"
 #include "core/cpu/cpu_report.h"
+#include "core/devices/devices_view.h"
 #include "core/export/report_export.h"
 #include "core/overview/labels.h"
 #include "core/overview/system_overview.h"
@@ -23,6 +24,7 @@
 #include "platform/files.h"
 #include "ui/list_view.h"
 #include "ui/report_save.h"
+#include "ui/devices_list.h"
 #include "ui/stability_list.h"
 #include "ui/status_icons.h"
 
@@ -55,7 +57,7 @@ constexpr const wchar_t kDetailsHint[] =
     L"Select a category to filter the lists, or an item to see what it means, what you can do and the evidence.";
 
 const wchar_t* const kTabTitles[] = {L"Summary", L"System",    L"Findings",       L"Processor", L"Hardware",
-                                     L"Storage", L"Stability", L"OS && Security", L"Log"};
+                                     L"Storage", L"Devices", L"Stability", L"OS && Security", L"Log"};
 
 HWND createChild(HWND parent, DWORD exStyle, const wchar_t* cls, const wchar_t* text, DWORD style, int id) {
     return CreateWindowExW(exStyle, cls, text, WS_CHILD | WS_VISIBLE | style, 0, 0, 0, 0, parent,
@@ -151,7 +153,7 @@ LRESULT MainWindow::handle(UINT msg, WPARAM wp, LPARAM lp) {
         case WM_NOTIFY: {
             const auto* hdr = reinterpret_cast<const NMHDR*>(lp);
             if (hdr->hwndFrom == tabs_ && hdr->code == TCN_SELCHANGE) showTab(TabCtrl_GetCurSel(tabs_));
-            if (hdr->hwndFrom == sections_ && hdr->code == NM_CUSTOMDRAW)
+            if ((hdr->hwndFrom == sections_ || hdr->hwndFrom == lists_[kDevices]) && hdr->code == NM_CUSTOMDRAW)
                 return onCustomDrawSections(reinterpret_cast<NMLVCUSTOMDRAW*>(lp));
             if (hdr->code == LVN_ITEMCHANGED) {
                 const auto* nm = reinterpret_cast<const NMLISTVIEW*>(lp);
@@ -208,6 +210,7 @@ void MainWindow::createChildren() {
         lists_[t] = createReportList(hwnd_, kIdListBase + static_cast<int>(t),
                                      {{L"Component", 110}, {L"Property", 165}, {L"Value", 270}, {L"Source", 150}}, dpi_);
     }
+    lists_[kDevices] = createDevicesList(hwnd_, kIdListBase + static_cast<int>(kDevices), dpi_);
     lists_[kStability] = createStabilityList(hwnd_, kIdListBase + static_cast<int>(kStability), dpi_);
     for (int t : {kHardware, kStorage, kOsSecurity}) {
         lists_[t] = createReportList(hwnd_, kIdListBase + static_cast<int>(t),
@@ -255,7 +258,7 @@ void MainWindow::updateFonts() {
 
 void MainWindow::updateIcons() {
     HIMAGELIST fresh = createStatusImageList(dpi_);
-    for (int t : {kSummary, kFindings, kStability, kLog}) ListView_SetImageList(lists_[t], fresh, LVSIL_SMALL);
+    for (int t : {kSummary, kFindings, kDevices, kStability, kLog}) ListView_SetImageList(lists_[t], fresh, LVSIL_SMALL);
     ListView_SetImageList(sections_, fresh, LVSIL_SMALL);
     if (icons_) ImageList_Destroy(icons_);
     icons_ = fresh;
@@ -281,11 +284,13 @@ void MainWindow::applyDpi(int dpi, const RECT* suggested) {
     if (oldFont) DeleteObject(oldFont);
     if (oldBold) DeleteObject(oldBold);
 
-    for (HWND list : {lists_[0], lists_[1], lists_[2], lists_[3], lists_[4], lists_[5], lists_[6], sections_}) {
+    const auto rescaleColumns = [&](HWND list) {
         HWND header = ListView_GetHeader(list);
         for (int i = 0, n = Header_GetItemCount(header); i < n; ++i)
             ListView_SetColumnWidth(list, i, MulDiv(ListView_GetColumnWidth(list, i), dpi_, oldDpi));
-    }
+    };
+    for (HWND list : lists_) rescaleColumns(list);
+    rescaleColumns(sections_);
     layoutStatusBar();
     updateIcons();
     if (suggested)
@@ -321,9 +326,9 @@ void MainWindow::layout() {
     const int pageW = page.right - page.left;
     const int pageH = page.bottom - page.top;
 
-    // The Summary, Findings and Stability tabs share a details pane along the bottom.
+    // Some tabs share a details pane along the bottom.
     const int tab = TabCtrl_GetCurSel(tabs_);
-    const bool hasDetails = tab == kSummary || tab == kFindings || tab == kStability;
+    const bool hasDetails = tabHasDetails(tab);
     const int detailsH = hasDetails ? std::clamp(pageH * 3 / 10, scale(90), scale(220)) : 0;
     const int paneGap = hasDetails ? scale(6) : 0;
     const int topH = pageH - detailsH - paneGap;
@@ -433,12 +438,14 @@ void MainWindow::paintStrip(HDC dc) {
 }
 
 void MainWindow::showTab(int tab) {
-    const bool leavingStability = tab != kStability && IsWindowVisible(lists_[kStability]);
+    const bool leavingHintTab = (tab != kStability && IsWindowVisible(lists_[kStability])) ||
+                                (tab != kDevices && IsWindowVisible(lists_[kDevices]));
     for (int i = 0; i < kTabCount; ++i) ShowWindow(lists_[i], i == tab ? SW_SHOW : SW_HIDE);
     ShowWindow(sections_, tab == kSummary ? SW_SHOW : SW_HIDE);
-    ShowWindow(details_, tab == kSummary || tab == kFindings || tab == kStability ? SW_SHOW : SW_HIDE);
+    ShowWindow(details_, tabHasDetails(tab) ? SW_SHOW : SW_HIDE);
     if (tab == kStability) showDetails(stabilityDetailsHint());
-    else if (leavingStability) showDetails(kDetailsHint);
+    else if (tab == kDevices) showDetails(devicesDetailsHint());
+    else if (leavingHintTab) showDetails(kDetailsHint);
     TabCtrl_SetCurSel(tabs_, tab);
     layout();
 }
@@ -725,6 +732,10 @@ void MainWindow::onSelectionChanged(HWND list, int item) {
         showDetails(section.title + L" (" + std::to_wstring(section.items.size()) + L")\r\n\r\n" + section.meaning);
         return;
     }
+    if (list == lists_[kDevices] && report_) {
+        showDetails(describeDevicesRow(*report_, row.lParam));
+        return;
+    }
     if (list == lists_[kStability] && report_) {
         showDetails(describeStabilityRow(*report_, row.lParam));
         return;
@@ -734,10 +745,16 @@ void MainWindow::onSelectionChanged(HWND list, int item) {
         showDetails(describeFinding(report_->findings[static_cast<std::size_t>(row.lParam)]));
 }
 
+// The Summary, Findings, Devices and Stability tabs share a details pane along the bottom.
+bool MainWindow::tabHasDetails(int tab) {
+    return tab == kSummary || tab == kFindings || tab == kDevices || tab == kStability;
+}
+
 // The overview's "system/..." components live on the System tab and the processor collector's
 // "cpu/..." components on the Processor tab; everything else goes by category.
 MainWindow::Tab MainWindow::tabFor(const Component& c) {
     if (overview::isOverviewComponent(c.id)) return kSystem;
+    if (devices::isDeviceComponent(c)) return kDevices;
     if (std::wstring_view(c.id).substr(0, cpu::kCpuIdPrefix.size()) == cpu::kCpuIdPrefix) return kProcessor;
     switch (c.category) {
         case Category::Storage: return kStorage;
@@ -766,10 +783,12 @@ void MainWindow::populate(const Report& report) {
                statusIcon(f.status), static_cast<LPARAM>(i));
     }
 
+    populateDevicesList(lists_[kDevices], report);
     populateStabilityList(lists_[kStability], report);
     for (const Component& c : report.components) {
         const Tab tab = tabFor(c);
         if (tab == kStability) continue;  // The Stability tab has its own event view.
+        if (tab == kDevices) continue;    // So does the Devices tab (grouped, with details).
         for (const Property& p : c.properties) {
             std::wstring value = formatValue(p.value);
             if (const auto* u = std::get_if<Unavailable>(&p.value); u && !u->reason.empty())

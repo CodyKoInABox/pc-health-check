@@ -20,5 +20,6 @@ if(TARGET pchc_platform)
 endif()
 
 if(TARGET pc-health-check)
-    target_sources(pc-health-check PRIVATE src/collectors/devices_collector.cpp)
+    target_sources(pc-health-check PRIVATE src/collectors/devices_collector.cpp
+        src/ui/devices_list.cpp)
 endif()
