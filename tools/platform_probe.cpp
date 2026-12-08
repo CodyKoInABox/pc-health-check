@@ -9,6 +9,7 @@
 //   pchc_platform_probe --reg <HKLM|HKCU>\<key> [value]   read a registry key or value
 //   pchc_platform_probe --storage       every disk and volume fact the storage collector reports
 //   pchc_platform_probe --devices       present devices and drivers: one line each, details for those with findings
+//   pchc_platform_probe --power         batteries and power settings as the collector reports them, with findings
 //   pchc_platform_probe --events        stability events (90 days), crash dumps, as the collector sees them
 //   pchc_platform_probe --os            pending restart, CBS.log results, update history, firewall, UAC, BitLocker
 //   pchc_platform_probe --gpu           DXGI adapters, display devices, NVML, and the GPU components built
@@ -19,6 +20,7 @@
 #include <string>
 
 #include "collectors/devices_collector.h"
+#include "collectors/power_collector.h"
 #include "core/config/config_report.h"
 #include "core/cpu/cpu_report.h"
 #include "core/rules/devices.h"
@@ -38,6 +40,7 @@
 #include "platform/cpu.h"
 #include "platform/crash_dumps.h"
 #include "platform/devices.h"
+#include "platform/power.h"
 #include "platform/display_devices.h"
 #include "platform/memory.h"
 #include "platform/dll.h"
@@ -292,6 +295,20 @@ int runDevices() {
     return 0;
 }
 
+int runPower() {
+    ::pchc::PowerCollector collector;
+    ::pchc::CollectorOutput result;
+    collector.collect(::pchc::CollectContext{}, result);
+    out(L"Outcome: " + std::wstring(toString(result.outcome)) + (result.message.empty() ? L"" : L" - " + result.message));
+    Report report;
+    report.components = result.components;
+    for (const Component& c : report.components) printComponent(c);
+    out(L"");
+    for (const Finding& f : rules::evaluateRules(report))
+        out(std::wstring(toString(f.status)) + L"  " + f.ruleId + L"  " + f.subject + L": " + f.title);
+    return 0;
+}
+
 int runEvents() {
     for (const events::EventQuery& q : events::eventQueries(90)) {
         const auto r = readEvents(q.channel, q.xpath);
@@ -439,6 +456,23 @@ int smoke() {
     }
     check(readSpeedSetting(L"").maxSpeedMbps.error().find(L"does not list") != std::wstring::npos,
           L"devices: no driver key means no speed list, with a reason");
+
+    // Power: a desktop (or Wine) has no battery, a laptop has at least one; either way the answer is
+    // a list or a reason, and the settings parts report themselves.
+    const auto batteries = readBatteries();
+    check(batteries.ok(), L"power: battery list is read",
+          batteries ? std::to_wstring(batteries->size()) + L" battery(ies)" : batteries.error());
+    if (batteries)
+        for (const power::BatteryReading& b : *batteries)
+            check(b.information.ok() || !b.information.error().empty(), L"power: a battery that cannot be read says why");
+    const power::PowerSettingsSnapshot settings = readPowerSettings();
+    const Component powerComponent = power::powerSettingsComponent(settings);
+    bool powerReasonsOk = !powerComponent.properties.empty();
+    for (const Property& p : powerComponent.properties)
+        if (const auto* u = std::get_if<Unavailable>(&p.value)) powerReasonsOk = powerReasonsOk && !u->reason.empty();
+    check(powerReasonsOk, L"power: every unreadable setting has a reason");
+    out(L"INFO  power: Fast Startup " + formatValue(powerComponent.properties[4].value) + L", processor max on AC " +
+        formatValue(powerComponent.properties[1].value));
 
     // WMI.
     ComApartment com;
@@ -633,13 +667,14 @@ int wmain(int argc, wchar_t** argv) {
     if (argc >= 3 && std::wstring(argv[1]) == L"--wmi") return runWmi(argv[2]);
     if (argc >= 2 && std::wstring(argv[1]) == L"--storage") return runStorage();
     if (argc >= 2 && std::wstring(argv[1]) == L"--devices") return runDevices();
+    if (argc >= 2 && std::wstring(argv[1]) == L"--power") return runPower();
     if (argc >= 2 && std::wstring(argv[1]) == L"--events") return runEvents();
     if (argc >= 2 && std::wstring(argv[1]) == L"--gpu") return runGpu();
     if (argc >= 2 && std::wstring(argv[1]) == L"--os") return runOs();
     if (argc >= 2 && std::wstring(argv[1]) == L"--config") return runConfig();
     if (argc >= 3 && std::wstring(argv[1]) == L"--reg") return runReg(argv[2], argc >= 4 ? argv[3] : L"");
     if (argc >= 2) {
-        out(L"usage: pchc_platform_probe [--smoke | --system | --cpu | --memory | --storage | --os | --devices | --events | --gpu | --config | --wmi \"<WQL>\" | --reg <hive\\key> [value]]");
+        out(L"usage: pchc_platform_probe [--smoke | --system | --cpu | --memory | --storage | --os | --devices | --power | --events | --gpu | --config | --wmi \"<WQL>\" | --reg <hive\\key> [value]]");
         return 2;
     }
     return runOverview();

@@ -134,6 +134,35 @@ bool isDeviceComponent(const Component& c) {
     return c.id.rfind(L"devices/", 0) == 0 && c.id != L"devices/summary";
 }
 
+bool isDevicesTabComponent(const Component& c) { return c.id.rfind(L"devices/", 0) == 0; }
+
+std::wstring summaryText(const Report& report) {
+    for (const Component& c : report.components) {
+        if (c.id != L"devices/summary") continue;
+        const auto number = [&](std::wstring_view key) -> std::optional<std::int64_t> {
+            for (const Property& p : c.properties)
+                if (p.key == key)
+                    if (const auto* n = std::get_if<std::int64_t>(&p.value)) return *n;
+            return std::nullopt;
+        };
+        std::wstring t;
+        const auto total = number(L"devices.total"), problems = number(L"devices.problem_count");
+        if (total) t = std::to_wstring(*total) + (*total == 1 ? L" device checked" : L" devices checked");
+        if (total && problems)
+            t += L", " + (*problems == 0 ? std::wstring(L"none") : std::to_wstring(*problems)) + L" with problems";
+        if (!t.empty()) t += L".";
+        for (const Property& p : c.properties)
+            if (p.key == L"devices.signature_check") {
+                if (const auto* u = std::get_if<Unavailable>(&p.value))
+                    t += (t.empty() ? L"" : L" ") + std::wstring(L"Driver signatures could not be read: ") + u->reason;
+                else if (const auto* s = std::get_if<std::wstring>(&p.value))
+                    t += (t.empty() ? L"" : L" ") + *s + L".";
+            }
+        return t;
+    }
+    return {};
+}
+
 std::wstring classTitle(const std::wstring& className) {
     if (className.empty()) return L"Other devices";
     for (const ClassName& c : kClassTitles)

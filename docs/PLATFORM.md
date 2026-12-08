@@ -50,6 +50,8 @@ boundary, and nothing in it changes the PC.
 | `platform/device_props.h` | `devprop::string`, `stringList`, `uint32`, `fileTimeUnixMs` (SetupDiGetDevicePropertyW) | Shared by the display and NVMe listings; missing property = nullopt, failed query = reason |
 | `core/config/*.h` | Startup entry decoding and counts, display mode helpers, configuration component builder, labels (see `docs/CONFIG.md`) | Pure; tested on synthetic readings |
 | `platform/config_state.h` | `readStartupRegistryAndFolders`, `readLogonTasks`, `readDisplays`, `readGraphicsSettings`, `listNvmeLinks` | `KEY_READ` only; Task Scheduler and display APIs are getters; nothing is enabled, disabled or changed |
+| `core/power/*.h` | Battery IOCTL reply parsers, battery and power-settings components, Power tab labels (see `docs/POWER.md`) | Pure; bounds-checked; relative capacity and "not reported" values stay unavailable with a reason |
+| `platform/power.h` | `readBatteries`, `readPowerSettings` | Only the three read-only battery queries can be sent; power plan values and sleep capabilities are read-only |
 
 ## Example
 

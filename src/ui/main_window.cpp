@@ -20,6 +20,7 @@
 #include "core/memory/memory_report.h"
 #include "core/os/labels.h"
 #include "core/overview/labels.h"
+#include "core/power/labels.h"
 #include "core/overview/system_overview.h"
 #include "core/rules/rules.h"
 #include "core/summary.h"
@@ -61,9 +62,8 @@ constexpr bool isSectionHeader(LPARAM param) { return param <= kSectionHeaderBas
 constexpr const wchar_t kDetailsHint[] =
     L"Select a category to filter the lists, or an item to see what it means, what you can do and the evidence.";
 
-const wchar_t* const kTabTitles[] = {L"Summary", L"System",    L"Findings", L"Processor",      L"Memory", L"Hardware",
-                                     L"Storage", L"GPU",       L"Devices",  L"Stability",      L"Windows && Security",
-                                     L"Configuration", L"Log"};
+const wchar_t* const kTabTitles[] = {L"Summary", L"System",  L"Findings", L"Processor", L"Memory",    L"Hardware", L"Storage",
+                                     L"GPU",     L"Power",   L"Devices",  L"Stability", L"Windows && Security", L"Configuration", L"Log"};
 
 HWND createChild(HWND parent, DWORD exStyle, const wchar_t* cls, const wchar_t* text, DWORD style, int id) {
     return CreateWindowExW(exStyle, cls, text, WS_CHILD | WS_VISIBLE | style, 0, 0, 0, 0, parent,
@@ -232,6 +232,9 @@ void MainWindow::createChildren() {
                                      {{L"Component", 160}, {L"Property", 160}, {L"Value", 170}, {L"Source", 190}},
                                      dpi_);
     }
+    // The Power tab's labels are long ("Processor maximum state, battery"), so Property gets the width.
+    lists_[kPower] = createReportList(hwnd_, kIdListBase + static_cast<int>(kPower),
+                                      {{L"Component", 150}, {L"Property", 230}, {L"Value", 200}, {L"Source", 240}}, dpi_);
     lists_[kLog] = createReportList(hwnd_, kIdListBase + static_cast<int>(kLog),
                                     {{L"Collector", 220}, {L"Outcome", 90}, {L"Time (ms)", 70}, {L"Details", 320}},
                                     dpi_);
@@ -459,7 +462,7 @@ void MainWindow::showTab(int tab) {
     ShowWindow(sections_, tab == kSummary ? SW_SHOW : SW_HIDE);
     ShowWindow(details_, tabHasDetails(tab) ? SW_SHOW : SW_HIDE);
     if (tab == kStability) showDetails(stabilityDetailsHint());
-    else if (tab == kDevices) showDetails(devicesDetailsHint());
+    else if (tab == kDevices) showDetails(report_ ? describeDevicesRow(*report_, -1) : std::wstring(devicesDetailsHint()));
     else if (leavingHintTab) showDetails(kDetailsHint);
     TabCtrl_SetCurSel(tabs_, tab);
     layout();
@@ -769,7 +772,8 @@ bool MainWindow::tabHasDetails(int tab) {
 // everything else goes by category.
 MainWindow::Tab MainWindow::tabFor(const Component& c) {
     if (overview::isOverviewComponent(c.id)) return kSystem;
-    if (devices::isDeviceComponent(c)) return kDevices;
+    if (devices::isDevicesTabComponent(c)) return kDevices;
+    if (power::isPowerComponent(c)) return kPower;
     if (std::wstring_view(c.id).substr(0, cpu::kCpuIdPrefix.size()) == cpu::kCpuIdPrefix) return kProcessor;
     if (std::wstring_view(c.id).substr(0, memory::kMemoryIdPrefix.size()) == memory::kMemoryIdPrefix) return kMemory;
     if (std::wstring_view(c.id).starts_with(config::kConfigIdPrefix)) return kConfig;
@@ -805,7 +809,7 @@ void MainWindow::populate(const Report& report) {
     for (const Component& c : report.components) {
         const Tab tab = tabFor(c);
         if (tab == kStability) continue;  // The Stability tab has its own event view.
-        if (tab == kDevices) continue;    // So does the Devices tab (grouped, with details).
+        if (tab == kDevices) continue;    // So does the Devices tab (grouped, with details, and its roll-up).
         for (const Property& p : c.properties) {
             std::wstring value = formatValue(p.value);
             if (const auto* u = std::get_if<Unavailable>(&p.value); u && !u->reason.empty())
@@ -813,6 +817,7 @@ void MainWindow::populate(const Report& report) {
             else if (!p.unit.empty())
                 value += L" " + p.unit;
             const std::wstring label = tab == kGpu          ? std::wstring(gpu::propertyLabel(p.key))
+                                       : tab == kPower      ? std::wstring(power::propertyLabel(p.key))
                                        : tab == kOsSecurity && os::propertyLabel(p.key) != p.key ? os::propertyLabel(p.key)
                                        : tab == kConfig && config::propertyLabel(p.key) != p.key ? config::propertyLabel(p.key)
                                                             : std::wstring(overview::propertyLabel(p.key));

@@ -303,7 +303,8 @@ Each PR is one concern, builds on both toolchains and keeps host tests green.
     plain language, driver age and signing, network link speed/duplex, Devices tab.
 13. **GPU** (done, see `docs/GPU.md`): DXGI adapters and VRAM use, SetupAPI driver and PCIe
     link, NVML sensors (dynamically loaded), GPU tab. AMD ADLX/ADL sensors still to do.
-14. **Battery & power**.
+14. **Battery & power** (done, see `docs/POWER.md`): battery class IOCTLs (capacity, wear, cycles,
+    state), processor limits of the active plan, Fast Startup, sleep states, Power tab.
 15. **OS integrity & security** (done, see `docs/OS_SECURITY.md`): pending restart, CBS.log
     sfc/DISM results, Windows Update history, Security Center and Defender, firewall, UAC,
     core isolation, SMBv1, BitLocker, activation, restore points, Windows & Security tab.

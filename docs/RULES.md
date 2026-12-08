@@ -144,4 +144,8 @@ finding shows its explanation, recommended action and evidence.
 | `devices.driver-unsigned` | Configuration | Drivers Windows reports as unsigned | signed = false = possible problem | Win32_PnPSignedDriver.IsSigned |
 | `devices.network-link` | Configuration | Wired network link speed and duplex | Negotiated speed below the fastest speed the driver offers, or half duplex = possible | MSFT_NetAdapter link state; the driver's own `*SpeedDuplex` setting list (Microsoft standardized INF keywords) |
 | `devices.overall` | Configuration | Devices without problems | No device with a possible or confirmed problem code = ok; unreadable signatures = could not verify | CM_Get_DevNode_Status over every present device |
+| `battery.present` | Battery | Battery presence | No battery = info ("No battery (desktop)") | SetupAPI battery device interface |
+| `battery.cycle-count` | Battery | Battery charge cycles | >= 500 cycles info, >= 1000 possible | Cycle count reported by the battery; heuristic (vendors rate laptop batteries for about 300 to 1000 cycles; Apple documents 1000) |
+| `power.cpu-max-state` | Configuration | Processor speed cap on mains power | Maximum processor state < 100 % on mains power = possible | Active power plan (`PowerReadACValueIndex`); a cap can be deliberate |
+| `power.fast-startup` | Configuration | Fast Startup | On = info | `HiberbootEnabled` (Session Manager\Power) |
 | `coverage.collector` | System | A check did not complete | Skipped, failed, cancelled or partial = could not verify | The diagnosis runner's own bookkeeping |
