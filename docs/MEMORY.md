@@ -41,6 +41,11 @@ them, so those rules run once.
   since startup. This is the same heuristic threshold as `memory.commit` (`kCommitPctPossible`).
 - **No page file** (`memory.no-pagefile`, Possible, misconfiguration): the commit limit then
   equals RAM, and Windows cannot write most crash dump types.
+- **Small fixed page file** (`memory.pagefile-small`, Possible, misconfiguration): every page
+  file has a custom size and their maximums add up to less than 1/8 of the RAM
+  (`kPageFileRamFractionPossible`, heuristic). The commit limit then stays close to RAM and a
+  kernel crash dump probably does not fit. System-managed and automatic page files are not
+  judged, because Windows grows them as needed.
 - **Hardware reserved** (`memory.hardware-reserved`, Info): at least 1 GiB of installed memory
   that Windows cannot use, usually integrated graphics or firmware (display-only heuristic,
   `kHardwareReservedInfoBytes`).

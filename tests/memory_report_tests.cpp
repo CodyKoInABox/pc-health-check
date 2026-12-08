@@ -133,6 +133,19 @@ TEST_CASE("memory report: commit, peak, hardware reserved and page file") {
     CHECK(findingFor(t.findings, L"memory.no-pagefile") && findingFor(t.findings, L"memory.no-pagefile")->status == Status::Possible);
 }
 
+TEST_CASE("memory report: a fixed page file far smaller than RAM is a possible misconfiguration") {
+    MemoryRaw raw = desktop();
+    raw.performance = PerformanceInfo{32 * kGiB, 9 * kGiB, 33 * kGiB, 12 * kGiB};
+    raw.pagingFiles = std::vector<std::wstring>{L"C:\\pagefile.sys 512 1024"};
+    const Finding* f = findingFor(buildMemoryReport(raw).findings, L"memory.pagefile-small");
+    CHECK(f && f->status == Status::Possible && f->tags.has(Tag::Misconfiguration));
+
+    raw.pagingFiles = std::vector<std::wstring>{L"C:\\pagefile.sys 4096 8192"};
+    CHECK(!findingFor(buildMemoryReport(raw).findings, L"memory.pagefile-small"));
+    raw.pagingFiles = std::vector<std::wstring>{L"C:\\pagefile.sys 0 0"};  // System managed: Windows sizes it.
+    CHECK(!findingFor(buildMemoryReport(raw).findings, L"memory.pagefile-small"));
+}
+
 TEST_CASE("memory report: diagnostic results feed the rule, failures without counts still confirm") {
     auto ruleStatus = [](const MemoryRaw& raw) {
         Report report;

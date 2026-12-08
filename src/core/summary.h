@@ -19,11 +19,12 @@ enum class SectionId : std::uint8_t {
     Problems,            // Status Confirmed.
     NeedsAttention,      // Status Possible.
     Wear,                // Tag Wear, any status except Unavailable.
+    Bottlenecks,         // Confirmed or Possible, tagged Bottleneck or (non-security) Misconfiguration.
     RecommendedActions,  // Distinct recommendations of Confirmed, Possible and Info findings.
     CouldNotVerify,      // Status Unavailable.
     WorkingFine,         // Status Ok.
 };
-inline constexpr std::size_t kSectionCount = 6;
+inline constexpr std::size_t kSectionCount = 7;
 
 struct SummaryItem {
     std::size_t finding = 0;  // Index into the findings the summary was built from.
@@ -44,6 +45,10 @@ struct Summary {
     std::vector<SummarySection> sections;
     const SummarySection& section(SectionId id) const { return sections[static_cast<std::size_t>(id)]; }
 };
+
+// True for findings the Bottlenecks section lists: a confirmed or possible problem that holds
+// performance back or is a setting worth changing. Security settings stay in their own lists.
+bool isBottleneck(const Finding& finding);
 
 // Builds the sections from `findings`, optionally only the findings of one category.
 // Item indexes always refer to `findings`, not to the filtered subset.

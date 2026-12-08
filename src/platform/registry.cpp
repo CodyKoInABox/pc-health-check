@@ -30,7 +30,7 @@ const wchar_t* hiveName(RegHive h) {
 }
 
 std::wstring statusMessage(LONG status) {
-    if (status == ERROR_FILE_NOT_FOUND) return L"does not exist";
+    if (status == ERROR_FILE_NOT_FOUND) return std::wstring(kRegistryMissing);
     return win32ErrorMessage(static_cast<DWORD>(status));
 }
 

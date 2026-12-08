@@ -68,6 +68,9 @@ inline constexpr double kVolumeFreeBytesConfirmed = 1.0 * 1024 * 1024 * 1024;
 // [heuristic] Commit charge above 90 % of the commit limit means allocations will start
 // failing soon; Windows warns the user near this level as well.
 inline constexpr double kCommitPctPossible = 90.0;
+// [heuristic] A fixed-size page file whose maximum is below this fraction of RAM leaves the
+// commit limit close to RAM and is likely too small for a kernel crash dump.
+inline constexpr double kPageFileRamFractionPossible = 0.125;
 
 // --- Graphics ------------------------------------------------------------------------------
 // GPU temperature is judged only against the limits the GPU reports (NVML slowdown /
@@ -108,5 +111,13 @@ inline constexpr double kDefenderSignatureAgeDaysPossible = 7.0;
 // --- Configuration ---------------------------------------------------------------------------
 // [heuristic] Firmware older than this deserves a look at the vendor's support page.
 inline constexpr double kBiosAgeYearsInfo = 5.0;
+// [heuristic] Firmware this old has missed years of microcode and security fixes
+// (for example the 2018 Spectre/Meltdown updates for a 2016 board).
+inline constexpr double kBiosAgeYearsPossible = 10.0;
+// [heuristic] Typical PCs start 5 to 15 programs at sign-in; this many slows sign-in noticeably.
+inline constexpr double kStartupProgramsPossible = 25.0;
+// A display running this many Hz below the best mode at the same resolution is not using its
+// refresh rate. The gap ignores 59 vs 60 Hz (the 59.94 Hz television timing).
+inline constexpr double kRefreshGapHzPossible = 2.0;
 
 }  // namespace pchc::rules::threshold

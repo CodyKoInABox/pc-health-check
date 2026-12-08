@@ -13,6 +13,7 @@
 //   pchc_platform_probe --events        stability events (90 days), crash dumps, as the collector sees them
 //   pchc_platform_probe --os            pending restart, CBS.log results, update history, firewall, UAC, BitLocker
 //   pchc_platform_probe --gpu           DXGI adapters, display devices, NVML, and the GPU components built
+//   pchc_platform_probe --config        startup programs, displays, graphics settings, NVMe links and their findings
 #include <windows.h>
 
 #include <cstdio>
@@ -20,6 +21,7 @@
 
 #include "collectors/devices_collector.h"
 #include "collectors/power_collector.h"
+#include "core/config/config_report.h"
 #include "core/cpu/cpu_report.h"
 #include "core/rules/devices.h"
 #include "core/rules/rules.h"
@@ -34,6 +36,7 @@
 #include "core/smbios.h"
 #include "core/text.h"
 #include "platform/com.h"
+#include "platform/config_state.h"
 #include "platform/cpu.h"
 #include "platform/crash_dumps.h"
 #include "platform/devices.h"
@@ -197,6 +200,23 @@ void printBuilt(const std::vector<Component>& components, const std::vector<Find
         out(L"  " + std::wstring(toString(f.status)) + L"  " + f.subject + L": " + f.title);
         out(L"      " + f.explanation);
     }
+}
+
+// What the configuration collector produces on this machine, with the rule findings.
+int runConfig() {
+    ::pchc::config::ConfigInputs in;
+    in.startup = readStartupRegistryAndFolders();
+    {
+        const ComApartment com;
+        in.startup.push_back(readLogonTasks());
+    }
+    in.displays = readDisplays();
+    in.graphics = readGraphicsSettings();
+    in.nvme = listNvmeLinks();
+    Report report;
+    report.components = ::pchc::config::buildConfigComponents(in);
+    printBuilt(report.components, ::pchc::rules::evaluateRules(report));
+    return 0;
 }
 
 // What the system overview collector produces on this machine.
@@ -598,6 +618,20 @@ int smoke() {
         out(L"INFO  memory: test results: " + (raw.diagnosticEvents ? std::to_wstring(raw.diagnosticEvents->size()) + L" event(s)" : raw.diagnosticEvents.error()));
     }
 
+    // Configuration reads: the registry/folder sources must be readable; displays and logon tasks
+    // depend on the session (a CI runner may have neither), so they are information.
+    bool startupOk = true;
+    std::wstring startupWhy;
+    for (const auto& src : readStartupRegistryAndFolders())
+        if (!src.entries) startupOk = false, startupWhy += src.label + L": " + src.entries.error() + L"; ";
+    check(startupOk, L"config: Run keys and Startup folders are readable", startupWhy);
+    const auto nvmeLinks = listNvmeLinks();
+    check(nvmeLinks.ok(), L"config: SetupAPI lists storage controllers", nvmeLinks ? std::to_wstring(nvmeLinks->size()) + L" NVMe controller(s)" : nvmeLinks.error());
+    const auto shownDisplays = readDisplays();
+    out(L"INFO  config: displays " + (shownDisplays ? std::to_wstring(shownDisplays->size()) : shownDisplays.error()));
+    const auto tasks = readLogonTasks();  // COM is initialized above.
+    out(L"INFO  config: logon tasks " + (tasks.entries ? std::to_wstring(tasks.entries->size()) : tasks.entries.error()));
+
     // Windows servicing and security: every read is a plain read; errors must carry a reason.
     const auto restart = readPendingRestart();
     check(restart.servicing.ok() && restart.windowsUpdate.ok(), L"os: pending-restart markers readable",
@@ -637,9 +671,10 @@ int wmain(int argc, wchar_t** argv) {
     if (argc >= 2 && std::wstring(argv[1]) == L"--events") return runEvents();
     if (argc >= 2 && std::wstring(argv[1]) == L"--gpu") return runGpu();
     if (argc >= 2 && std::wstring(argv[1]) == L"--os") return runOs();
+    if (argc >= 2 && std::wstring(argv[1]) == L"--config") return runConfig();
     if (argc >= 3 && std::wstring(argv[1]) == L"--reg") return runReg(argv[2], argc >= 4 ? argv[3] : L"");
     if (argc >= 2) {
-        out(L"usage: pchc_platform_probe [--smoke | --system | --cpu | --memory | --storage | --os | --devices | --power | --events | --gpu | --wmi \"<WQL>\" | --reg <hive\\key> [value]]");
+        out(L"usage: pchc_platform_probe [--smoke | --system | --cpu | --memory | --storage | --os | --devices | --power | --events | --gpu | --config | --wmi \"<WQL>\" | --reg <hive\\key> [value]]");
         return 2;
     }
     return runOverview();

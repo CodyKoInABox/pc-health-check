@@ -24,7 +24,7 @@ constexpr RuleInfo kRules[] = {
     {L"config.power-plan", Category::Configuration, L"Power plan on mains power",
      L"power.plan_guid, power.on_ac", L"Power saver while on mains power = possible", L"Microsoft power scheme GUIDs"},
     {L"config.bios-age", Category::Configuration, L"Firmware age", L"bios.age_years",
-     L">= 5 years = information (maintenance)", L"Heuristic; SMBIOS BIOS release date"},
+     L">= 10 years = possible (maintenance); >= 5 years = information", L"Heuristic; SMBIOS BIOS release date"},
 };
 
 const RuleInfo& rule(std::wstring_view id) { return lookup(kRules, id); }
@@ -152,7 +152,14 @@ void biosAge(const Component& c, const Facts& f, std::vector<Finding>& out) {
     p.tags = TagSet{Tag::Maintenance};
     p.evidence = evidenceFrom({years.property});
     const std::wstring v = num(years.value);
-    if (years.value >= threshold::kBiosAgeYearsInfo) {
+    if (years.value >= threshold::kBiosAgeYearsPossible) {
+        p.status = Status::Possible;
+        p.title = L"The firmware (BIOS/UEFI) is " + v + L" years old";
+        p.explanation = L"Firmware this old has probably missed processor microcode and security fixes that were "
+                        L"published since. This program cannot tell whether a newer version exists for this board.";
+        p.recommendation = L"Look at the computer or motherboard maker's support page for a firmware update, and "
+                           L"follow its instructions carefully.";
+    } else if (years.value >= threshold::kBiosAgeYearsInfo) {
         p.status = Status::Info;
         p.title = L"The firmware (BIOS/UEFI) is " + v + L" years old";
         p.explanation = L"Manufacturers publish firmware updates for stability, security and compatibility. Age alone "

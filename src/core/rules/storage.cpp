@@ -321,6 +321,9 @@ void volumeSpace(const Component& c, const Facts& f, std::vector<Finding>& out) 
     p.tags = kMaintenance;
     p.evidence = evidenceFrom({pct.property, bytes.property});
     const std::wstring v = num(pct.value) + L" % free";
+    const bool low = (bytes.present() && bytes.value < threshold::kVolumeFreeBytesConfirmed) ||
+                     pct.value < threshold::kVolumeFreePctPossible;
+    if (low) p.tags.add(Tag::Bottleneck);  // A full drive slows Windows down and blocks updates.
     if (bytes.present() && bytes.value < threshold::kVolumeFreeBytesConfirmed) {
         p.status = Status::Confirmed;
         p.title = L"Almost no free space (" + v + L")";

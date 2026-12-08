@@ -15,6 +15,8 @@ constexpr SectionText kSectionText[kSectionCount] = {
     {L"Problems", L"Confirmed: the drive, Windows or the hardware itself reported it."},
     {L"Needs attention", L"Possible: the evidence suggests a problem but does not prove it."},
     {L"Wear", L"Everything that shows how worn parts are, healthy or not."},
+    {L"Bottlenecks", L"Confirmed or possible issues that hold performance back or are settings worth changing, "
+                     L"confirmed first. Not scored."},
     {L"Recommended actions", L"What the findings above suggest, once per distinct action. Nothing is done automatically."},
     {L"Could not verify", L"Checks that did not run or could not read their data. Nothing is claimed about them."},
     {L"Working fine", L"Checked, and the evidence says healthy."},
@@ -46,6 +48,11 @@ std::wstring plural(std::size_t n, const wchar_t* one, const wchar_t* many) {
 
 }  // namespace
 
+bool isBottleneck(const Finding& f) {
+    if (f.status != Status::Confirmed && f.status != Status::Possible) return false;
+    return f.tags.has(Tag::Bottleneck) || (f.tags.has(Tag::Misconfiguration) && !f.tags.has(Tag::Security));
+}
+
 Summary buildSummary(const std::vector<Finding>& findings, std::optional<Category> only) {
     Summary s;
     for (std::size_t i = 0; i < kSectionCount; ++i)
@@ -65,11 +72,18 @@ Summary buildSummary(const std::vector<Finding>& findings, std::optional<Categor
             case Status::Info: break;  // Neutral facts: shown in the Findings tab, in no verdict section.
         }
         if (f.tags.has(Tag::Wear) && f.status != Status::Unavailable) add(SectionId::Wear, itemFor(i, f));
+        if (isBottleneck(f)) add(SectionId::Bottlenecks, itemFor(i, f));
     }
 
     // Wear: most worrying first; the sort is stable so report order breaks ties.
     auto& wear = s.sections[static_cast<std::size_t>(SectionId::Wear)].items;
     std::stable_sort(wear.begin(), wear.end(), [](const SummaryItem& a, const SummaryItem& b) {
+        return severityRank(a.status) > severityRank(b.status);
+    });
+
+    // Bottlenecks: confirmed before possible, report order otherwise.
+    auto& slow = s.sections[static_cast<std::size_t>(SectionId::Bottlenecks)].items;
+    std::stable_sort(slow.begin(), slow.end(), [](const SummaryItem& a, const SummaryItem& b) {
         return severityRank(a.status) > severityRank(b.status);
     });
 
