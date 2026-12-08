@@ -23,6 +23,9 @@ inline constexpr GUID kPciKeys{0x3ab22e31, 0x8264, 0x4b4e, {0x9a, 0xf5, 0xa8, 0x
 inline constexpr DEVPROPKEY kDeviceDesc{kDeviceKeys, 2}, kHardwareIds{kDeviceKeys, 3}, kCompatibleIds{kDeviceKeys, 4},
     kFriendlyName{kDeviceKeys, 14}, kBusNumber{kDeviceKeys, 23};
 inline constexpr DEVPROPKEY kDriverDate{kDriverKeys, 2}, kDriverVersion{kDriverKeys, 3}, kDriverProvider{kDriverKeys, 9};
+// DEVPKEY_Device_InstallDate (100), FirstInstallDate (101), LastArrivalDate (102).
+inline constexpr GUID kInstallKeys{0x83da6326, 0x97a6, 0x4088, {0x94, 0x53, 0xa1, 0x92, 0x3f, 0x57, 0x3b, 0x29}};
+inline constexpr DEVPROPKEY kInstallDate{kInstallKeys, 100}, kFirstInstallDate{kInstallKeys, 101}, kLastArrivalDate{kInstallKeys, 102};
 inline constexpr DEVPROPKEY kCurrentLinkSpeed{kPciKeys, 9}, kCurrentLinkWidth{kPciKeys, 10}, kMaxLinkSpeed{kPciKeys, 11},
     kMaxLinkWidth{kPciKeys, 12};
 

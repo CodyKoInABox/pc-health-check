@@ -11,3 +11,7 @@ if(TARGET pchc_core_tests)
         tests/lifetime_report_tests.cpp
         tests/power_history_tests.cpp)
 endif()
+
+if(TARGET pchc_platform)
+    target_sources(pchc_platform PRIVATE src/platform/lifetime.cpp)
+endif()
