@@ -116,7 +116,11 @@ void addModulesAndLayout(const MemoryRaw& raw, MemoryReport& out) {
     p.push_back(prop(L"memory.slots_total", slots ? Value(static_cast<std::int64_t>(std::max<std::size_t>(slots, populated.size())))
                                                    : Value(Unavailable{L"not reported by the firmware"}),
                      kSmbios16));
-    p.push_back(prop(L"memory.empty_slots", empty.empty() ? Value(std::wstring(L"None")) : Value(empty), kSmbios17));
+    p.push_back(prop(L"memory.empty_slots",
+                     devices.empty() ? Value(Unavailable{L"the SMBIOS table has no memory device structures"})
+                     : empty.empty() ? Value(std::wstring(L"None"))
+                                     : Value(empty),
+                     kSmbios17));
 
     const auto ch = inferChannels(populated, slots);
     p.push_back(prop(L"memory.channel_layout", ch ? Value(describeLayout(*ch)) : Value(Unavailable{ch.error()}),

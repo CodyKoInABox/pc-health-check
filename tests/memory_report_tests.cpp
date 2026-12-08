@@ -163,6 +163,7 @@ TEST_CASE("memory report: values the system does not track are not shown as zero
     CHECK(!isAvailable(*value(*c, L"memory.commit_peak_gib")) && value(*c, L"memory.commit_peak_pct") == nullptr);
     CHECK(formatValue(*value(*c, L"memory.pagefile_usage")) == L"c:\\pagefile.sys: size not reported");
     CHECK(!isAvailable(*value(*component(r, L"memory/layout"), L"memory.modules_installed")));
+    CHECK(!isAvailable(*value(*component(r, L"memory/layout"), L"memory.empty_slots")));
 }
 
 TEST_CASE("memory report: read failures keep their reasons") {
