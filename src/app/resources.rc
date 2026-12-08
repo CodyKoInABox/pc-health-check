@@ -55,6 +55,8 @@ BEGIN
         MENUITEM "&Start Diagnosis\tF5", IDM_TOOLS_START
         MENUITEM "&Cancel Diagnosis\tEsc", IDM_TOOLS_CANCEL, GRAYED
         MENUITEM SEPARATOR
+        MENUITEM "&Active Tests (optional)...", IDM_TOOLS_ACTIVE_TESTS
+        MENUITEM SEPARATOR
         MENUITEM "Restart as &Administrator...", IDM_TOOLS_ELEVATE
     END
     POPUP "&Help"

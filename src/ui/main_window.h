@@ -9,6 +9,8 @@
 #include <atomic>
 #include <memory>
 #include <optional>
+#include <utility>
+#include <vector>
 
 #include "core/model.h"
 #include "core/runner.h"
@@ -53,6 +55,8 @@ private:
     void startDiagnosis();
     void cancelDiagnosis();
     void restartElevated();
+    void openActiveTests();
+    void mergeActiveResults(Report& report) const;
     void onProgress();
     void onFinished();
     void setRunning(bool running);
@@ -95,6 +99,9 @@ private:
     bool running_ = false;
     bool closeWhenDone_ = false;
     std::unique_ptr<Report> report_;  // Last completed report (UI thread only).
+    // Opt-in active test results of this session (component + run). Kept across check-ups and
+    // merged into every report until the program closes.
+    std::vector<std::pair<Component, CollectorRun>> activeResults_;
 };
 
 }  // namespace pchc::ui
