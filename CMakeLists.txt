@@ -80,3 +80,6 @@ if(PCHC_BUILD_TESTS)
     target_link_libraries(pchc_core_tests PRIVATE pchc_core)
     add_test(NAME core COMMAND pchc_core_tests)
 endif()
+
+# Rules engine and summary model (see cmake/rules.cmake).
+include(cmake/rules.cmake)
