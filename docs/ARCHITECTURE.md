@@ -274,7 +274,8 @@ Each PR is one concern, builds on both toolchains and keeps host tests green.
 3. **Report exporters**: JSON (schema v1) + HTML + text, File → Save; golden-file tests.
 4. **Platform layer** (done, see `docs/PLATFORM.md`): RAII handles, COM/WMI client,
    registry, firmware tables (SMBIOS parser + tests), error formatting, dynamic DLL loader.
-5. **System overview collector**: OS/build/edition/uptime, board/BIOS/age, firmware mode.
+5. **System overview collector** (done, see `docs/SYSTEM_OVERVIEW.md`): OS/build/edition/uptime,
+   board/BIOS/age, firmware mode, Secure Boot, TPM, CPU and memory summary, machine name.
 6. **Rules engine + Summary tab** (done, see `docs/RULES.md`): fact schema, storage, memory,
    battery, stability, OS, security and configuration rules, cross-source correlation, run
    coverage, thresholds in one table, Summary sections and details pane.

@@ -12,6 +12,8 @@
 #include "app/version.h"
 #include "collectors/registry.h"
 #include "core/export/report_export.h"
+#include "core/overview/labels.h"
+#include "core/overview/system_overview.h"
 #include "core/rules/rules.h"
 #include "core/summary.h"
 #include "platform/clipboard.h"
@@ -51,18 +53,19 @@ constexpr bool isSectionHeader(LPARAM param) { return param <= kSectionHeaderBas
 constexpr const wchar_t kDetailsHint[] =
     L"Select a category to filter the lists, or an item to see what it means, what you can do and the evidence.";
 
-const wchar_t* const kTabTitles[] = {L"Summary",   L"Findings",       L"Hardware", L"Storage",
-                                     L"Stability", L"OS && Security", L"Log"};
+const wchar_t* const kTabTitles[] = {L"Summary",   L"System",         L"Findings", L"Hardware",
+                                     L"Storage",   L"Stability",      L"OS && Security", L"Log"};
 
-// Which categories each component tab shows.
+// Which categories each component tab shows. Numbers are the Tab enum values (kHardware = 3...);
+// the System tab is routed by component id instead, see populate().
 bool tabShows(int tab, Category c) {
     switch (tab) {
-        case 2:  // Hardware
+        case 3:  // Hardware
             return c == Category::System || c == Category::Processor || c == Category::Memory ||
                    c == Category::Graphics || c == Category::Battery || c == Category::Thermal;
-        case 3: return c == Category::Storage;
-        case 4: return c == Category::Stability;
-        case 5:  // OS & Security
+        case 4: return c == Category::Storage;
+        case 5: return c == Category::Stability;
+        case 6:  // OS & Security
             return c == Category::OsIntegrity || c == Category::Security || c == Category::Configuration ||
                    c == Category::Performance;
         default: return false;
@@ -215,6 +218,9 @@ void MainWindow::createChildren() {
     lists_[kFindings] = createReportList(
         hwnd_, kIdListBase + static_cast<int>(kFindings),
         {{L"Status", 130}, {L"Category", 100}, {L"Subject", 170}, {L"Finding", 300}}, dpi_);
+    // The System tab's values include the reason for anything unavailable, so Value gets the width.
+    lists_[kSystem] = createReportList(hwnd_, kIdListBase + static_cast<int>(kSystem),
+                                       {{L"Component", 115}, {L"Property", 125}, {L"Value", 280}, {L"Source", 160}}, dpi_);
     lists_[kStability] = createStabilityList(hwnd_, kIdListBase + static_cast<int>(kStability), dpi_);
     for (int t : {kHardware, kStorage, kOsSecurity}) {
         lists_[t] = createReportList(hwnd_, kIdListBase + static_cast<int>(t),
@@ -752,16 +758,20 @@ void MainWindow::populate(const Report& report) {
     }
 
     populateStabilityList(lists_[kStability], report);
-    for (int t : {kHardware, kStorage, kOsSecurity}) {
+    // The overview's "system/..." components all live on the System tab; the other component tabs
+    // show everything else by category.
+    for (int t : {kSystem, kHardware, kStorage, kOsSecurity}) {
         for (const Component& c : report.components) {
-            if (!tabShows(t, c.category)) continue;
+            const bool isOverview = overview::isOverviewComponent(c.id);
+            if (t == kSystem ? !isOverview : (isOverview || !tabShows(t, c.category))) continue;
             for (const Property& p : c.properties) {
                 std::wstring value = formatValue(p.value);
                 if (const auto* u = std::get_if<Unavailable>(&p.value); u && !u->reason.empty())
                     value += L" (" + u->reason + L")";
                 else if (!p.unit.empty())
                     value += L" " + p.unit;
-                addRow(lists_[t], {c.name, p.key, value, p.source});
+                const std::wstring key = t == kSystem ? std::wstring(overview::propertyLabel(p.key)) : p.key;
+                addRow(lists_[t], {c.name, key, value, p.source});
             }
         }
     }
