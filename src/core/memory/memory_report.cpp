@@ -217,12 +217,20 @@ void addCommitAndPageFile(const MemoryRaw& raw, MemoryReport& out) {
         if (peakValid && pi.commitLimitBytes > 0) {
             const double peakPct = std::round(1000.0 * static_cast<double>(pi.commitPeakBytes) / static_cast<double>(pi.commitLimitBytes)) / 10.0;
             p.push_back(prop(L"memory.commit_peak_pct", peakPct, kPerfInfo, L"%"));
+            // A peak above today's limit is real: the page file had grown to make room and shrank again.
+            const bool pastLimit = pi.commitPeakBytes > pi.commitLimitBytes;
             if (peakPct >= rules::threshold::kCommitPctPossible)
                 out.findings.push_back(finding(
                     L"memory.commit-peak", Status::Possible, TagSet{Tag::Bottleneck}, L"Commit and page file",
-                    L"Memory commit came close to its limit since Windows started (" + formatDecimal(peakPct, 1) + L" %)",
-                    L"At its peak, programs had reserved nearly all the memory Windows can hand out (RAM plus page file). "
-                    L"Near the limit, allocations fail and programs can crash or refuse to open.",
+                    pastLimit ? L"Memory commit reached its limit since Windows started (peak " + formatDecimal(peakPct, 1) +
+                                    L" % of today's limit)"
+                              : L"Memory commit came close to its limit since Windows started (" + formatDecimal(peakPct, 1) + L" %)",
+                    pastLimit ? std::wstring(L"The peak is higher than the limit is now, which happens when programs had reserved "
+                                             L"all the memory Windows could hand out (RAM plus page file) and Windows grew the page "
+                                             L"file to make room; it has shrunk again since. At the limit, allocations fail and "
+                                             L"programs can crash or refuse to open.")
+                              : std::wstring(L"At its peak, programs had reserved nearly all the memory Windows can hand out (RAM plus "
+                                             L"page file). Near the limit, allocations fail and programs can crash or refuse to open."),
                     {{kPerfInfo, L"peak " + formatDecimal(bytesToGiB(pi.commitPeakBytes), 1) + L" GiB of a " +
                                      formatDecimal(bytesToGiB(pi.commitLimitBytes), 1) + L" GiB limit"}},
                     L"Close memory-hungry programs, let Windows manage the page file size, or add RAM."));

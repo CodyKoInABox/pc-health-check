@@ -44,6 +44,8 @@ them, so those rules run once.
   read from a name, hence a heuristic; one module that cannot be decoded means no claim.
 - **Commit peak** (`memory.commit-peak`, Possible): a peak of 90 % or more of the commit limit
   since startup. This is the same heuristic threshold as `memory.commit` (`kCommitPctPossible`).
+  A peak above the current limit (it can reach 113 %) is real: Windows grew a system-managed page
+  file to make room and shrank it again, so the title then says the limit was reached.
 - **No page file** (`memory.no-pagefile`, Possible, misconfiguration): the commit limit then
   equals RAM, and Windows cannot write most crash dump types.
 - **Small fixed page file** (`memory.pagefile-small`, Possible, misconfiguration): every page

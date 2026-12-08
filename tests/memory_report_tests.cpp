@@ -212,6 +212,16 @@ TEST_CASE("memory report: every property the report emits has a display label") 
             }
 }
 
+TEST_CASE("memory report: a commit peak above today's limit says the limit was reached") {
+    // Real PC: peak 54.3 GiB against a 47.9 GiB limit (system-managed page file that grew and shrank).
+    MemoryRaw raw = desktop();
+    raw.performance = PerformanceInfo{32 * kGiB, 38 * kGiB, 48 * kGiB, 54 * kGiB};
+    const MemoryReport r = buildMemoryReport(raw);
+    const Finding* f = findingFor(r.findings, L"memory.commit-peak");
+    CHECK(f && f->status == Status::Possible);
+    if (f) CHECK(f->title.find(L"reached its limit") != std::wstring::npos && f->explanation.find(L"grew the page file") != std::wstring::npos);
+}
+
 TEST_CASE("memory report: a kit running below the speed in its part number is a possible XMP setting") {
     // Real PC: four Kingston HyperX KHX2933C15D4/8GX at 2400 MT/s (SMBIOS rated and configured both 2400).
     MemoryRaw raw = desktop();
