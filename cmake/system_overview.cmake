@@ -21,3 +21,8 @@ if(TARGET pchc_platform)
     target_sources(pchc_platform PRIVATE
         src/platform/sysinfo.cpp)
 endif()
+
+if(TARGET pc-health-check)
+    target_sources(pc-health-check PRIVATE
+        src/collectors/system_overview_collector.cpp)
+endif()
