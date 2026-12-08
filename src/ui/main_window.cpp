@@ -13,6 +13,7 @@
 #include "platform/dpi.h"
 #include "platform/elevation.h"
 #include "ui/list_view.h"
+#include "ui/status_icons.h"
 
 namespace pchc::ui {
 namespace {
@@ -47,6 +48,19 @@ HWND createChild(HWND parent, DWORD exStyle, const wchar_t* cls, const wchar_t* 
                            reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)), GetModuleHandleW(nullptr), nullptr);
 }
 
+// Run outcomes share the status icons. A collector that failed needs attention but is not a
+// finding about the PC, so it gets the yellow indicator, never the red "confirmed problem".
+Status outcomeStatus(RunOutcome o) {
+    switch (o) {
+        case RunOutcome::Completed: return Status::Ok;
+        case RunOutcome::Failed: return Status::Possible;
+        case RunOutcome::Partial:
+        case RunOutcome::Skipped:
+        case RunOutcome::Cancelled: return Status::Unavailable;
+    }
+    return Status::Unavailable;
+}
+
 std::wstring countText(std::size_t n) { return n ? std::to_wstring(n) : std::wstring(L"-"); }
 
 }  // namespace
@@ -57,6 +71,7 @@ MainWindow::~MainWindow() {
     worker_.join();
     if (font_) DeleteObject(font_);
     if (boldFont_) DeleteObject(boldFont_);
+    if (icons_) ImageList_Destroy(icons_);
 }
 
 bool MainWindow::create(HINSTANCE instance, int showCmd) {
@@ -148,7 +163,7 @@ void MainWindow::createChildren() {
     }
 
     lists_[kSummary] = createReportList(hwnd_, kIdListBase + static_cast<int>(kSummary),
-                                        {{L"Category", 140},
+                                        {{L"Category", 160},
                                          {L"Status", 120},
                                          {L"Problems", 70},
                                          {L"Possible", 70},
@@ -157,15 +172,17 @@ void MainWindow::createChildren() {
                                         dpi_);
     lists_[kFindings] = createReportList(
         hwnd_, kIdListBase + static_cast<int>(kFindings),
-        {{L"Status", 110}, {L"Category", 100}, {L"Subject", 170}, {L"Finding", 300}}, dpi_);
+        {{L"Status", 130}, {L"Category", 100}, {L"Subject", 170}, {L"Finding", 300}}, dpi_);
     for (int t : {kHardware, kStorage, kStability, kOsSecurity}) {
         lists_[t] = createReportList(hwnd_, kIdListBase + static_cast<int>(t),
                                      {{L"Component", 160}, {L"Property", 160}, {L"Value", 170}, {L"Source", 190}},
                                      dpi_);
     }
     lists_[kLog] = createReportList(hwnd_, kIdListBase + static_cast<int>(kLog),
-                                    {{L"Collector", 200}, {L"Outcome", 90}, {L"Time (ms)", 70}, {L"Details", 320}},
+                                    {{L"Collector", 220}, {L"Outcome", 90}, {L"Time (ms)", 70}, {L"Details", 320}},
                                     dpi_);
+
+    updateIcons();
 
     progress_ = createChild(hwnd_, 0, PROGRESS_CLASSW, L"", 0, kIdProgress);
     SendMessageW(progress_, PBM_SETRANGE32, 0, kProgressRange);
@@ -196,6 +213,13 @@ void MainWindow::updateFonts() {
         reinterpret_cast<LPARAM>(font_));
 }
 
+void MainWindow::updateIcons() {
+    HIMAGELIST fresh = createStatusImageList(dpi_);
+    for (int t : {kSummary, kFindings, kLog}) ListView_SetImageList(lists_[t], fresh, LVSIL_SMALL);
+    if (icons_) ImageList_Destroy(icons_);
+    icons_ = fresh;
+}
+
 void MainWindow::layoutStatusBar() {
     const int parts[] = {scale(430), scale(620), -1};
     SendMessageW(statusBar_, SB_SETPARTS, 3, reinterpret_cast<LPARAM>(parts));
@@ -222,6 +246,7 @@ void MainWindow::applyDpi(int dpi, const RECT* suggested) {
             ListView_SetColumnWidth(list, i, MulDiv(ListView_GetColumnWidth(list, i), dpi_, oldDpi));
     }
     layoutStatusBar();
+    updateIcons();
     if (suggested)
         SetWindowPos(hwnd_, nullptr, suggested->left, suggested->top, suggested->right - suggested->left,
                      suggested->bottom - suggested->top, SWP_NOZORDER | SWP_NOACTIVATE);
@@ -409,11 +434,13 @@ void MainWindow::populateSummary(const Report* report) {
     const auto summary = summarize(report ? report->findings : std::vector<Finding>{});
     for (const CategorySummary& s : summary) {
         if (!s.checked()) {
-            addRow(list, {std::wstring(toString(s.category)), L"Not checked", L"-", L"-", L"-", L"-"});
+            addRow(list, {std::wstring(toString(s.category)), L"Not checked", L"-", L"-", L"-", L"-"},
+                   statusIcon(Status::Unavailable));
             continue;
         }
         addRow(list, {std::wstring(toString(s.category)), std::wstring(toString(s.worst)), countText(s.confirmed),
-                      countText(s.possible), countText(s.unavailable), countText(s.ok)});
+                      countText(s.possible), countText(s.unavailable), countText(s.ok)},
+               statusIcon(s.worst));
     }
 }
 
@@ -422,7 +449,8 @@ void MainWindow::populate(const Report& report) {
 
     for (const Finding& f : report.findings)
         addRow(lists_[kFindings],
-               {std::wstring(toString(f.status)), std::wstring(toString(f.category)), f.subject, f.title});
+               {std::wstring(toString(f.status)), std::wstring(toString(f.category)), f.subject, f.title},
+               statusIcon(f.status));
 
     for (int t : {kHardware, kStorage, kStability, kOsSecurity}) {
         for (const Component& c : report.components) {
@@ -440,7 +468,8 @@ void MainWindow::populate(const Report& report) {
 
     for (const CollectorRun& r : report.runs)
         addRow(lists_[kLog],
-               {r.name, std::wstring(toString(r.outcome)), std::to_wstring(r.durationMs), r.message});
+               {r.name, std::wstring(toString(r.outcome)), std::to_wstring(r.durationMs), r.message},
+               statusIcon(outcomeStatus(r.outcome)));
 }
 
 }  // namespace pchc::ui

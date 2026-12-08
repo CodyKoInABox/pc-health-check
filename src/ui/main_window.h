@@ -3,6 +3,7 @@
 #pragma once
 
 #include <windows.h>
+#include <commctrl.h>
 
 #include <array>
 #include <atomic>
@@ -35,6 +36,7 @@ private:
     void applyDpi(int dpi, const RECT* suggested);
     void updateFonts();
     void layoutStatusBar();
+    void updateIcons();
     void showTab(int tab);
     void onCommand(int id);
     void startDiagnosis();
@@ -57,6 +59,7 @@ private:
     HWND statusBar_ = nullptr;
     HFONT font_ = nullptr;
     HFONT boldFont_ = nullptr;
+    HIMAGELIST icons_ = nullptr;  // Status indicators shared by the list views.
     int dpi_ = 96;
     bool elevated_ = false;
 
