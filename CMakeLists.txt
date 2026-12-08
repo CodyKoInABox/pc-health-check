@@ -136,3 +136,6 @@ endif()
 
 # Rules engine and summary model (see cmake/rules.cmake).
 include(cmake/rules.cmake)
+
+# Stability collector (see cmake/stability.cmake).
+include(cmake/stability.cmake)
