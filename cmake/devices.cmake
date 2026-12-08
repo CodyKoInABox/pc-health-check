@@ -13,3 +13,8 @@ if(TARGET pchc_core_tests)
         tests/device_rules_tests.cpp
         tests/devices_view_tests.cpp)
 endif()
+
+if(TARGET pchc_platform)
+    target_sources(pchc_platform PRIVATE src/platform/devices.cpp)
+    target_link_libraries(pchc_platform PUBLIC setupapi cfgmgr32)
+endif()
