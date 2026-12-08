@@ -68,9 +68,14 @@ std::wstring formatMessage(EVT_HANDLE publisher, EVT_HANDLE event, std::vector<w
 
 Result<EventReadResult> readEvents(const wchar_t* channel, const std::wstring& xpath, const EventReadOptions& options) {
     EvtHandle query(EvtQuery(nullptr, channel, xpath.c_str(), EvtQueryChannelPath | EvtQueryReverseDirection));
-    if (!query)
-        return Result<EventReadResult>::fail(L"EvtQuery on the " + std::wstring(channel) +
-                                             L" log failed: " + win32ErrorMessage(GetLastError()));
+    if (!query) {
+        // Some event log implementations (Wine, a stopped service) fail without an error code.
+        const DWORD err = GetLastError();
+        return Result<EventReadResult>::fail(
+            L"EvtQuery on the " + std::wstring(channel) + L" log failed: " +
+            (err != 0 ? win32ErrorMessage(err)
+                      : std::wstring(L"the event log returned no result and no error code (is the Windows Event Log service running?)")));
+    }
 
     EventReadResult out;
     std::map<std::wstring, EvtHandle> publishers;  // Provider name -> metadata (null if unavailable).
