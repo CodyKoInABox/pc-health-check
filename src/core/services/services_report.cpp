@@ -177,7 +177,7 @@ std::wstring propertyLabel(const std::wstring& key) {
         {L"services.total", L"Services checked"},
         {L"services.automatic", L"Automatic services"},
         {L"services.running", L"Running services"},
-        {L"services.unreadable", L"Services whose settings could not be read"},
+        {L"services.unreadable", L"Services not readable"},
         {L"services.unreadable_reason", L"Why (first one)"},
         {L"services.events_recent", L"Failure events in the System log"},
         {L"services.event_services", L"Services with failure events"},
