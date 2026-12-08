@@ -6,6 +6,8 @@
 #include <ws2tcpip.h>
 #include <windows.h>
 
+#include <objbase.h>
+
 #include <iphlpapi.h>
 #include <netioapi.h>
 #include <wlanapi.h>
