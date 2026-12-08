@@ -11,7 +11,7 @@ namespace {
 constexpr const wchar_t* kSrcDescriptor = L"IOCTL_STORAGE_QUERY_PROPERTY (StorageDeviceProperty)";
 constexpr const wchar_t* kSrcSeekPenalty = L"IOCTL_STORAGE_QUERY_PROPERTY (StorageDeviceSeekPenaltyProperty)";
 constexpr const wchar_t* kSrcTrim = L"IOCTL_STORAGE_QUERY_PROPERTY (StorageDeviceTrimProperty)";
-constexpr const wchar_t* kSrcCapacity = L"IOCTL_STORAGE_QUERY_PROPERTY (StorageDeviceReadCapacityProperty)";
+constexpr const wchar_t* kSrcCapacity = L"IOCTL_DISK_GET_DRIVE_GEOMETRY_EX";
 constexpr const wchar_t* kSrcIdentify = L"NVMe Identify Controller (CNS 01h)";
 constexpr const wchar_t* kSrcHealth = L"NVMe SMART/Health log (LID 02h)";
 constexpr const wchar_t* kSrcVolume = L"GetVolumeInformationW";
