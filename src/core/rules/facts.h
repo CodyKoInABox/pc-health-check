@@ -216,6 +216,32 @@ inline constexpr const wchar_t* kSvcCrashEvents = L"service.crash_events";      
 inline constexpr const wchar_t* kSvcStartFailures = L"service.start_failures";  // int, 7000 + 7009 + 7023 in the window
 inline constexpr const wchar_t* kSvcEventDays = L"service.event_days";          // int, window length
 
+// --- Network adapters ----------------------------------------------------------------------
+// Roll-up (component "network/summary") and one component per physical adapter ("network/<hash>");
+// a driver that logged resets but matches no adapter gets a component of its own with only the
+// event facts. Link speed and duplex stay on the Devices components (net.* above).
+inline constexpr const wchar_t* kNetAdapters = L"network.adapters";            // int, physical adapters read
+inline constexpr const wchar_t* kNetConnectedAdapters = L"network.connected";  // int, with the link up
+inline constexpr const wchar_t* kNetEventCount = L"network.events_recent";     // int, driver events in the window
+inline constexpr const wchar_t* kAdapterKind = L"adapter.kind";                // text: Ethernet, Wi-Fi, Other
+inline constexpr const wchar_t* kAdapterMedia = L"adapter.media";              // text: Connected, Disconnected, Unknown
+inline constexpr const wchar_t* kAdapterPackets = L"adapter.packets";          // int, delivered in + requested out
+inline constexpr const wchar_t* kAdapterErrors = L"adapter.errors";            // int, InErrors + OutErrors
+inline constexpr const wchar_t* kAdapterDiscards = L"adapter.discards";        // int, InDiscards + OutDiscards
+inline constexpr const wchar_t* kAdapterErrorPct = L"adapter.error_pct";       // double, % of offered packets; absent without traffic
+inline constexpr const wchar_t* kAdapterDiscardPct = L"adapter.discard_pct";   // double, same
+inline constexpr const wchar_t* kAdapterResets = L"adapter.driver_resets";     // int, resets in the window
+inline constexpr const wchar_t* kAdapterLinkLost = L"adapter.link_lost";       // int, link-loss events in the window
+inline constexpr const wchar_t* kAdapterEventDays = L"adapter.event_days";     // int, window length
+inline constexpr const wchar_t* kAdapterDhcp = L"adapter.dhcp";                // bool, IPv4 DHCP enabled
+inline constexpr const wchar_t* kAdapterDnsLocal = L"adapter.dns_local";       // int, DNS servers on the local network
+inline constexpr const wchar_t* kAdapterDnsPublic = L"adapter.dns_public";     // int, other DNS servers
+inline constexpr const wchar_t* kAdapterGateway = L"adapter.gateway";          // bool, a default gateway is set
+inline constexpr const wchar_t* kWifiSignalQuality = L"wifi.signal_quality";   // int 0..100
+inline constexpr const wchar_t* kWifiSignalDbm = L"wifi.signal_dbm";           // double, derived from the quality
+inline constexpr const wchar_t* kWifiRxMbps = L"wifi.rx_mbps";                 // double, receive link rate
+inline constexpr const wchar_t* kWifiTxMbps = L"wifi.tx_mbps";                 // double, transmit link rate
+
 }  // namespace fact
 
 enum class FactState { Missing, Unavailable, Present };

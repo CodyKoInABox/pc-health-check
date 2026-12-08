@@ -157,4 +157,19 @@ inline constexpr int kServiceEventsRepeated = 3;
 // A service with fewer events than this is counted in the roll-up but not listed on its own.
 inline constexpr int kServiceEventsListed = 2;
 
+// --- Network adapters -------------------------------------------------------------------
+// [spec + heuristic] IEEE 802.3 clause 40.1.1 sets the 1000BASE-T objective at a bit error ratio of
+// 1e-10, which is roughly one bad 1,500-byte frame in 800,000. A healthy link is far below 0.1% of
+// packets in error; a bad cable, port or connector shows up in the percents. The packet floor keeps
+// a handful of errors on a lightly used adapter from being judged.
+inline constexpr double kAdapterErrorMinCount = 100;
+inline constexpr double kAdapterErrorPct = 0.1;
+// [heuristic] Discards are packets the driver or stack dropped while healthy (unwanted multicast,
+// a protocol not bound, a burst larger than the receive buffer), so only an extreme share counts.
+inline constexpr double kAdapterDiscardMinCount = 1000;
+inline constexpr double kAdapterDiscardPct = 5.0;
+// [heuristic] Same pattern rule as services: a reset can follow a driver update, sleep or a cable
+// pulled; the same adapter resetting this many times in the 30-day window is a pattern.
+inline constexpr int kAdapterResetsRepeated = 3;
+
 }  // namespace pchc::rules::threshold
