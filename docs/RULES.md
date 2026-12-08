@@ -103,9 +103,9 @@ finding shows its explanation, recommended action and evidence.
 | `battery.wear` | Battery | Battery wear | wear = 1 - full / design; >= 20 % info, >= 40 % possible, >= 60 % confirmed | Battery's own reports; vendor service guidance (80 % rule) |
 | `stability.whea` | Stability | Uncorrected hardware errors reported by Windows (WHEA) | > 0 = confirmed problem | Microsoft-Windows-WHEA-Logger events at Error or Critical level |
 | `stability.whea-corrected` | Stability | Corrected hardware errors reported by Windows (WHEA) | >= 1 info, >= 10 possible | Microsoft-Windows-WHEA-Logger events at Warning level; count threshold is a heuristic |
-| `stability.bugchecks` | Stability | Blue screens (bug checks) | >= 1 possible, >= 3 confirmed | Event 1001 (BugCheck); count threshold is a heuristic |
+| `stability.bugchecks` | Stability | Blue screens (bug checks) | >= 1 possible, >= 3 confirmed | BugCheck 1001 / Kernel-Power 41 with a stop code, one per restart; count threshold is a heuristic |
 | `stability.unexpected-shutdowns` | Stability | Unexpected shutdowns | >= 1 possible, >= 3 confirmed | Kernel-Power 41 / EventLog 6008; count threshold is a heuristic |
-| `stability.disk-errors` | Stability | Disk errors in the event log | > 0 = possible | Disk events 7, 51, 153 and similar |
+| `stability.disk-errors` | Stability | Disk errors in the event log | > 0 = possible | Storage driver events 7, 11, 51, 129, 153 (docs/STABILITY.md) |
 | `stability.filesystem-corruption` | Stability | File system corruption reports | > 0 = confirmed problem | NTFS events 55 and 98 |
 | `stability.gpu-resets` | Stability | Graphics driver resets | >= 1 possible, >= 3 confirmed | Display event 4101 (TDR); count threshold is a heuristic |
 | `stability.app-crashes` | Stability | Application crashes | >= 1 info | Application Error event 1000 |

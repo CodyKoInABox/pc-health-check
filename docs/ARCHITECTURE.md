@@ -58,6 +58,7 @@ src/
     collector.h      Collector interface, CollectContext, CollectorOutput
     runner.*         runs collectors, merges outputs, weighted progress, cancel
     rules/           facts -> findings (pure functions, unit tested; see docs/RULES.md)
+    events/          event XML, classification, incidents, dump headers (docs/STABILITY.md)
     summary.*        findings -> Summary tab sections, category headlines, details text
     export/          JSON (schema-versioned), HTML (self-contained), text
     compare.*        diff two JSON reports
@@ -170,7 +171,7 @@ Typical admin-only data: ATA SMART / NVMe logs on most systems, the Security eve
 | Memory | `GlobalMemoryStatusEx`, SMBIOS type 16/17 (size, speed, configured speed, part number, slot), commit/pagefile, MemoryDiagnostics-Results events, WHEA memory errors | SPD EEPROM needs SMBus (ring 0): *Unavailable*. Channel config inferred from SMBIOS locators is reported as *possible*. |
 | Storage health | `IOCTL_STORAGE_QUERY_PROPERTY` (device/adapter descriptors, `StorageDeviceTemperatureProperty`, NVMe health log via `StorageAdapterProtocolSpecificProperty`), ATA SMART (`SMART_RCV_DRIVE_DATA` / `IOCTL_ATA_PASS_THROUGH`) attributes + thresholds, SAT passthrough for USB bridges (read-only commands), `MSFT_StorageReliabilityCounter`, `MSFT_PhysicalDisk` health/operational status | Wear %, power-on hours, unsafe shutdowns, media errors, reallocated/pending sectors, temperature history. Unknown vendor attributes are shown raw, never interpreted. |
 | Storage config | Volumes, free space, file system, TRIM (`fsutil`-equivalent query), partition alignment, BitLocker state | |
-| Stability | `EvtQuery`: WHEA-Logger, Kernel-Power 41, BugCheck 1001, unexpected shutdown 6008, disk 7/51/153, Ntfs 55/98, volmgr 161, Display 4101 (TDR), Application Error 1000/1002, WER; minidump index (header parse only); Reliability Monitor (`Win32_ReliabilityRecords`, `Win32_ReliabilityStabilityMetrics`) | Grouped, counted, dated. Recent vs old is separated. |
+| Stability | `EvtQuery`: WHEA-Logger, Kernel-Power 41, BugCheck 1001, unexpected shutdown 6008, storage 7/11/51/129/153, Ntfs 55/98, Display 4101 (TDR), Application Error 1000 / Hang 1002; minidump index (header parse only); Reliability Monitor index (`Win32_ReliabilityStabilityMetrics`). See [STABILITY.md](STABILITY.md). | Grouped, counted, dated; one restart counts once. 30-day counts, 90-day history. |
 | Devices / drivers | SetupAPI + `CM_Get_DevNode_Status` problem codes, driver date/version/signer | Yellow-bang devices with plain explanations |
 | GPU | DXGI adapters (VRAM, driver), `D3DKMT` adapter info; **NVML** (`nvml.dll`, temps, clocks, throttle reasons, PCIe link) / NVAPI; **AMD ADLX/ADL**; Intel via DXGI/IGCL when available | Vendor DLLs `LoadLibrary`'d from System32 only; absent DLL means *Unavailable*. |
 | Battery | `IOCTL_BATTERY_QUERY_INFORMATION` (design vs full-charge capacity, cycle count, chemistry), `IOCTL_BATTERY_QUERY_STATUS` | Wear = 1 − full/design, from the battery's own reports |
@@ -284,7 +285,8 @@ Each PR is one concern, builds on both toolchains and keeps host tests green.
    optional member of `storage::DiskSnapshot`.
 10. **Storage II**: ATA SMART attributes/thresholds, USB SAT passthrough,
     reliability counters.
-11. **Stability**: event-log collector, minidump index, Reliability Monitor.
+11. **Stability** (done, see `docs/STABILITY.md`): event-log collector, minidump index,
+    Reliability Monitor, Stability tab event list.
 12. **Devices & drivers**: SetupAPI problem codes, driver age/signing.
 13. **GPU**: DXGI + NVML/NVAPI + ADLX (optional, dynamically loaded).
 14. **Battery & power**.
