@@ -118,10 +118,20 @@ finding shows its explanation, recommended action and evidence.
 | `stability.reliability-index` | Stability | Reliability Monitor stability index | Shown for information only | Win32_ReliabilityStabilityMetrics (Windows' own 1-10 score) |
 | `stability.correlation.disk-errors-and-drive-damage` | Stability | Disk errors that match drive-reported damage | Both present = confirmed problem | Two independent sources agreeing |
 | `os.pending-reboot` | OS Integrity | Pending restart | Restart pending = possible (maintenance) | Windows servicing / Windows Update pending-restart markers |
-| `os.component-store` | OS Integrity | Windows component store health | Corrupt = confirmed problem | DISM CheckHealth (read-only) |
-| `security.defender` | Security | Microsoft Defender real-time protection | Off = possible (another antivirus may be active) | Windows Security status |
+| `os.component-store` | OS Integrity | Windows component store health | Corrupt = confirmed problem | Last DISM scan summary in CBS.log (results of a scan that already ran) |
+| `security.defender` | Security | Microsoft Defender real-time protection | Off = possible; off while another antivirus is active = info | Windows Security status |
 | `security.firewall` | Security | Windows Firewall | Any profile off = possible | Windows Firewall profile settings |
 | `security.secure-boot` | Security | Secure Boot | Off = possible | UEFI Secure Boot state |
+| `os.sfc-result` | OS Integrity | Last System File Checker result | Files it could not repair = possible; repaired files = info | sfc [SR] lines in CBS.log (a run that already happened) |
+| `os.update-service` | OS Integrity | Windows Update service | Disabled = possible | wuauserv service start type |
+| `os.update-age` | OS Integrity | Time since the last successful update | >= 60 days = possible | Heuristic; Windows Update history (monthly quality updates) |
+| `os.activation` | OS Integrity | Windows activation | Shown for information only | Windows licensing status (SoftwareLicensingProduct) |
+| `security.antivirus` | Security | Antivirus protection | No enabled antivirus = possible; enabled but out of date = possible | Windows Security Center product list (state decoding is not documented by Microsoft) |
+| `security.defender-signatures` | Security | Microsoft Defender signature age | >= 7 days old while Defender is active = possible | Heuristic; Defender status (MSFT_MpComputerStatus) |
+| `security.uac` | Security | User Account Control | Off or never notify = possible | UAC policy values (EnableLUA, ConsentPromptBehaviorAdmin) |
+| `security.smb1` | Security | SMBv1 file sharing protocol | Enabled = possible | Microsoft has deprecated SMBv1 (WannaCry used it); optional feature state |
+| `security.memory-integrity` | Security | Core isolation memory integrity | Off = information | Device Guard status (hypervisor-enforced code integrity) |
+| `security.bitlocker` | Security | BitLocker on the Windows drive | Shown for information only | BitLocker status of the system drive |
 | `config.power-plan` | Configuration | Power plan on mains power | Power saver while on mains power = possible | Microsoft power scheme GUIDs |
 | `config.bios-age` | Configuration | Firmware age | >= 5 years = information (maintenance) | Heuristic; SMBIOS BIOS release date |
 | `coverage.collector` | System | A check did not complete | Skipped, failed, cancelled or partial = could not verify | The diagnosis runner's own bookkeeping |

@@ -13,9 +13,10 @@ constexpr RuleInfo kRules[] = {
     {L"os.pending-reboot", Category::OsIntegrity, L"Pending restart", L"os.pending_reboot",
      L"Restart pending = possible (maintenance)", L"Windows servicing / Windows Update pending-restart markers"},
     {L"os.component-store", Category::OsIntegrity, L"Windows component store health", L"os.component_store_corrupt",
-     L"Corrupt = confirmed problem", L"DISM CheckHealth (read-only)"},
+     L"Corrupt = confirmed problem", L"Last DISM scan summary in CBS.log (results of a scan that already ran)"},
     {L"security.defender", Category::Security, L"Microsoft Defender real-time protection",
-     L"security.defender_realtime", L"Off = possible (another antivirus may be active)", L"Windows Security status"},
+     L"security.defender_realtime, security.third_party_antivirus_active",
+     L"Off = possible; off while another antivirus is active = info", L"Windows Security status"},
     {L"security.firewall", Category::Security, L"Windows Firewall", L"security.firewall_all_profiles",
      L"Any profile off = possible", L"Windows Firewall profile settings"},
     {L"security.secure-boot", Category::Security, L"Secure Boot", L"security.secure_boot", L"Off = possible",
@@ -69,7 +70,7 @@ void componentStore(const Component& c, const Facts& f, std::vector<Finding>& ou
     } else {
         p.status = Status::Ok;
         p.title = L"The Windows component store reports no damage";
-        p.explanation = L"A read-only DISM check found the component store healthy.";
+        p.explanation = L"The last DISM scan Windows recorded found the component store healthy (or repaired it).";
     }
     out.push_back(makeFinding(rule(L"os.component-store"), c, std::move(p)));
 }
@@ -102,6 +103,22 @@ void securityFlag(const SecurityFlag& s, const Component& c, const Facts& f, std
         p.recommendation = s.advice;
     }
     out.push_back(makeFinding(rule(s.id), c, std::move(p)));
+}
+
+// Windows turns Defender's real-time protection off by design when another antivirus is active.
+bool defenderReplaced(const Component& c, const Facts& f, std::vector<Finding>& out) {
+    const auto realtime = f.flag(fact::kSecDefenderRealtime);
+    const auto other = f.flag(fact::kSecThirdPartyAntivirusActive);
+    if (!realtime.present() || realtime.value || !other.present() || !other.value) return false;
+    FindingParts p;
+    p.status = Status::Info;
+    p.tags = TagSet{Tag::Security};
+    p.evidence = evidenceFrom({realtime.property, other.property});
+    p.title = L"Microsoft Defender is off because another antivirus is active";
+    p.explanation = L"Windows switches Defender's real-time protection off when another antivirus product registers "
+                    L"with Windows Security. That is expected.";
+    out.push_back(makeFinding(rule(L"security.defender"), c, std::move(p)));
+    return true;
 }
 
 void powerPlan(const Component& c, const Facts& f, std::vector<Finding>& out) {
@@ -162,13 +179,15 @@ void evaluateSystem(const Report& report, std::vector<Finding>& out) {
                 componentStore(c, f, out);
                 break;
             case Category::Security:
-                securityFlag({L"security.defender", fact::kSecDefenderRealtime, L"Defender real-time protection",
-                              L"Microsoft Defender real-time protection is on", L"Microsoft Defender real-time protection is off",
-                              L"Real-time protection scans files as they are used. If another antivirus product is "
-                              L"installed and active, Windows turns Defender off on purpose, so this is only a concern "
-                              L"when nothing else protects the computer.",
-                              L"Open Windows Security and check that some antivirus protection is active."},
-                             c, f, out);
+                if (!defenderReplaced(c, f, out)) {
+                    securityFlag({L"security.defender", fact::kSecDefenderRealtime, L"Defender real-time protection",
+                                  L"Microsoft Defender real-time protection is on", L"Microsoft Defender real-time protection is off",
+                                  L"Real-time protection scans files as they are used. If another antivirus product is "
+                                  L"installed and active, Windows turns Defender off on purpose, so this is only a concern "
+                                  L"when nothing else protects the computer.",
+                                  L"Open Windows Security and check that some antivirus protection is active."},
+                                 c, f, out);
+                }
                 securityFlag({L"security.firewall", fact::kSecFirewallAllProfiles, L"Windows Firewall",
                               L"Windows Firewall is on for every network profile", L"Windows Firewall is off for at least one network profile",
                               L"The firewall blocks unwanted incoming connections. A third-party firewall may replace it.",
