@@ -1,6 +1,7 @@
 // Plain-text exporter: for clipboards, forum posts and bug reports. Fixed layout, no wrapping
 // (pasting into a proportional font must not depend on column alignment).
 #include <string_view>
+#include <utility>
 #include <variant>
 
 #include "core/export/encoding.h"
