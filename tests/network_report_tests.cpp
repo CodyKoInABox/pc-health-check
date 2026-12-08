@@ -1,3 +1,4 @@
+#include "core/compare/metric_policy.h"
 #include "core/network/network_report.h"
 #include "core/rules/facts.h"
 #include "test_support.h"
@@ -182,4 +183,14 @@ TEST_CASE("network report: component ids are stable and case-insensitive") {
 TEST_CASE("network report: property labels fall back to the key") {
     CHECK(propertyLabel(L"adapter.error_pct") == L"Share of packets in error");
     CHECK(propertyLabel(L"something.else") == L"something.else");
+}
+
+TEST_CASE("network report: the counters a comparison cares about have a policy, and the lifetime ones are monotonic") {
+    for (const wchar_t* k : {L"adapter.errors", L"adapter.discards", L"adapter.driver_resets", L"adapter.link_lost", L"network.events_recent",
+                             L"adapter.packets", L"adapter.error_pct", L"wifi.signal_quality"})
+        CHECK(compare::findPolicy(k) != nullptr);
+    const auto* errors = compare::findPolicy(L"adapter.errors");
+    CHECK(errors && errors->monotonic);
+    const auto* resets = compare::findPolicy(L"adapter.driver_resets");
+    CHECK(resets && resets->windowed);
 }
