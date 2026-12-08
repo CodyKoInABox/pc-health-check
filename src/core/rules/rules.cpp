@@ -1,6 +1,7 @@
 #include "core/rules/rules.h"
 
 #include <algorithm>
+#include <iterator>
 
 #include "core/rules/coverage.h"
 #include "core/rules/hardware.h"

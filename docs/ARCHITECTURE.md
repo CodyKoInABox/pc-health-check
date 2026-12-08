@@ -57,7 +57,8 @@ src/
     model.*          Value / Property / Component / Finding / Report
     collector.h      Collector interface, CollectContext, CollectorOutput
     runner.*         runs collectors, merges outputs, weighted progress, cancel
-    rules/           facts -> findings (pure functions, unit tested)
+    rules/           facts -> findings (pure functions, unit tested; see docs/RULES.md)
+    summary.*        findings -> Summary tab sections, category headlines, details text
     export/          JSON (schema-versioned), HTML (self-contained), text
     compare.*        diff two JSON reports
     result.h         Result<T>: a value or the reason it is unavailable
@@ -190,6 +191,12 @@ web-style flat design or flashy gradients.
   Findings, Hardware, Storage, Stability, OS & Security, Log) with dense report-style list
   views, a bottom bar with **Start Diagnosis**, Cancel and a progress bar, and a status bar
   (current step · User/Administrator · version).
+- **Summary tab**: left, a category overview (one row per category, counts only) that
+  filters the list on the right; right, the findings regrouped as Problems, Needs attention,
+  Wear, Recommended actions, Could not verify and Working fine; below, the selected
+  item's explanation, recommended action and evidence (shared with the Findings tab).
+  Selecting a section header explains which findings it holds. Every section is a plain
+  regrouping of findings (`core/summary`); see `docs/RULES.md`.
 - **Header strip**: one headline with the overall state ("3 possible problems found",
   "Diagnosis in progress...") and four counters (problems, possible, not verified, OK).
   It only restates finding counts: there is no invented score.
@@ -252,7 +259,9 @@ Each PR is one concern, builds on both toolchains and keeps host tests green.
 4. **Platform layer** (done, see `docs/PLATFORM.md`): RAII handles, COM/WMI client,
    registry, firmware tables (SMBIOS parser + tests), error formatting, dynamic DLL loader.
 5. **System overview collector**: OS/build/edition/uptime, board/BIOS/age, firmware mode.
-6. **Rules engine + Summary tab**: category overview, details pane, `docs/RULES.md`.
+6. **Rules engine + Summary tab** (done, see `docs/RULES.md`): fact schema, storage, memory,
+   battery, stability, OS, security and configuration rules, cross-source correlation, run
+   coverage, thresholds in one table, Summary sections and details pane.
 7. **CPU collector**: CPUID/topology/clocks, power plan, throttling counters, ACPI zones.
 8. **Memory collector**: SMBIOS 17, usage/commit/pagefile, rated vs configured speed.
 9. **Storage I**: enumeration, descriptors, NVMe health log, temperatures, volumes/free

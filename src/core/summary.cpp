@@ -1,6 +1,7 @@
 #include "core/summary.h"
 
 #include <algorithm>
+#include <iterator>
 
 namespace pchc {
 namespace {
