@@ -3,10 +3,12 @@
 # parallel work does not collide. Included last from the top-level CMakeLists.txt.
 target_sources(pchc_core PRIVATE
     src/core/services/service_events.cpp
-    src/core/services/service_info.cpp)
+    src/core/services/service_info.cpp
+    src/core/services/services_report.cpp)
 
 if(TARGET pchc_core_tests)
     target_sources(pchc_core_tests PRIVATE
         tests/services_events_tests.cpp
-        tests/services_info_tests.cpp)
+        tests/services_info_tests.cpp
+        tests/services_report_tests.cpp)
 endif()
