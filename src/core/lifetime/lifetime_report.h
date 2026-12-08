@@ -31,6 +31,7 @@ struct DeviceDates {
     std::wstring description;
     Result<std::int64_t> firstInstallUnixMs;
     Result<std::int64_t> lastArrivalUnixMs;
+    std::wstring bus;  // Device enumerator from the instance ID: "PCI" for a card or integrated GPU, "ROOT" for a software driver; empty if unknown.
 };
 
 struct MonitorReading {

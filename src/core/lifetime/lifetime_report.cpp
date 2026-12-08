@@ -1,5 +1,6 @@
 #include "core/lifetime/lifetime_report.h"
 
+#include <algorithm>
 #include <cmath>
 
 #include "core/format.h"
@@ -159,9 +160,16 @@ void addGpus(const LifetimeInputs& in, LifetimeOutput& out) {
         out.components.push_back(std::move(c));
         return;
     }
+    // Drivers that add a display of their own (VR headsets, remote desktop, virtual monitors) sit on
+    // the ROOT or software bus. They are not graphics hardware, so when a real PCI adapter is there
+    // they are left out instead of getting their own on-time estimate.
+    const bool havePci = std::any_of(in.gpus->begin(), in.gpus->end(), [](const DeviceDates& d) {
+        return equalsNoCase(d.bus, L"PCI") && !isSoftwareDisplayDevice(d.description);
+    });
     std::size_t n = 0;
     for (const DeviceDates& d : *in.gpus) {
         if (isSoftwareDisplayDevice(d.description)) continue;
+        if (havePci && !equalsNoCase(d.bus, L"PCI")) continue;
         const std::wstring name = d.description.empty() ? L"Graphics adapter " + std::to_wstring(n + 1) : d.description;
         Component c{std::wstring(kGpuIdPrefix) + std::to_wstring(n++), Category::Graphics, name, {}};
         auto& p = c.properties;
