@@ -7,6 +7,7 @@
 #include "collectors/memory_collector.h"
 #include "collectors/os_security_collector.h"
 #include "collectors/power_collector.h"
+#include "collectors/network_collector.h"
 #include "collectors/services_collector.h"
 #include "collectors/stability_collector.h"
 #include "collectors/storage_collector.h"
@@ -27,6 +28,7 @@ std::vector<std::unique_ptr<Collector>> createCollectors() {
     out.push_back(std::make_unique<PowerCollector>());
     out.push_back(createConfigCollector());
     out.push_back(createServicesCollector());
+    out.push_back(createNetworkCollector());
     return out;
 }
 

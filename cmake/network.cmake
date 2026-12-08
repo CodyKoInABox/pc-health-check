@@ -19,3 +19,11 @@ if(TARGET pchc_platform)
     target_sources(pchc_platform PRIVATE src/platform/network.cpp)
     target_link_libraries(pchc_platform PUBLIC iphlpapi)
 endif()
+
+if(TARGET pc-health-check)
+    target_sources(pc-health-check PRIVATE src/collectors/network_collector.cpp)
+endif()
+
+if(TARGET pchc_platform_probe)
+    target_sources(pchc_platform_probe PRIVATE src/collectors/network_collector.cpp)
+endif()
