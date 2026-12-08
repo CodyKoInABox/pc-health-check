@@ -41,7 +41,11 @@ add_library(pchc_core STATIC
     src/core/export/report_export.cpp
     src/core/export/json_export.cpp
     src/core/export/text_export.cpp
-    src/core/export/html_export.cpp)
+    src/core/export/html_export.cpp
+    src/core/storage/nvme.cpp
+    src/core/storage/descriptors.cpp
+    src/core/storage/identity.cpp
+    src/core/storage/storage_facts.cpp)
 target_include_directories(pchc_core PUBLIC src)
 target_link_libraries(pchc_core PUBLIC pchc_options)
 
@@ -58,6 +62,7 @@ if(WIN32)
         src/platform/dll.cpp
         src/platform/firmware.cpp
         src/platform/registry.cpp
+        src/platform/storage.cpp
         src/platform/win_error.cpp
         src/platform/wmi.cpp)
     target_include_directories(pchc_platform PUBLIC src)
@@ -69,6 +74,7 @@ if(WIN32)
         src/app/main.cpp
         src/app/resources.rc
         src/collectors/registry.cpp
+        src/collectors/storage_collector.cpp
         src/ui/main_window.cpp
         src/ui/list_view.cpp
         src/ui/status_icons.cpp
@@ -112,7 +118,11 @@ if(PCHC_BUILD_TESTS)
         tests/json_export_tests.cpp
         tests/export_common_tests.cpp
         tests/text_export_tests.cpp
-        tests/html_export_tests.cpp)
+        tests/html_export_tests.cpp
+        tests/nvme_tests.cpp
+        tests/storage_descriptor_tests.cpp
+        tests/storage_identity_tests.cpp
+        tests/storage_facts_tests.cpp)
     target_include_directories(pchc_core_tests PRIVATE tests)
     target_link_libraries(pchc_core_tests PRIVATE pchc_core)
     add_test(NAME core COMMAND pchc_core_tests)
@@ -122,8 +132,8 @@ endif()
 # Developer tools (not shipped): exercises the Windows helpers against the real OS.
 # ---------------------------------------------------------------------------
 if(WIN32 AND PCHC_BUILD_TOOLS)
-    add_executable(pchc_platform_probe tools/platform_probe.cpp)
-    target_link_libraries(pchc_platform_probe PRIVATE pchc_platform)
+    add_executable(pchc_platform_probe tools/platform_probe.cpp src/platform/elevation.cpp)
+    target_link_libraries(pchc_platform_probe PRIVATE pchc_platform shell32)
     if(MSVC)
         target_link_options(pchc_platform_probe PRIVATE /DEPENDENTLOADFLAG:0x800)
     else()
