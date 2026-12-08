@@ -119,6 +119,20 @@ TEST_CASE("storage: failing ATA attributes are confirmed and named") {
     CHECK(good[0].status == Status::Ok);
 }
 
+TEST_CASE("storage: SATA SSD life uses the NVMe early warning, counted down") {
+    const auto at = [](std::int64_t left) {
+        return evaluate(component(Category::Storage, L"D", {{fact::kAtaSsdLifeRemainingPct, i(left)}}))[0];
+    };
+    CHECK(at(93).status == Status::Ok);
+    CHECK(at(21).status == Status::Ok);
+    CHECK(at(20).status == Status::Possible);
+    CHECK(at(2).status == Status::Possible);
+    CHECK(at(1).status == Status::Confirmed);
+    CHECK(at(1).tags.has(Tag::Wear));
+    const auto u = evaluate(component(Category::Storage, L"D", {{fact::kAtaSsdLifeRemainingPct, Value{Unavailable{L"x"}}}}));
+    CHECK(u.size() == 1 && u[0].status == Status::Unavailable);
+}
+
 TEST_CASE("storage: temperature uses the drive's own limits first") {
     const auto at = [](double v) {
         return find(evaluate(nvme({{fact::kDiskTemperatureC, d(v)},
@@ -167,6 +181,7 @@ TEST_CASE("storage: every emitted rule id is in the rule table") {
                                     {fact::kAtaReallocatedSectors, i(1)}, {fact::kAtaReportedUncorrectable, i(1)},
                                     {fact::kAtaPendingSectors, i(1)}, {fact::kAtaOfflineUncorrectable, i(1)},
                                     {fact::kAtaCrcErrors, i(1)}, {fact::kAtaFailingAttributes, t(L"x")},
+                                    {fact::kAtaSsdLifeRemainingPct, i(10)},
                                     {fact::kDiskTemperatureC, d(90)}, {fact::kVolumeFreePct, d(1)}}));
     CHECK(out.size() == storageRules().size());
     for (const Finding& f : out) {

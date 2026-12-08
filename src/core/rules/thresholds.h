@@ -25,6 +25,12 @@ inline constexpr double kNvmePercentageUsedExhausted = 100.0;
 // [heuristic] Flag 'approaching end of rated life' at 80 %, so there is time to plan a replacement.
 inline constexpr double kNvmePercentageUsedWarn = 80.0;
 
+// SATA SSD wear attributes count down from 100 (life remaining); the same early warning as
+// NVMe applies at 100 - 80 = 20 % left. [vendor] Intel documents 233 bottoming out at 1 when
+// the rated endurance is reached; Samsung, Crucial/Micron and Kingston behave the same way.
+inline constexpr double kAtaSsdLifeRemainingWarnPct = 100.0 - kNvmePercentageUsedWarn;
+inline constexpr double kAtaSsdLifeRemainingExhaustedPct = 1.0;
+
 // "Available Spare" at or below "Available Spare Threshold" raises Critical Warning bit 0.
 // [spec] Same comparison the drive makes itself.
 
