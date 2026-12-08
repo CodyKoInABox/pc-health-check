@@ -162,10 +162,10 @@ TEST_CASE("Processor: counts, speeds, 16-bit extended counts, populated flag") {
     const auto cpus = processors(*t);
     CHECK(cpus.size() == 2);
     CHECK(cpus[0].version == L"AMD Ryzen 7 5800X 8-Core Processor" && cpus[0].socket == L"AM4");
-    CHECK(cpus[0].cores == 8 && cpus[0].enabledCores == 8 && cpus[0].threads == 16);
-    CHECK(cpus[0].maxSpeedMHz == 4700 && cpus[0].currentSpeedMHz == 3800 && cpus[0].externalClockMHz == 100);
+    CHECK(cpus[0].cores == 8u && cpus[0].enabledCores == 8u && cpus[0].threads == 16u);
+    CHECK(cpus[0].maxSpeedMHz == 4700u && cpus[0].currentSpeedMHz == 3800u && cpus[0].externalClockMHz == 100u);
     CHECK(cpus[0].socketPopulated && cpus[0].status == L"Enabled");
-    CHECK(cpus[1].cores == 256 && cpus[1].enabledCores == 128 && cpus[1].threads == 512);
+    CHECK(cpus[1].cores == 256u && cpus[1].enabledCores == 128u && cpus[1].threads == 512u);
     CHECK(!cpus[1].maxSpeedMHz && !cpus[1].currentSpeedMHz);  // 0 = unknown, not "0 MHz".
 }
 
@@ -183,7 +183,7 @@ TEST_CASE("Memory devices: size encodings, speeds, populated state") {
     CHECK(d.size() == 5);
     CHECK(d[0].populated == true && d[0].sizeBytes == 16384ull * 1024 * 1024);
     CHECK(d[0].memoryType == L"DDR4" && d[0].formFactor == L"DIMM");
-    CHECK(d[0].speedMTs == 3200 && d[0].configuredSpeedMTs == 3200);
+    CHECK(d[0].speedMTs == 3200u && d[0].configuredSpeedMTs == 3200u);
     CHECK(d[0].minVoltageMv == 1200 && d[0].maxVoltageMv == 1350 && d[0].configuredVoltageMv == 1350);
     CHECK(d[0].rank == 2 && d[0].ecc == false);
     CHECK(d[0].deviceLocator == L"DIMM_A1" && d[0].partNumber == L"CMK32GX4M2D3200C16");
@@ -192,7 +192,7 @@ TEST_CASE("Memory devices: size encodings, speeds, populated state") {
 
     CHECK(d[1].populated == false && d[1].sizeBytes == 0 && !d[1].ecc);  // Empty slot.
     CHECK(d[2].sizeBytes == 32768ull * 1024 * 1024 && d[2].memoryType == L"DDR5");
-    CHECK(d[2].speedMTs == 6400 && d[2].configuredSpeedMTs == 6000);  // Extended speed fields.
+    CHECK(d[2].speedMTs == 6400u && d[2].configuredSpeedMTs == 6000u);  // Extended speed fields.
     CHECK(d[3].sizeBytes == 512ull * 1024);                           // KB granularity bit.
     CHECK(!d[4].populated && !d[4].sizeBytes);                        // 0xFFFF: unknown, not "empty".
 }

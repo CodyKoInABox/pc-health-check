@@ -245,7 +245,12 @@ Reports are meant to be shared, so they carry no more identifying data than a di
 - No API calls that write system state: no `Set*` configuration APIs, no registry writes,
   no service control, no `DISM /RestoreHealth`, no `sfc /scannow`, no driver install.
 - SMART/NVMe: only identify/read-log/read-data commands. Passthrough opcodes are
-  allow-listed in one function with tests.
+  allow-listed in one function with tests. For ATA this is `core/storage/ata.h`: the
+  `AtaReadCommand` enum (IDENTIFY, SMART READ DATA, READ THRESHOLDS, RETURN STATUS) is the
+  only input to the task-file and SAT CDB builders, so no write, SMART ENABLE/DISABLE,
+  self-test or vendor-specific command can be expressed. Windows requires a read/write
+  handle for the ATA/SCSI pass-through IOCTLs; that handle is opened only for those
+  commands, and SMART that is turned off is reported, never turned on.
 - Active tests are a separate collector intensity (`Intensity::Active`). They are only
   listed in an explicit opt-in dialog and the report marks they ran.
 - Vendor DLLs load only from System32 (`SetDefaultDllDirectories`), so DLL planting
@@ -284,8 +289,9 @@ Each PR is one concern, builds on both toolchains and keeps host tests green.
 9. **Storage I** (done): enumeration, descriptors, NVMe health log and Identify,
    temperatures, volumes/free space, device TRIM support. ATA/USB health plugs in as another
    optional member of `storage::DiskSnapshot`.
-10. **Storage II**: ATA SMART attributes/thresholds, USB SAT passthrough,
-    reliability counters.
+10. **Storage II** (done): ATA SMART attributes/thresholds/status for SATA drives, USB
+    SAT passthrough (best effort). Reliability counters (`MSFT_StorageReliabilityCounter`)
+    are not read yet.
 11. **Stability** (done, see `docs/STABILITY.md`): event-log collector, minidump index,
     Reliability Monitor, Stability tab event list.
 12. **Devices & drivers**: SetupAPI problem codes, driver age/signing.

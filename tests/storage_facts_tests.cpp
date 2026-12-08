@@ -305,3 +305,178 @@ TEST_CASE("rules on storage facts: low free space on a volume") {
     v.freeBytes = std::uint64_t{200'000'000'000};
     CHECK(findingFor(evaluate({volumeComponent(v)}), L"storage.volume.free-space")->status == Status::Ok);
 }
+
+// --- ATA SMART ------------------------------------------------------------------------------
+namespace {
+
+AtaAttributeValue ataAttr(std::uint8_t id, std::uint8_t cur, std::uint64_t raw) {
+    AtaAttributeValue a;
+    a.id = id;
+    a.flags = 0x0033;
+    a.current = a.worst = cur;
+    for (std::size_t i = 0; i < 6; ++i) a.raw[i] = static_cast<std::uint8_t>(raw >> (8 * i));
+    return a;
+}
+
+DiskSnapshot sataDisk(const wchar_t* model, bool ssd) {
+    DiskSnapshot d;
+    d.number = 2;
+    DeviceDescriptor desc;
+    desc.busType = static_cast<std::uint32_t>(BusType::Sata);
+    desc.vendorId = L"ATA";
+    desc.productId = L"Descriptor name";
+    desc.serialNumber = L"DESC-SERIAL";
+    d.descriptor = desc;
+    d.seekPenalty = !ssd;
+    d.trimSupported = ssd;
+    d.sizeBytes = std::uint64_t{1'000'204'886'016};
+    AtaSnapshot a;
+    a.transport = L"IOCTL_ATA_PASS_THROUGH";
+    AtaIdentify id;
+    id.model = model;
+    id.serial = L"S3Z9NB0K123456X";
+    id.firmware = L"SVT02B6Q";
+    id.smartSupported = id.smartEnabled = true;
+    a.identify = id;
+    AtaSmartData data;
+    data.attributes = {ataAttr(5, 100, 0),  ataAttr(9, 99, 1234),   ataAttr(12, 99, 56), ataAttr(177, 93, 70),
+                       ataAttr(187, 100, 0), ataAttr(194, 67, 33),  ataAttr(199, 100, 0), ataAttr(241, 99, 19'531'250'000ull)};
+    a.data = data;
+    a.thresholds = std::vector<AtaThreshold>{{5, 10}, {9, 0}, {177, 5}};
+    a.passed = true;
+    d.ata = a;
+    return d;
+}
+
+}  // namespace
+
+TEST_CASE("disk facts: SATA SSD with SMART data feeds the ata.* facts") {
+    const Component c = diskComponent(sataDisk(L"Samsung SSD 860 EVO 1TB", true));
+    CHECK(c.name == L"Disk 2: Samsung SSD 860 EVO 1TB");  // IDENTIFY wins over the descriptor.
+    CHECK(find(c, L"disk.model")->source == L"ATA IDENTIFY DEVICE");
+    CHECK(is(c, L"disk.serial_masked", std::wstring(L"***********456X")));
+    CHECK(is(c, L"disk.firmware", std::wstring(L"SVT02B6Q")));
+    CHECK(is(c, L"smart.overall_passed", true));
+    CHECK(is(c, L"ata.reallocated_sectors", std::int64_t{0}));
+    CHECK(is(c, L"ata.reported_uncorrectable", std::int64_t{0}));
+    CHECK(is(c, L"ata.crc_errors", std::int64_t{0}));
+    CHECK(!find(c, L"ata.pending_sectors"));  // Attribute absent on this drive: no fact, no finding.
+    CHECK(is(c, L"ata.failing_attributes", std::wstring()));
+    CHECK(is(c, L"ata.ssd_life_remaining_pct", std::int64_t{93}));
+    CHECK(find(c, L"ata.ssd_life_remaining_pct")->source.find(L"attribute 177") != std::wstring::npos);
+    CHECK(is(c, L"disk.temperature_c", std::int64_t{33}));
+    CHECK(is(c, L"ata.power_on_hours", std::int64_t{1234}));
+    CHECK(is(c, L"ata.power_cycles", std::int64_t{56}));
+    CHECK(is(c, L"ata.host_written_gb", 10000.0));
+    CHECK(is(c, L"ata.transport", std::wstring(L"IOCTL_ATA_PASS_THROUGH")));
+    const Property* row = find(c, L"ata.attr.005");
+    CHECK(row && std::get<std::wstring>(row->value) ==
+                     L"Reallocated Sectors Count: current 100, worst 100, threshold 10, raw 0x000000000000 (0 sectors)");
+    CHECK(find(c, L"ata.attr.241") && find(c, L"ata.attr.241")->source.find(L"via IOCTL_ATA_PASS_THROUGH") != std::wstring::npos);
+    CHECK(!find(c, L"disk.health_data"));
+}
+
+TEST_CASE("disk facts: ATA failing attribute and unknown vendor stay uninterpreted") {
+    DiskSnapshot d = sataDisk(L"Generic SSD 1TB", true);
+    d.ata->data->attributes[0] = ataAttr(5, 9, 0x0001'0000'0002ull);  // Below threshold 10, packed raw.
+    const Component c = diskComponent(d);
+    CHECK(is(c, L"ata.failing_attributes", std::wstring(L"5 Reallocated Sectors Count")));
+    CHECK(unavailableWith(c, L"ata.reallocated_sectors", L"vendor-specific encoding"));
+    CHECK(!find(c, L"ata.ssd_life_remaining_pct"));  // 177 is not known for this vendor.
+    CHECK(!find(c, L"ata.host_written_gb"));
+    CHECK(std::get<std::wstring>(find(c, L"ata.attr.177")->value).find(L"Vendor-specific attribute") == 0);
+    CHECK(std::get<std::wstring>(find(c, L"ata.attr.005")->value).find(L"AT OR BELOW THRESHOLD") != std::wstring::npos);
+}
+
+TEST_CASE("disk facts: ATA thresholds or status unreadable keep their own reasons") {
+    DiskSnapshot d = sataDisk(L"WDC WD40EFRX-68N32N0", false);
+    d.ata->thresholds = Result<std::vector<AtaThreshold>>::fail(L"SMART threshold data failed its checksum");
+    d.ata->passed = Result<bool>::fail(L"The drive's SMART status answer was not recognized");
+    const Component c = diskComponent(d);
+    CHECK(unavailableWith(c, L"ata.failing_attributes", L"checksum"));
+    CHECK(unavailableWith(c, L"smart.overall_passed", L"not recognized"));
+    CHECK(std::get<std::wstring>(find(c, L"ata.attr.005")->value).find(L"threshold unknown") != std::wstring::npos);
+    CHECK(is(c, L"ata.reallocated_sectors", std::int64_t{0}));
+}
+
+TEST_CASE("disk facts: SATA SMART unreadable -> judged ATA keys unavailable with the reason") {
+    DiskSnapshot d = sataDisk(L"WDC WD40EFRX-68N32N0", false);
+    const std::wstring admin = L"Requires administrator rights (Tools > Restart as Administrator)";
+    d.ata->identify = Result<AtaIdentify>::fail(admin);
+    d.ata->data = Result<AtaSmartData>::fail(admin);
+    const Component c = diskComponent(d);
+    for (const wchar_t* k : {L"smart.overall_passed", L"ata.reallocated_sectors", L"ata.reported_uncorrectable",
+                             L"ata.pending_sectors", L"ata.offline_uncorrectable", L"ata.crc_errors",
+                             L"ata.failing_attributes"})
+        CHECK(unavailableWith(c, k, L"administrator"));
+    CHECK(c.name == L"Disk 2: Descriptor name");  // Falls back to the descriptor.
+
+    d = sataDisk(L"WDC WD40EFRX-68N32N0", false);
+    d.ata->identify->smartEnabled = false;
+    CHECK(unavailableWith(diskComponent(d), L"ata.reallocated_sectors", L"SMART is turned off"));
+    d.ata->identify->smartSupported = false;
+    CHECK(unavailableWith(diskComponent(d), L"smart.overall_passed", L"does not support SMART"));
+}
+
+TEST_CASE("disk facts: USB bridge without SAT reports health data unavailable, no judged keys") {
+    DiskSnapshot d = sataDisk(L"x", false);
+    d.descriptor->busType = static_cast<std::uint32_t>(BusType::Usb);
+    d.ata->viaUsbBridge = true;
+    d.ata->transport = L"SAT ATA PASS-THROUGH (16) via IOCTL_SCSI_PASS_THROUGH";
+    d.ata->identify = Result<AtaIdentify>::fail(L"The device rejected the command (sense key 5)");
+    d.ata->data = Result<AtaSmartData>::fail(L"USB bridge doesn't pass SMART: The device rejected the command (sense key 5)");
+    const Component c = diskComponent(d);
+    CHECK(unavailableWith(c, L"disk.health_data", L"USB bridge doesn't pass SMART: The device rejected"));
+    CHECK(!find(c, L"ata.reallocated_sectors") && !find(c, L"smart.overall_passed"));
+
+    DiskSnapshot ok = sataDisk(L"Samsung SSD 860 EVO 1TB", true);  // A bridge that does pass SAT.
+    ok.descriptor->busType = static_cast<std::uint32_t>(BusType::Usb);
+    ok.ata->viaUsbBridge = true;
+    CHECK(is(diskComponent(ok), L"ata.ssd_life_remaining_pct", std::int64_t{93}));
+}
+
+TEST_CASE("disk facts: IDENTIFY rotation rate fills in media type when seek penalty is unknown") {
+    DiskSnapshot d = sataDisk(L"x", false);
+    d.seekPenalty = Result<bool>::fail(L"Not supported");
+    d.ata->identify->rotationRate = std::uint16_t{1};
+    CHECK(is(diskComponent(d), L"disk.media_type", std::wstring(L"SSD")));
+    d.ata->identify->rotationRate = std::uint16_t{7200};
+    CHECK(is(diskComponent(d), L"disk.media_type", std::wstring(L"HDD")));
+}
+
+TEST_CASE("storage run summary: unreadable SATA SMART is partial, USB bridges are not") {
+    std::vector<DiskSnapshot> disks{sataDisk(L"a", false), sataDisk(L"b", false)};
+    CHECK(summarizeStorageRun(disks, 1).outcome == RunOutcome::Completed);
+    disks[1].descriptor->busType = static_cast<std::uint32_t>(BusType::Usb);
+    disks[1].ata->viaUsbBridge = true;
+    disks[1].ata->data = Result<AtaSmartData>::fail(L"rejected");
+    CHECK(summarizeStorageRun(disks, 1).outcome == RunOutcome::Completed);
+    disks[0].ata->data = Result<AtaSmartData>::fail(L"Requires administrator rights");
+    disks.push_back(nvmeDisk());
+    disks.back().nvmeHealth = Result<NvmeHealthLog>::fail(L"Requires administrator rights");
+    const auto s = summarizeStorageRun(disks, 1);
+    CHECK(s.outcome == RunOutcome::Partial);
+    CHECK(s.message == L"3 disks, 1 volume. SMART data of 1 drive not read: Requires administrator rights. "
+                       L"NVMe health of 1 drive not read: Requires administrator rights.");
+}
+
+TEST_CASE("rules on storage facts: healthy SATA SSD is OK, worn HDD is flagged") {
+    auto fs = evaluate({diskComponent(sataDisk(L"Samsung SSD 860 EVO 1TB", true))});
+    for (const wchar_t* id : {L"storage.smart.overall", L"storage.ata.reallocated-sectors",
+                              L"storage.ata.failing-attributes", L"storage.ata.ssd-life", L"storage.temperature"}) {
+        const Finding* f = findingFor(fs, id);
+        CHECK(f != nullptr);
+        if (f) CHECK(f->status == Status::Ok);
+    }
+    CHECK(!findingFor(fs, L"storage.ata.pending-sectors"));
+
+    DiskSnapshot worn = sataDisk(L"WDC WD40EFRX-68N32N0", false);
+    worn.ata->data->attributes[0] = ataAttr(5, 9, 600);
+    worn.ata->data->attributes[5] = ataAttr(194, 40, 61);
+    worn.ata->passed = false;
+    fs = evaluate({diskComponent(worn)});
+    CHECK(findingFor(fs, L"storage.smart.overall")->status == Status::Confirmed);
+    CHECK(findingFor(fs, L"storage.ata.reallocated-sectors")->status == Status::Possible);
+    CHECK(findingFor(fs, L"storage.ata.failing-attributes")->status == Status::Confirmed);
+    CHECK(findingFor(fs, L"storage.temperature")->status == Status::Possible);  // 61 C on an HDD.
+}

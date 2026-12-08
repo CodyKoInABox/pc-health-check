@@ -343,6 +343,9 @@ int smoke() {
         if (d.nvmeHealth)
             out(L"INFO  storage: NVMe health of PhysicalDrive" + std::to_wstring(n) + L": " +
                 (d.nvmeHealth->ok() ? std::wstring(L"read") : d.nvmeHealth->error()));
+        if (d.ata)
+            out(L"INFO  storage: ATA SMART of PhysicalDrive" + std::to_wstring(n) + L": " +
+                (d.ata->data.ok() ? L"read via " + d.ata->transport : d.ata->data.error()));
     }
 
     // Event log: a query on the System log works for any user; an unknown log fails with a reason.

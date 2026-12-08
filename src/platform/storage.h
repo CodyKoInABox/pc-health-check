@@ -1,6 +1,8 @@
-// Read-only storage queries: physical disks (descriptors, NVMe identify + health log) and
-// mounted volumes. Everything goes through IOCTL_STORAGE_QUERY_PROPERTY and other
-// FILE_ANY_ACCESS / query-only calls; no handle is ever opened with write access.
+// Read-only storage queries: physical disks (descriptors, NVMe identify + health log, ATA
+// SMART for SATA drives and SAT-capable USB bridges) and mounted volumes. Descriptors, NVMe
+// and volumes go through IOCTL_STORAGE_QUERY_PROPERTY and other query-only calls. ATA SMART
+// needs a read/write handle because Windows defines its IOCTLs that way; only the four
+// read-only commands from core/storage/ata.h can be sent through it.
 // Parsing and fact building live in core/storage (pure, unit-tested).
 #pragma once
 
