@@ -31,6 +31,7 @@ endif()
 add_library(pchc_core STATIC
     src/core/model.cpp
     src/core/runner.cpp
+    src/core/smbios.cpp
     src/core/text.cpp)
 target_include_directories(pchc_core PUBLIC src)
 target_link_libraries(pchc_core PUBLIC pchc_options)
@@ -75,7 +76,7 @@ endif()
 # ---------------------------------------------------------------------------
 if(PCHC_BUILD_TESTS)
     enable_testing()
-    add_executable(pchc_core_tests tests/main.cpp tests/core_tests.cpp tests/runner_tests.cpp tests/text_tests.cpp)
+    add_executable(pchc_core_tests tests/main.cpp tests/core_tests.cpp tests/runner_tests.cpp tests/text_tests.cpp tests/smbios_tests.cpp)
     target_link_libraries(pchc_core_tests PRIVATE pchc_core)
     add_test(NAME core COMMAND pchc_core_tests)
 endif()
