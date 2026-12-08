@@ -17,3 +17,9 @@ if(TARGET pchc_core_tests)
         tests/active_report_tests.cpp
         tests/active_rules_tests.cpp)
 endif()
+
+if(TARGET pchc_platform)
+    # pdh (performance counters) is already linked for the CPU collector.
+    target_sources(pchc_platform PRIVATE
+        src/platform/active_cpu.cpp)
+endif()
