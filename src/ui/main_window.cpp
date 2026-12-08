@@ -11,6 +11,8 @@
 #include "app/resource_ids.h"
 #include "app/version.h"
 #include "collectors/registry.h"
+#include "core/rules/rules.h"
+#include "core/summary.h"
 #include "platform/dpi.h"
 #include "platform/elevation.h"
 #include "ui/list_view.h"
@@ -432,6 +434,7 @@ void MainWindow::startDiagnosis() {
                                          if (!progressPosted_.exchange(true))
                                              PostMessageW(hwnd_, WM_APP_PROGRESS, 0, 0);
                                      });
+        rules::applyRules(report);  // Facts -> findings; pure, so it is safe on the worker thread.
         collectors->clear();  // Release collector resources on the thread that used them.
         if (SUCCEEDED(com)) CoUninitialize();
         {
