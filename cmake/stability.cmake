@@ -21,6 +21,7 @@ endif()
 
 if(TARGET pchc_platform)
     target_sources(pchc_platform PRIVATE
-        src/platform/eventlog.cpp)
+        src/platform/eventlog.cpp
+        src/platform/crash_dumps.cpp)
     target_link_libraries(pchc_platform PUBLIC wevtapi)
 endif()
