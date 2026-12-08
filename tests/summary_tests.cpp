@@ -31,11 +31,11 @@ std::vector<Finding> sample() {
 
 }  // namespace
 
-TEST_CASE("summary: sections are always six, in display order") {
+TEST_CASE("summary: sections are always the same seven, in display order") {
     const Summary s = buildSummary({});
     CHECK(s.sections.size() == kSectionCount);
     CHECK(s.sections[0].id == SectionId::Problems);
-    CHECK(s.sections[5].id == SectionId::WorkingFine);
+    CHECK(s.sections.back().id == SectionId::WorkingFine);
     for (const SummarySection& sec : s.sections) CHECK(sec.items.empty() && !sec.title.empty() && !sec.meaning.empty());
 }
 
@@ -67,6 +67,26 @@ TEST_CASE("summary: wear lists every wear-tagged finding, worst first, never una
     CHECK(wear[0].status == Status::Confirmed);
     CHECK(wear[1].status == Status::Possible);
     CHECK(wear[2].status == Status::Ok);
+}
+
+TEST_CASE("summary: bottlenecks list confirmed then possible slowdowns and settings, never security or info") {
+    const std::vector<Finding> f = {
+        finding(Category::Configuration, Status::Possible, L"Display 1", L"60 Hz of 144 Hz", L"", {Tag::Bottleneck, Tag::Misconfiguration}),
+        finding(Category::Storage, Status::Confirmed, L"C:", L"Almost no free space", L"", {Tag::Maintenance, Tag::Bottleneck}),
+        finding(Category::Security, Status::Possible, L"UAC", L"UAC is off", L"", {Tag::Security, Tag::Misconfiguration}),
+        finding(Category::Configuration, Status::Info, L"Startup", L"12 programs", L"", {Tag::Bottleneck}),
+        finding(Category::Configuration, Status::Ok, L"Power plan", L"Balanced", L"", {Tag::Bottleneck, Tag::Misconfiguration}),
+        finding(Category::Configuration, Status::Possible, L"Startup", L"30 programs", L"", {Tag::Bottleneck}),
+    };
+    const Summary s = buildSummary(f);
+    const auto& items = s.section(SectionId::Bottlenecks).items;
+    CHECK(items.size() == 3);
+    if (!(items.size() == 3)) return;
+    CHECK(items[0].finding == 1);
+    CHECK(items[1].finding == 0);
+    CHECK(items[2].finding == 5);
+    CHECK(!(isBottleneck(f[2])));
+    CHECK(s.section(SectionId::Bottlenecks).title == L"Bottlenecks");
 }
 
 TEST_CASE("summary: recommended actions are deduplicated, merge subjects and put the worst first") {

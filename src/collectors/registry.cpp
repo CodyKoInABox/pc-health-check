@@ -1,5 +1,6 @@
 #include "collectors/registry.h"
 
+#include "collectors/config_collector.h"
 #include "collectors/cpu_collector.h"
 #include "collectors/devices_collector.h"
 #include "collectors/gpu_collector.h"
@@ -23,6 +24,7 @@ std::vector<std::unique_ptr<Collector>> createCollectors() {
     out.push_back(createGpuCollector());
     out.push_back(createOsSecurityCollector());
     out.push_back(std::make_unique<PowerCollector>());
+    out.push_back(createConfigCollector());
     return out;
 }
 

@@ -19,6 +19,7 @@ endif()
 if(TARGET pchc_platform)
     target_sources(pchc_platform PRIVATE
         src/platform/dxgi_adapters.cpp
+        src/platform/device_props.cpp
         src/platform/display_devices.cpp
         src/platform/nvml.cpp)
     # dxgi.dll / d3d12.dll / nvml.dll are loaded at run time; SetupAPI is always present.

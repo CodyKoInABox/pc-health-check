@@ -308,8 +308,11 @@ Each PR is one concern, builds on both toolchains and keeps host tests green.
 15. **OS integrity & security** (done, see `docs/OS_SECURITY.md`): pending restart, CBS.log
     sfc/DISM results, Windows Update history, Security Center and Defender, firewall, UAC,
     core isolation, SMBv1, BitLocker, activation, restore points, Windows & Security tab.
-16. **Configuration & bottlenecks**: startup items, services, PCIe link, RAM speed,
-    network adapter errors.
+16. **Configuration & bottlenecks** (done, see `docs/CONFIG.md`): startup programs (Run
+    keys, Startup folders, logon tasks), display refresh rate and scaling, Game Mode / GPU
+    scheduling / visual effects, NVMe PCIe links, very old firmware, small fixed page file,
+    Bottlenecks summary section, Configuration tab. Services and network adapter errors are
+    not read yet.
 17. **Compare reports**: open a previous JSON, show deltas.
 18. **Opt-in active tests**: disk read benchmark, memory pattern test, CPU load +
     throttle watch.

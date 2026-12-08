@@ -133,7 +133,11 @@ finding shows its explanation, recommended action and evidence.
 | `security.memory-integrity` | Security | Core isolation memory integrity | Off = information | Device Guard status (hypervisor-enforced code integrity) |
 | `security.bitlocker` | Security | BitLocker on the Windows drive | Shown for information only | BitLocker status of the system drive |
 | `config.power-plan` | Configuration | Power plan on mains power | Power saver while on mains power = possible | Microsoft power scheme GUIDs |
-| `config.bios-age` | Configuration | Firmware age | >= 5 years = information (maintenance) | Heuristic; SMBIOS BIOS release date |
+| `config.bios-age` | Configuration | Firmware age | >= 10 years = possible (maintenance); >= 5 years = information | Heuristic; SMBIOS BIOS release date |
+| `config.startup-programs` | Configuration | Programs that start with Windows | >= 25 enabled = possible (bottleneck); fewer = information | Heuristic; Run / RunOnce keys, Startup folders, Task Scheduler logon tasks outside \\Microsoft\\, Task Manager's StartupApproved switches |
+| `config.display-refresh` | Configuration | Display refresh rate | At least 2 Hz below the best mode at the same resolution = possible | EnumDisplaySettingsEx current mode and mode list |
+| `config.graphics-settings` | Configuration | Game Mode, GPU scheduling and visual effects | Shown for information only | Registry (AutoGameModeEnabled, HwSchMode, VisualFXSetting) |
+| `config.nvme-link` | Configuration | NVMe PCI Express link | Fewer lanes than the drive supports = possible; lower generation = information | Windows PCI driver link properties (DEVPKEY_PciDevice_*) |
 | `devices.problem-code` | Configuration | Device Manager problem codes | Code Windows says means the device does not work = confirmed; incomplete or transient = possible; disabled by user or firmware = info | Microsoft, Device Manager error codes (CM_PROB_*); see `src/core/devices/problem_codes.cpp` |
 | `devices.no-driver` | Configuration | Devices with no driver installed | Problem code 28 = possible problem | Microsoft, Device Manager error code 28 (CM_PROB_FAILED_INSTALL) |
 | `devices.driver-age` | Configuration | Old vendor drivers for key device classes | >= 5 years old for network, storage, USB or chipset devices = possible; Microsoft inbox drivers and graphics (see the graphics checks) are not judged | Heuristic |
