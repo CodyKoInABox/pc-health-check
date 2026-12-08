@@ -7,6 +7,7 @@
 #include "core/export/encoding.h"
 #include "core/export/report_export.h"
 #include "core/export/timefmt.h"
+#include "core/summary.h"
 
 namespace pchc::exporting {
 namespace {
@@ -120,8 +121,7 @@ std::string toText(const Report& r) {
         if (!s.checked()) {
             line += "not checked";
         } else {
-            line += std::to_string(s.confirmed) + " problem(s), " + std::to_string(s.possible) + " possible, " +
-                    std::to_string(s.unavailable) + " not verified, " + std::to_string(s.ok) + " ok";
+            line += toUtf8(categoryHeadline(s));  // Same wording as the Summary tab.
         }
         o << line << "\n";
     }
@@ -129,7 +129,7 @@ std::string toText(const Report& r) {
     const auto order = findingsBySeverity(r);
     findingGroup(o, r, order, Status::Confirmed, "Confirmed problems", "None.");
     findingGroup(o, r, order, Status::Possible, "Possible problems", "None.");
-    findingGroup(o, r, order, Status::Unavailable, "Could not be verified", "None.");
+    findingGroup(o, r, order, Status::Unavailable, "Could not verify", "None.");
     std::size_t good = 0;
     for (const Finding& f : r.findings)
         if (f.status == Status::Ok || f.status == Status::Info) ++good;
