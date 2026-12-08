@@ -29,7 +29,8 @@ never as OK. The headline answers only from the findings and the checks that ran
 One self-contained file: inline CSS, no scripts, no images, no external references, and a
 `Content-Security-Policy` that blocks any network access. All strings are escaped; control
 characters HTML cannot represent become U+FFFD. Sections: header and run details, headline,
-overview by category, confirmed / possible / not verified / OK findings (with explanation,
+"At a glance" (the Overview page: specs with a status per part, uptime and lifetime figures with
+their kind; see `docs/OVERVIEW.md`; omitted when the report has no components), overview by category, confirmed / possible / not verified / OK findings (with explanation,
 suggestion, evidence and tags), component details (one table per component, with the source
 of every value), and the list of checks that ran. It prints cleanly.
 

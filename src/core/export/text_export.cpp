@@ -4,6 +4,7 @@
 #include <utility>
 #include <variant>
 
+#include "core/dashboard/dashboard.h"
 #include "core/export/encoding.h"
 #include "core/export/report_export.h"
 #include "core/export/timefmt.h"
@@ -95,6 +96,23 @@ void findingGroup(Out& o, const Report& r, const std::vector<std::size_t>& order
         if (r.findings[i].status == group) writeFinding(o, r.findings[i]);
 }
 
+// The app's Overview page as fixed-width lines: "  Processor        <value>  [Good]".
+void overview(Out& o, const Report& r) {
+    if (r.components.empty()) return;
+    const dashboard::Dashboard d = dashboard::buildDashboard(r);
+    heading(o, "At a glance");
+    for (const dashboard::Section& s : d.sections) {
+        o << "\n  " << s.title << "\n";
+        for (const dashboard::Row& row : s.rows) {
+            std::string item = toUtf8(row.item);
+            std::size_t width = 0;  // Pad by characters, not bytes.
+            for (unsigned char ch : item) width += (ch & 0xC0) != 0x80 ? 1 : 0;
+            if (width < 20) item.append(20 - width, ' ');
+            o << "    " << item << " " << row.value << "  [" << row.health.word << "]\n";
+        }
+    }
+}
+
 }  // namespace
 
 std::string toText(const Report& r) {
@@ -110,6 +128,8 @@ std::string toText(const Report& r) {
     const Verdict verdict = makeVerdict(r);
     o << "\nRESULT: " << verdict.headline << "\n";
     if (!verdict.note.empty()) o << "        " << verdict.note << "\n";
+
+    overview(o, r);
 
     const auto summary = summarize(r.findings);
     heading(o, "Overview by category");
