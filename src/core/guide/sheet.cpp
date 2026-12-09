@@ -31,8 +31,10 @@ std::wstring shortList(const std::vector<std::wstring>& items, std::size_t show)
 
 Sheet healthSheet(const Report& report, const HealthSummary& h) {
     Sheet sheet;
-    sheet.hint = L"Select a line to see what it means and the evidence behind it. Double-click it (or press Enter) to open "
-                 L"the page with the full details.";
+    // The verdict and the run context first: the list columns cut long lines off in the default window.
+    const std::wstring how = L"Select a line to see what it means and the evidence behind it. Double-click it (or press Enter) to open "
+                             L"the page with the full details.";
+    sheet.hint = h.verdict == Verdict::NotChecked ? how : h.sentence + L"\r\n" + h.context + L"\r\n\r\n" + how;
 
     SheetSection top{L"How this PC is doing", std::wstring(kVerdictRule), {}};
     top.rows.push_back({std::wstring(verdictWord(h.verdict)), h.sentence, L"", verdictStatus(h.verdict),
