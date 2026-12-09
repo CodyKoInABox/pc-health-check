@@ -83,6 +83,7 @@ constexpr const wchar_t kDetailsHint[] =
 enum class NavGroup : int { Overview, Computer, Health, kCount };
 const wchar_t* const kNavGroupTitles[] = {L"Overview", L"This computer", L"Health and security"};
 const NavGroup kNavGroupOf[] = {
+    NavGroup::Overview,  // Health summary
     NavGroup::Overview,  // Overview
     NavGroup::Overview,  // Summary
     NavGroup::Computer,  // System
@@ -103,7 +104,7 @@ const NavGroup kNavGroupOf[] = {
     NavGroup::Overview,  // Log
 };
 
-const wchar_t* const kTabTitles[] = {L"Overview", L"Summary", L"System",  L"Findings", L"Processor", L"Memory",    L"Hardware", L"Storage",
+const wchar_t* const kTabTitles[] = {L"Health summary", L"Overview", L"Summary", L"System",  L"Findings", L"Processor", L"Memory",    L"Hardware", L"Storage",
                                      L"GPU",     L"Power",   L"Devices",  L"Network", L"Uptime && lifetime", L"Stability", L"Windows && Security", L"Configuration", L"Services", L"Log"};
 
 HWND createChild(HWND parent, DWORD exStyle, const wchar_t* cls, const wchar_t* text, DWORD style, int id) {
@@ -208,7 +209,10 @@ LRESULT MainWindow::handle(UINT msg, WPARAM wp, LPARAM lp) {
             if (hdr->hwndFrom == nav_ && hdr->code == TVN_SELCHANGEDW) onNavSelectionChanged(reinterpret_cast<const NMTREEVIEWW*>(lp)->itemNew.hItem);
             if (hdr->hwndFrom == lists_[kOverview] && hdr->code == LVN_ITEMACTIVATE)
                 openOverviewRow(reinterpret_cast<const NMITEMACTIVATE*>(lp)->iItem);
-            if ((hdr->hwndFrom == sections_ || hdr->hwndFrom == lists_[kDevices] || hdr->hwndFrom == lists_[kOverview]) &&
+            if (hdr->code == LVN_ITEMACTIVATE)
+                if (const guide::SheetRow* r = sheetRow(hdr->hwndFrom, reinterpret_cast<const NMITEMACTIVATE*>(lp)->iItem); r && r->target)
+                    showTab(tabForTarget(*r->target));
+            if ((hdr->hwndFrom == sections_ || hdr->hwndFrom == lists_[kDevices] || hdr->hwndFrom == lists_[kOverview] || sheetFor(hdr->hwndFrom)) &&
                 hdr->code == NM_CUSTOMDRAW)
                 return onCustomDrawSections(reinterpret_cast<NMLVCUSTOMDRAW*>(lp));
             if (hdr->code == LVN_ITEMCHANGED) {
@@ -252,6 +256,10 @@ void MainWindow::createChildren() {
     lists_[kOverview] = createReportList(hwnd_, kIdListBase + static_cast<int>(kOverview),
                                          {{L"Item", 190}, {L"Value", 520}, {L"Status", 170}}, dpi_);
     ListView_SetExtendedListViewStyleEx(lists_[kOverview], LVS_EX_GRIDLINES, 0);
+    // Health summary: the verdict and the top issues in everyday words, laid out like the Overview.
+    lists_[kHealth] = createReportList(hwnd_, kIdListBase + static_cast<int>(kHealth),
+                                       {{L"What", 300}, {L"In plain words", 520}, {L"Status", 120}}, dpi_);
+    ListView_SetExtendedListViewStyleEx(lists_[kHealth], LVS_EX_GRIDLINES, 0);
     lists_[kSummary] = createReportList(hwnd_, kIdListBase + static_cast<int>(kSummary),
                                         {{L"Category", 130}, {L"Overview", 250}}, dpi_);
     sections_ = createReportList(hwnd_, kIdSections, {{L"Item", 400}, {L"Category", 100}}, dpi_);
@@ -318,7 +326,8 @@ void MainWindow::createChildren() {
     if (elevated_) EnableMenuItem(GetMenu(hwnd_), IDM_TOOLS_ELEVATE, MF_BYCOMMAND | MF_GRAYED);
     populateSummary(nullptr);
     populateOverview(nullptr);
-    showTab(kOverview);
+    populateGuide(nullptr);
+    showTab(kHealth);
 }
 
 void MainWindow::updateFonts() {
@@ -333,7 +342,7 @@ void MainWindow::updateFonts() {
 
 void MainWindow::updateIcons() {
     HIMAGELIST fresh = createStatusImageList(dpi_);
-    for (int t : {kOverview, kSummary, kFindings, kDevices, kStability, kLog}) ListView_SetImageList(lists_[t], fresh, LVSIL_SMALL);
+    for (int t : {kHealth, kOverview, kSummary, kFindings, kDevices, kStability, kLog}) ListView_SetImageList(lists_[t], fresh, LVSIL_SMALL);
     ListView_SetImageList(sections_, fresh, LVSIL_SMALL);
     if (icons_) ImageList_Destroy(icons_);
     icons_ = fresh;
@@ -623,11 +632,13 @@ void MainWindow::showTab(int tab) {
     currentTab_ = tab;
     const bool leavingHintTab = (tab != kStability && IsWindowVisible(lists_[kStability])) ||
                                 (tab != kDevices && IsWindowVisible(lists_[kDevices])) ||
-                                (tab != kOverview && IsWindowVisible(lists_[kOverview]));
+                                (tab != kOverview && IsWindowVisible(lists_[kOverview])) ||
+                                (tab != kHealth && IsWindowVisible(lists_[kHealth]));
     for (int i = 0; i < kTabCount; ++i) ShowWindow(lists_[i], i == tab ? SW_SHOW : SW_HIDE);
     ShowWindow(sections_, tab == kSummary ? SW_SHOW : SW_HIDE);
     ShowWindow(details_, tabHasDetails(tab) ? SW_SHOW : SW_HIDE);
     if (tab == kOverview) showDetails(kOverviewHint);
+    else if (const guide::Sheet* sheet = sheetFor(lists_[tab])) showDetails(sheet->hint);
     else if (tab == kStability) showDetails(stabilityDetailsHint());
     else if (tab == kDevices) showDetails(report_ ? describeDevicesRow(*report_, -1) : std::wstring(devicesDetailsHint()));
     else if (leavingHintTab) showDetails(kDetailsHint);
@@ -690,6 +701,7 @@ void MainWindow::startDiagnosis() {
     stopViewingSaved();
     populateSummary(nullptr);  // Back to "Not checked" and an empty header strip.
     populateOverview(nullptr);
+    populateGuide(nullptr);
     SendMessageW(progress_, PBM_SETPOS, 0, 0);
     setRunning(true);
     setStatus(L"Starting diagnosis...");
@@ -800,7 +812,7 @@ void MainWindow::viewSavedReport(const std::wstring& path) {
     for (HWND list : lists_) ListView_DeleteAllItems(list);
     SendMessageW(progress_, PBM_SETPOS, 0, 0);
     populate(*report_);
-    showTab(kOverview);
+    showTab(kHealth);
     updateSaveMenu();
     std::wstring title = PCHC_PRODUCT_WNAME L" " PCHC_VERSION_WSTRING;
     if (elevated_) title += L" (Administrator)";
@@ -867,7 +879,7 @@ void MainWindow::onFinished() {
     SendMessageW(progress_, PBM_SETPOS, kProgressRange, 0);
     if (report_) {
         populate(*report_);
-        showTab(kOverview);  // The finished check-up opens on its overview.
+        showTab(kHealth);  // The finished check-up opens on its health summary.
     }
 
     std::size_t ran = 0;
@@ -961,6 +973,48 @@ void MainWindow::populateOverview(const Report* report) {
     }
 }
 
+void MainWindow::populateGuide(const Report* report) {
+    const Report empty;
+    const Report& r = report ? *report : empty;
+    healthSheet_ = guide::healthSheet(r, guide::buildHealthSummary(r, {!viewingSaved_.empty(), viewingSaved_, true}));
+    fillSheet(kHealth);
+}
+
+// A guide sheet in its list: bold section headers, then one row per line; lParam as on the Overview.
+void MainWindow::fillSheet(int tab) {
+    const guide::Sheet* sheet = sheetFor(lists_[tab]);
+    if (!sheet) return;
+    HWND list = lists_[tab];
+    SendMessageW(list, WM_SETREDRAW, FALSE, 0);
+    ListView_DeleteAllItems(list);
+    for (std::size_t s = 0; s < sheet->sections.size(); ++s) {
+        const guide::SheetSection& section = sheet->sections[s];
+        addRow(list, {section.title, L"", L""}, I_IMAGENONE, kSectionHeaderBase - static_cast<LPARAM>(s));
+        for (std::size_t i = 0; i < section.rows.size(); ++i) {
+            const guide::SheetRow& row = section.rows[i];
+            addRow(list, {row.what, row.text, row.status}, row.icon ? statusIcon(*row.icon) : I_IMAGENONE, overviewParam(s, i));
+        }
+    }
+    SendMessageW(list, WM_SETREDRAW, TRUE, 0);
+}
+
+const guide::Sheet* MainWindow::sheetFor(HWND list) const {
+    if (list && list == lists_[kHealth]) return &healthSheet_;
+    return nullptr;
+}
+
+const guide::SheetRow* MainWindow::sheetRow(HWND list, int item) const {
+    const guide::Sheet* sheet = sheetFor(list);
+    if (!sheet || item < 0) return nullptr;
+    LVITEMW row{};
+    row.mask = LVIF_PARAM;
+    row.iItem = item;
+    if (!ListView_GetItem(list, &row) || row.lParam < 0) return nullptr;
+    const auto section = static_cast<std::size_t>(row.lParam >> 16), index = static_cast<std::size_t>(row.lParam & 0xFFFF);
+    if (section >= sheet->sections.size() || index >= sheet->sections[section].rows.size()) return nullptr;
+    return &sheet->sections[section].rows[index];
+}
+
 void MainWindow::openOverviewRow(int item) {
     if (item < 0 || !report_) return;
     LVITEMW row{};
@@ -1050,6 +1104,15 @@ void MainWindow::onSelectionChanged(HWND list, int item) {
     row.iItem = item;
     if (!ListView_GetItem(list, &row)) return;
 
+    if (const guide::Sheet* sheet = sheetFor(list)) {
+        if (isSectionHeader(row.lParam)) {
+            const auto section = static_cast<std::size_t>(kSectionHeaderBase - row.lParam);
+            if (section < sheet->sections.size()) showDetails(sheet->sections[section].title + L"\r\n\r\n" + sheet->sections[section].meaning);
+        } else if (const guide::SheetRow* r = sheetRow(list, item)) {
+            showDetails(r->details.empty() ? r->what + L"\r\n" + r->text : r->details);
+        }
+        return;
+    }
     if (list == lists_[kOverview]) {
         if (!report_) return;
         if (isSectionHeader(row.lParam)) {
@@ -1098,7 +1161,7 @@ void MainWindow::onSelectionChanged(HWND list, int item) {
 }
 
 bool MainWindow::tabHasDetails(int tab) {
-    return tab == kOverview || tab == kSummary || tab == kFindings || tab == kDevices || tab == kStability;
+    return tab == kHealth || tab == kOverview || tab == kSummary || tab == kFindings || tab == kDevices || tab == kStability;
 }
 
 // The overview's "system/..." components live on the System tab, the processor collector's
@@ -1136,6 +1199,7 @@ MainWindow::Tab MainWindow::tabFor(const Component& c) {
 void MainWindow::populate(const Report& report) {
     populateSummary(&report);
     populateOverview(&report);
+    populateGuide(&report);
 
     for (std::size_t i = 0; i < report.findings.size(); ++i) {
         const Finding& f = report.findings[i];
