@@ -64,7 +64,7 @@ Run keys, Startup folders and controller list are readable.
 
 ## Bottlenecks summary
 
-The Summary tab has a **Bottlenecks** section: every confirmed or possible finding tagged
+The By category page has a **Bottlenecks** section: every confirmed or possible finding tagged
 *bottleneck*, or *misconfiguration* without *security*, confirmed first and report order
 otherwise. It restates findings; it does not score or weight them. Selecting one shows the
 plain-language explanation and the recommendation in the details pane. Security settings

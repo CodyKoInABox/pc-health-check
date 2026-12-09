@@ -81,7 +81,7 @@ constexpr const wchar_t kDetailsHint[] =
 // Navigation groups, in display order. Every page belongs to exactly one group; the order of
 // the pages inside a group follows the Tab enum, and Overview is always first.
 enum class NavGroup : int { Overview, Computer, Health, kCount };
-const wchar_t* const kNavGroupTitles[] = {L"Overview", L"This computer", L"Health and security"};
+const wchar_t* const kNavGroupTitles[] = {L"Results", L"This computer", L"Health and security"};
 const NavGroup kNavGroupOf[] = {
     NavGroup::Overview,  // Health summary
     NavGroup::Overview,  // Overview
@@ -104,8 +104,8 @@ const NavGroup kNavGroupOf[] = {
     NavGroup::Overview,  // Log
 };
 
-const wchar_t* const kTabTitles[] = {L"Health summary", L"Overview", L"Summary", L"System",  L"Findings", L"Processor", L"Memory",    L"Hardware", L"Storage",
-                                     L"GPU",     L"Power",   L"Devices",  L"Network", L"Uptime && lifetime", L"Stability", L"Windows && Security", L"Configuration", L"Services", L"Log"};
+const wchar_t* const kTabTitles[] = {L"Health summary", L"Overview", L"By category", L"System",  L"All findings", L"Processor", L"Memory",    L"Hardware", L"Storage",
+                                     L"GPU",     L"Power",   L"Devices",  L"Network", L"Uptime && lifetime", L"Stability", L"Windows && Security", L"Configuration", L"Services", L"Scan log"};
 
 HWND createChild(HWND parent, DWORD exStyle, const wchar_t* cls, const wchar_t* text, DWORD style, int id) {
     return CreateWindowExW(exStyle, cls, text, WS_CHILD | WS_VISIBLE | style, 0, 0, 0, 0, parent,
