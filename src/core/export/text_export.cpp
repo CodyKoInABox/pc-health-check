@@ -1,5 +1,6 @@
 // Plain-text exporter: for clipboards, forum posts and bug reports. Fixed layout, no wrapping
 // (pasting into a proportional font must not depend on column alignment).
+#include <algorithm>
 #include <string_view>
 #include <utility>
 #include <variant>
@@ -8,6 +9,10 @@
 #include "core/export/encoding.h"
 #include "core/export/report_export.h"
 #include "core/export/timefmt.h"
+#include "core/guide/health_summary.h"
+#include "core/guide/plain_text.h"
+#include "core/guide/recommendations.h"
+#include "core/guide/sheet.h"
 #include "core/summary.h"
 
 namespace pchc::exporting {
@@ -113,6 +118,53 @@ void overview(Out& o, const Report& r) {
     }
 }
 
+// The app's Health summary page in plain lines.
+void health(Out& o, const guide::HealthSummary& s) {
+    heading(o, "Health summary");
+    block(o, "  Verdict : ", "            ", s.sentence);
+    block(o, "  Checked : ", "            ", s.context);
+    o << "\n  Top issues\n";
+    for (const guide::Issue& is : s.issues) {
+        std::wstring head = L"[" + std::wstring(guide::statusWord(is.status)) + L"] " + is.headline;
+        if (!is.subjects.empty()) head += L" (" + guide::shortList(is.subjects, is.subjects.size()) + L")";
+        block(o, "    * ", "      ", head);
+        block(o, "      ", "      ", is.why);
+    }
+    if (s.moreIssues > 0) o << "    And " << s.moreIssues << " more, listed under the problems below.\n";
+    if (s.issues.empty()) o << "    No problems found.\n";
+    if (!s.healthy.empty()) {
+        o << "\n  What's healthy\n";
+        for (const guide::HealthyPart& p : s.healthy) block(o, "    * ", "      ", p.item + L": " + p.value);
+    }
+    if (!s.unchecked.empty()) {
+        o << "\n  Couldn't check\n";
+        for (const guide::Unchecked& u : s.unchecked) {
+            block(o, "    * ", "      ", u.what);
+            block(o, "      How: ", "           ", u.how);
+        }
+    }
+}
+
+// The app's What you can do page: numbered tips with why, steps, gain and difficulty.
+void tips(Out& o, const std::vector<guide::Tip>& list) {
+    heading(o, "What you can do (" + std::to_string(list.size()) + ")");
+    o << "  Suggestions only: PC Health Check never changes anything on the PC.\n";
+    if (list.empty()) o << "  No finding in this check-up calls for a tip.\n";
+    for (std::size_t i = 0; i < list.size(); ++i) {
+        const guide::Tip& t = list[i];
+        o << "\n";
+        block(o, "  " + std::to_string(i + 1) + ". ", "     ", t.title + L" [" + std::wstring(guide::difficultyWord(t.difficulty)) + L"]");
+        block(o, "     Why: ", "          ", t.lead);
+        const std::size_t n = std::min(t.evidence.size(), guide::kMaxTipEvidence);
+        for (std::size_t e = 0; e < n; ++e) block(o, "          - ", "            ", t.evidence[e]);
+        if (t.evidence.size() > n) o << "          - and " << (t.evidence.size() - n) << " more\n";
+        o << "     Steps:\n";
+        for (std::size_t k = 0; k < t.steps.size(); ++k)
+            block(o, "       " + std::to_string(k + 1) + ") ", "          ", t.steps[k]);
+        block(o, "     Gain: ", "           ", t.benefit);
+    }
+}
+
 }  // namespace
 
 std::string toText(const Report& r) {
@@ -129,6 +181,11 @@ std::string toText(const Report& r) {
     o << "\nRESULT: " << verdict.headline << "\n";
     if (!verdict.note.empty()) o << "        " << verdict.note << "\n";
 
+    if (const guide::HealthSummary h = guide::buildHealthSummary(r, guide::RunContext{false, {}, false});
+        h.verdict != guide::Verdict::NotChecked) {
+        health(o, h);
+        tips(o, guide::recommendations(r));
+    }
     overview(o, r);
 
     const auto summary = summarize(r.findings);

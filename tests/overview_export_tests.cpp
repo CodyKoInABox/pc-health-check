@@ -80,3 +80,17 @@ TEST_CASE("guide export: no Health summary or tips for a report without findings
     CHECK(!has(html, "id=\"tips\""));
     CHECK(!has(exporting::toText(Report{}), "HEALTH SUMMARY"));
 }
+
+TEST_CASE("guide export: text has the Health summary and numbered tips before At a glance") {
+    const std::string text = exporting::toText(realReport());
+    const auto health = text.find("\nHealth summary\n--------------\n");
+    const auto tips = text.find("\nWhat you can do (");
+    CHECK(health != std::string::npos);
+    CHECK(health < tips);
+    CHECK(tips < text.find("\nAt a glance\n"));
+    CHECK(has(text, "  Verdict : Needs attention: 1 problem"));
+    CHECK(has(text, "    * [Problem] The PC switched off without shutting down properly"));
+    CHECK(has(text, "  Suggestions only: PC Health Check never changes anything on the PC.\n"));
+    CHECK(has(text, "  1. Find out why the PC switches off by itself [Moderate]\n"));
+    CHECK(has(text, "     Steps:\n       1) "));
+}

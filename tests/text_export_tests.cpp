@@ -30,8 +30,9 @@ TEST_CASE("text: sample report separates confirmed, possible and unavailable") {
     const auto unavailable = indexOf(t, "Could not verify (1)");
     const auto ok = indexOf(t, "OK and informational (1)");
     CHECK(confirmed != std::string::npos && confirmed < possible && possible < unavailable && unavailable < ok);
-    CHECK(indexOf(t, "Reallocated sectors: 24") > confirmed && indexOf(t, "Reallocated sectors: 24") < possible);
-    CHECK(indexOf(t, "CPU temperature could not be read") > unavailable);
+    // The Health summary and the tips above quote findings too; look inside each section.
+    CHECK(t.find("Reallocated sectors: 24", confirmed) < possible);
+    CHECK(t.find("CPU temperature could not be read", unavailable) < ok);
     CHECK(contains(t, "RESULT: 1 confirmed problem found. 1 possible problem also needs a look."));
 }
 
