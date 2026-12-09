@@ -663,6 +663,9 @@ void MainWindow::onCommand(int id) {
         case IDM_VIEW_FOCUS_NAV: toggleNavFocus(); break;
         case IDM_FILE_EXIT: PostMessageW(hwnd_, WM_CLOSE, 0, 0); break;
         case IDM_HELP_ABOUT: showAbout(); break;
+        case IDM_HELP_STATUS_WORDS:
+            MessageBoxW(hwnd_, guide::statusLegend().c_str(), L"What the status words mean", MB_OK | MB_ICONINFORMATION);
+            break;
         case IDM_FILE_SAVE:
             if (report_ && !running_) saveReport(hwnd_, *report_);
             break;

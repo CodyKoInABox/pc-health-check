@@ -75,6 +75,8 @@ BEGIN
     END
     POPUP "&Help"
     BEGIN
+        MENUITEM "What Do the &Status Words Mean?", IDM_HELP_STATUS_WORDS
+        MENUITEM SEPARATOR
         MENUITEM "&About PC Health Check...", IDM_HELP_ABOUT
     END
 END
