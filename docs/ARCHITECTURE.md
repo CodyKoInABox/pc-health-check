@@ -59,7 +59,9 @@ src/
     runner.*         runs collectors, merges outputs, weighted progress, cancel
     rules/           facts -> findings (pure functions, unit tested; see docs/RULES.md)
     events/          event XML, classification, incidents, dump headers (docs/STABILITY.md)
-    summary.*        findings -> Summary tab sections, category headlines, details text
+    summary.*        findings -> By category page sections, category headlines, details text
+    dashboard/       Overview page rows: specs with a status per part (docs/OVERVIEW.md)
+    guide/           plain-language wording, Health summary verdict and page (docs/HEALTH.md)
     export/          JSON (schema-versioned), HTML (self-contained), text
     compare/         read a saved JSON report, diff two reports, export the diff (docs/COMPARE.md)
     result.h         Result<T>: a value or the reason it is unavailable
@@ -192,19 +194,21 @@ web-style flat design or flashy gradients.
   the left and the selected page on the right (dense report-style list views), a bottom bar
   with **Start Diagnosis**, Cancel and a progress bar, and a status bar (current step ·
   User/Administrator · version).
-- **Navigation**: a tree in the Explorer style of Windows 7 (Overview: Summary, Findings,
-  Log; This computer: System, Processor, Memory, Hardware, Storage, GPU, Power, Devices;
-  Health and security: Stability, Windows & Security, Configuration). With 14 pages a tab
+- **Navigation**: a tree in the Explorer style of Windows 7 (Results: Health summary, Overview,
+  By category, All findings, Scan log; This computer: System, Processor, Memory, Hardware, Storage, GPU, Power, Devices;
+  Health and security: Stability, Windows & Security, Configuration, Services). With many pages a tab
   strip overflows into scroll arrows at the default width; a tree scales to more pages, lists
   them all at once and gets arrow keys, Home/End and type-ahead from the control. Keyboard:
   **Ctrl+Tab / Ctrl+Shift+Tab** (or Ctrl+PgDn / Ctrl+PgUp) step through the pages in tree
   order, **F6** switches between the tree and the page, **Tab / Shift+Tab** move between the
   panes and buttons. A new page needs an entry in `kTabTitles` and in `kNavGroupOf`
   (`ui/main_window.cpp`); a `static_assert` fails the build if one is missing.
-- **Summary tab**: left, a category overview (one row per category, counts only) that
+- **Health summary**: the verdict in words, top issues, what is healthy and what could not
+  be checked, in everyday language; see `docs/HEALTH.md`.
+- **By category** (the former Summary tab): left, a category overview (one row per category, counts only) that
   filters the list on the right; right, the findings regrouped as Problems, Needs attention,
   Wear, Recommended actions, Could not verify and Working fine; below, the selected
-  item's explanation, recommended action and evidence (shared with the Findings tab).
+  item's explanation, recommended action and evidence (shared with the All findings page).
   Selecting a section header explains which findings it holds. Every section is a plain
   regrouping of findings (`core/summary`); see `docs/RULES.md`.
 - **Header strip**: one headline with the overall state ("3 possible problems found",

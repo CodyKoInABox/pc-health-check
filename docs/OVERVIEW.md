@@ -1,6 +1,6 @@
 # Overview page
 
-The **Overview** page is the first page after a check-up: one CPU-Z-style line per main part,
+The **Overview** page sits right below the Health summary (`docs/HEALTH.md`): one CPU-Z-style line per main part,
 with a status for each, followed by the uptime and lifetime figures. It is built by
 `src/core/dashboard/dashboard.*` from the finished report only. It reads facts other collectors
 recorded and findings the rules produced, so it probes nothing and adds no data. The HTML and
