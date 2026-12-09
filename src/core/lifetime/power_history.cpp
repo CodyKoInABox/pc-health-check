@@ -81,6 +81,21 @@ std::optional<PowerMarker> classifyPowerEvent(const events::EventRecord& r) {
     return std::nullopt;
 }
 
+std::optional<PowerMarker> sleepStartFromWake(const events::EventRecord& r) {
+    if (!equalsNoCase(r.provider, kTroubleshooter) || r.eventId != 1) return std::nullopt;
+    const std::wstring* text = r.get(L"SleepTime");
+    if (!text) return std::nullopt;
+    const auto slept = events::parseIsoUtc(trim(*text));
+    // The sleep began before the wake was logged, and not absurdly long before it.
+    if (!slept || *slept >= r.timeUnixMs || r.timeUnixMs - *slept > 366LL * 24 * 3'600'000) return std::nullopt;
+    return PowerMarker{*slept, MarkerKind::Stop, StartHint::None};
+}
+
+void appendPowerMarkers(const events::EventRecord& r, std::vector<PowerMarker>& out) {
+    if (const auto m = classifyPowerEvent(r)) out.push_back(*m);
+    if (const auto slept = sleepStartFromWake(r)) out.push_back(*slept);
+}
+
 PowerHistory buildPowerHistory(std::vector<PowerMarker> markers, std::int64_t windowStartUnixMs, std::int64_t nowUnixMs,
                                bool capped) {
     PowerHistory h;

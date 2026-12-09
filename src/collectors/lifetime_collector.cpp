@@ -39,7 +39,7 @@ Result<lifetime::PowerHistory> readPowerHistory(const CollectContext& ctx, std::
         if (read->capped && !read->records.empty()) windowStart = std::max(windowStart, read->records.back().timeUnixMs);
         capped = capped || read->capped;
         for (const events::EventRecord& r : read->records)
-            if (auto m = lifetime::classifyPowerEvent(r)) markers.push_back(*m);
+            lifetime::appendPowerMarkers(r, markers);
     }
     return lifetime::buildPowerHistory(std::move(markers), windowStart, now, capped);
 }

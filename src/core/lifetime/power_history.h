@@ -42,6 +42,15 @@ std::vector<events::EventQuery> powerHistoryQueries();
 // Maps one System log record to a marker; nullopt for anything else.
 std::optional<PowerMarker> classifyPowerEvent(const events::EventRecord& r);
 
+// Power-Troubleshooter 1 (logged at every wake) also records when the PC went to sleep
+// (SleepTime). Kernel-Power 42 is the other record of that moment but is not always present, and a
+// resume with no recorded sleep leaves the session before it with an unknown end. Returns a Stop
+// marker at SleepTime, or nullopt for any other event or an unreadable / implausible time.
+std::optional<PowerMarker> sleepStartFromWake(const events::EventRecord& r);
+
+// Every marker one record gives: its own (classifyPowerEvent) and, for a wake event, the sleep's start.
+void appendPowerMarkers(const events::EventRecord& r, std::vector<PowerMarker>& out);
+
 enum class StartKind : std::uint8_t { ColdBoot, FastStartup, Resume };
 
 struct AwakeSession {
