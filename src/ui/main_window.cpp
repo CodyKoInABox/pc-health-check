@@ -984,6 +984,11 @@ MainWindow::Tab MainWindow::tabForTarget(dashboard::Target t) {
         case dashboard::Target::OsSecurity: return kOsSecurity;
         case dashboard::Target::Configuration: return kConfig;
         case dashboard::Target::Lifetime: return kLifetime;
+        case dashboard::Target::Power: return kPower;
+        case dashboard::Target::Devices: return kDevices;
+        case dashboard::Target::Services: return kServices;
+        case dashboard::Target::Findings: return kFindings;
+        case dashboard::Target::Log: return kLog;
     }
     return kSummary;
 }
