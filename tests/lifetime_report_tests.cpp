@@ -117,6 +117,27 @@ TEST_CASE("lifetime: GPU on-time is an estimate clipped to the log, software ada
     CHECK(std::get<std::wstring>(prop(lg, L"lifetime.estimate_note")->value).starts_with(L"Covers the whole time"));
 }
 
+TEST_CASE("lifetime: a virtual display on the ROOT bus is not a graphics card") {
+    // From a real report: a VR headset's driver adds "Meta Virtual Monitor" (ROOT\\DISPLAY) next to the RTX card (PCI).
+    auto in = realLike();
+    in.gpus = std::vector<DeviceDates>{
+        {L"Meta Virtual Monitor", at(2025, 6, 8), at(2026, 12, 4), L"ROOT"},
+        {L"NVIDIA GeForce RTX 4060 Ti", at(2023, 7, 14), at(2026, 12, 4), L"PCI"},
+    };
+    const auto out = buildLifetime(in);
+    std::size_t gpus = 0;
+    for (const Component& c : out.components)
+        if (c.id.starts_with(kGpuIdPrefix)) ++gpus;
+    CHECK(gpus == 1);
+    CHECK(find(out, L"lifetime/gpu/0") && find(out, L"lifetime/gpu/0")->name == L"NVIDIA GeForce RTX 4060 Ti");
+
+    // With no PCI adapter at all (a virtual machine, an unknown bus) nothing is hidden by the bus.
+    in.gpus = std::vector<DeviceDates>{{L"Some Display Driver", at(2025, 6, 8), at(2026, 12, 4), L"ROOT"}};
+    CHECK(find(buildLifetime(in), L"lifetime/gpu/0"));
+    in.gpus = std::vector<DeviceDates>{{L"Old Card", at(2025, 6, 8), at(2026, 12, 4)}};
+    CHECK(find(buildLifetime(in), L"lifetime/gpu/0"));
+}
+
 TEST_CASE("lifetime: unreadable sources become unavailable with the reason, never zero") {
     LifetimeInputs in;
     in.nowUnixMs = at(2026, 12, 8);

@@ -438,7 +438,7 @@ void gpuLifetimeRows(const Report& r, Section& s) {
         const auto from = text(g, L"lifetime.estimate_from");
         const auto installed = text(g, L"lifetime.device_first_installed");
         if (est) {
-            row.value = joinParts({L"about " + groupThousands(static_cast<std::int64_t>(std::llround(*est))) + L" h on" + (from ? L" since " + *from : L""),
+            row.value = joinParts({L"at least " + groupThousands(static_cast<std::int64_t>(std::llround(*est))) + L" h on" + (from ? L" since " + *from : L""),
                                    installed ? L"installed " + *installed : L""});
         } else {
             row.value = joinParts({unavailableReason(g, L"lifetime.gpu_on_hours_estimate").value_or(L"No estimate"),

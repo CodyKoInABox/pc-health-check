@@ -118,7 +118,9 @@ the card is powered whenever Windows is awake. Its source starts with `Estimate:
 (then the real total is higher). Without an install date or a readable log it is unavailable
 with the reason, never zero.
 
-Software display devices (Microsoft Basic Display, Remote Display, Hyper-V Video) are skipped.
+Software display devices (Microsoft Basic Display, Remote Display, Hyper-V Video) are skipped. So are
+displays added by a driver rather than a card: when a PCI adapter is present, devices on the ROOT or
+software bus (a VR headset's "Meta Virtual Monitor", virtual monitors) get no GPU estimate.
 
 ## Monitor
 
