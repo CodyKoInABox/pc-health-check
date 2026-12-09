@@ -56,3 +56,27 @@ TEST_CASE("overview export: an empty report has no At a glance section, and valu
     CHECK(has(html, "&lt;script&gt;Windows"));
     CHECK(!has(html, "<script>Windows"));
 }
+
+TEST_CASE("guide export: HTML has the Health summary and What you can do before At a glance") {
+    const std::string html = exporting::toHtml(realReport());
+    CHECK(has(html, "<h2 id=\"health\">Health summary</h2>"));
+    CHECK(has(html, "<a href=\"#health\">Health summary</a><a href=\"#tips\">What you can do</a>"));
+    CHECK(html.find("id=\"health\"") < html.find("id=\"tips\""));
+    CHECK(html.find("id=\"tips\"") < html.find("id=\"overview\""));
+    CHECK(has(html, "<b>Needs attention</b>"));
+    CHECK(has(html, "<caption>Top issues</caption>"));
+    CHECK(has(html, "<caption>What&#39;s healthy</caption>") || has(html, "<caption>What's healthy</caption>"));
+    CHECK(has(html, "Suggestions only: PC Health Check never changes anything"));
+    CHECK(has(html, "Find out why the PC switches off by itself"));
+    CHECK(has(html, "<ol class=\"steps\"><li>"));
+    CHECK(has(html, "Advanced (some risk)"));
+    // Exports do not claim live or saved: the file itself is the record.
+    CHECK(!has(html, "live results"));
+}
+
+TEST_CASE("guide export: no Health summary or tips for a report without findings") {
+    const std::string html = exporting::toHtml(Report{});
+    CHECK(!has(html, "id=\"health\""));
+    CHECK(!has(html, "id=\"tips\""));
+    CHECK(!has(exporting::toText(Report{}), "HEALTH SUMMARY"));
+}

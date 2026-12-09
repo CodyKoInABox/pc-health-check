@@ -69,8 +69,9 @@ TEST_CASE("html: confirmed, possible and unavailable sections stay separate and 
     const auto u = indexOf(h, "id=\"unavailable\"");
     const auto o = indexOf(h, "id=\"ok\"");
     CHECK(c != std::string::npos && c < p && p < u && u < o);
-    CHECK(indexOf(h, "Reallocated sectors: 24") > c && indexOf(h, "Reallocated sectors: 24") < p);
-    CHECK(indexOf(h, "CPU temperature could not be read") > u && indexOf(h, "CPU temperature could not be read") < o);
+    // The Health summary and the tips above quote findings too; look inside each section.
+    CHECK(h.find("Reallocated sectors: 24", c) < p);
+    CHECK(h.find("CPU temperature could not be read", u) < o);
     CHECK(contains(h, "Confirmed problems <span class=\"n\">(1)</span>"));
     CHECK(contains(h, "Could not verify <span class=\"n\">(1)</span>"));  // Same term as the Summary tab.
     CHECK(contains(h, "<a href=\"#unavailable\">Could not verify</a>"));
