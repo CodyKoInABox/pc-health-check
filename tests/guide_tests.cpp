@@ -5,6 +5,7 @@
 #include "core/compare/report_reader.h"
 #include "core/guide/health_summary.h"
 #include "core/guide/plain_text.h"
+#include "core/guide/sheet.h"
 #include "core/rules/rules.h"
 #include "test_support.h"
 
@@ -151,4 +152,27 @@ TEST_CASE("guide: status words and the legend") {
     CHECK(statusWord(Status::Unavailable) == L"Couldn't check");
     const std::wstring legend = statusLegend();
     CHECK(legend.find(L"Possible problem: ") != std::wstring::npos && legend.find(L"Note: ") != std::wstring::npos);
+}
+
+TEST_CASE("guide: the Health summary sheet for the real PC") {
+    const Report r = secondReport();
+    const Sheet s = healthSheet(r, buildHealthSummary(r, RunContext{true, L"report.json", true}));
+    CHECK(s.sections.size() == 5);
+    CHECK(s.sections[0].rows[0].what == L"Needs attention" && s.sections[0].rows[0].icon == Status::Confirmed);
+    CHECK(s.sections[0].rows[1].text.ends_with(L"saved report report.json"));
+    CHECK(s.sections[1].title == L"Top issues");
+    const SheetRow& first = s.sections[1].rows[0];
+    CHECK(first.what == L"The PC switched off without shutting down properly" && first.status == L"Problem");
+    CHECK(first.text.starts_with(L"Event log \u2014 Sudden power-offs"));
+    CHECK(first.target == dashboard::Target::Stability);
+    CHECK(s.sections[3].title == L"Couldn't check" && s.sections[3].rows[0].text.starts_with(L"Run as administrator"));
+    CHECK(s.sections[4].rows.size() == 5 && s.sections[4].rows[0].what == L"Problem");
+}
+
+TEST_CASE("guide: sheets before a check and short lists") {
+    const Sheet s = healthSheet(Report{}, buildHealthSummary(Report{}));
+    CHECK(s.sections.size() == 1 && s.sections[0].rows.size() == 1 && s.sections[0].rows[0].what == L"Not checked yet");
+    CHECK(shortList({L"A", L"B"}) == L"A, B");
+    CHECK(shortList({L"A", L"B", L"C", L"D"}) == L"A, B and 2 more");
+    CHECK(shortList({}) == L"");
 }
