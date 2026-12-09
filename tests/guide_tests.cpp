@@ -167,6 +167,9 @@ TEST_CASE("guide: the Health summary sheet for the real PC") {
     CHECK(s.sections.size() == 5);
     CHECK(s.sections[0].rows[0].what == L"Needs attention" && s.sections[0].rows[0].icon == Status::Confirmed);
     CHECK(s.sections[0].rows[1].text.ends_with(L"saved report report.json"));
+    // The details pane opens with the full verdict and run context, which the list columns cut off.
+    CHECK(s.hint.starts_with(L"Needs attention: 1 problem and 8 things worth checking. 6 things couldn't be checked.\r\n"));
+    CHECK(s.hint.find(L"saved report report.json") != std::wstring::npos);
     CHECK(s.sections[1].title == L"Top issues");
     const SheetRow& first = s.sections[1].rows[0];
     CHECK(first.what == L"The PC switched off without shutting down properly" && first.status == L"Problem");
