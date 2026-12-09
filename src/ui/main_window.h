@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "core/dashboard/dashboard.h"
+#include "core/guide/recommendations.h"
 #include "core/guide/sheet.h"
 #include "core/model.h"
 #include "core/runner.h"
@@ -32,7 +33,7 @@ public:
     HWND hwnd() const { return hwnd_; }
 
 private:
-    enum Tab : int { kHealth, kOverview, kSummary, kSystem, kFindings, kProcessor, kMemory, kHardware, kStorage, kGpu, kPower, kDevices, kNetwork, kLifetime, kStability, kOsSecurity, kConfig, kServices, kLog, kTabCount };
+    enum Tab : int { kHealth, kTips, kOverview, kSummary, kSystem, kFindings, kProcessor, kMemory, kHardware, kStorage, kGpu, kPower, kDevices, kNetwork, kLifetime, kStability, kOsSecurity, kConfig, kServices, kLog, kTabCount };
 
     // The component tab that lists a component's properties.
     static Tab tabFor(const Component& c);
@@ -79,7 +80,7 @@ private:
     void populateSummary(const Report* report);
     void populateOverview(const Report* report);
     void openOverviewRow(int item);  // Enter / double-click: the row's detail page.
-    void populateGuide(const Report* report);  // Health summary page.
+    void populateGuide(const Report* report);  // Health summary and What you can do pages.
     void fillSheet(int tab);
     const guide::Sheet* sheetFor(HWND list) const;
     const guide::SheetRow* sheetRow(HWND list, int item) const;
@@ -125,6 +126,7 @@ private:
     std::wstring viewingSaved_;       // File name of the saved report on screen; empty: this PC's results.
     dashboard::Dashboard dashboard_;  // Overview page rows of `report_`.
     guide::Sheet healthSheet_;        // Health summary page rows of `report_`.
+    guide::Sheet tipsSheet_;          // What you can do page rows of `report_`.
     // Opt-in active test results of this session (component + run). Kept across check-ups and
     // merged into every report until the program closes.
     std::vector<std::pair<Component, CollectorRun>> activeResults_;
