@@ -258,7 +258,7 @@ void MainWindow::createChildren() {
     ListView_SetExtendedListViewStyleEx(lists_[kOverview], LVS_EX_GRIDLINES, 0);
     // Health summary: the verdict and the top issues in everyday words, laid out like the Overview.
     lists_[kHealth] = createReportList(hwnd_, kIdListBase + static_cast<int>(kHealth),
-                                       {{L"What", 290}, {L"In plain words", 450}, {L"Status", 130}}, dpi_);
+                                       {{L"What", 290}, {L"In plain words", 460}, {L"Status", 120}}, dpi_);
     ListView_SetExtendedListViewStyleEx(lists_[kHealth], LVS_EX_GRIDLINES, 0);
     lists_[kSummary] = createReportList(hwnd_, kIdListBase + static_cast<int>(kSummary),
                                         {{L"Category", 130}, {L"Overview", 250}}, dpi_);
