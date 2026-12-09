@@ -35,7 +35,8 @@ checked." The header strip still counts every finding, so it can show a higher n
   is about and one sentence on why it matters (`guide/plain_text`, one entry per rule; a
   test fails when a rule has none). At most 10 lines, then "And N more" (opens All findings).
 - **What's healthy**: the Overview rows whose status is **Good**: only parts that were
-  actually checked and had nothing wrong.
+  actually checked and had nothing wrong. A part where some checks could not run says so
+  ("· 1 not verified"), and those checks are listed under Couldn't check.
 - **Couldn't check**: every check that could not read its data, with the reason and how to
   get it: run as administrator (Tools > Restart as Administrator) when the check needs it and
   the run was not elevated, a specific step for the CPU temperature, memory diagnostic,

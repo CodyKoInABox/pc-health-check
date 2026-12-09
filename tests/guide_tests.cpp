@@ -137,6 +137,10 @@ TEST_CASE("guide: the real PC's summary reads right") {
     CHECK(std::find(healthy.begin(), healthy.end(), std::wstring(L"Graphics")) != healthy.end());
     CHECK(std::find(healthy.begin(), healthy.end(), std::wstring(L"Memory")) == healthy.end());     // 2 possible problems
     CHECK(std::find(healthy.begin(), healthy.end(), std::wstring(L"Stability")) == healthy.end());  // a problem
+    // A part that is good but partly unverified says so (the USB drive's health data needs administrator).
+    const auto disk2 = std::find_if(h.healthy.begin(), h.healthy.end(), [](const HealthyPart& p) { return p.item == L"Disk 2"; });
+    CHECK(disk2 != h.healthy.end());
+    if (disk2 != h.healthy.end()) CHECK(disk2->value.ends_with(L" \u00B7 1 not verified"));
     CHECK(h.unchecked.size() == 6);
     CHECK(h.unchecked[0].what == L"Disk 2: Drive health (SMART): could not be verified" && h.unchecked[0].needsAdmin);
     bool secureBoot = false;

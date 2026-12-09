@@ -211,7 +211,14 @@ HealthSummary buildHealthSummary(const Report& report, const RunContext& context
     const dashboard::Dashboard d = dashboard::buildDashboard(report);
     if (!d.sections.empty())
         for (const dashboard::Row& row : d.sections.front().rows)
-            if (row.health.status == Status::Ok) h.healthy.push_back({row.item, row.value, row.target});
+            if (row.health.status == Status::Ok) {
+                // "Good (1 not verified)": say that part of it could not be checked.
+                std::wstring value = row.value;
+                const std::wstring& word = row.health.word;
+                if (const auto open = word.find(L'('); open != std::wstring::npos && word.back() == L')')
+                    value += L" \u00B7 " + word.substr(open + 1, word.size() - open - 2);
+                h.healthy.push_back({row.item, std::move(value), row.target});
+            }
 
     h.verdict = verdictFor(h.counts);
     h.sentence = verdictSentence(h.verdict, h.counts);
