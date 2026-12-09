@@ -29,6 +29,9 @@ never as OK. The headline answers only from the findings and the checks that ran
 One self-contained file: inline CSS, no scripts, no images, no external references, and a
 `Content-Security-Policy` that blocks any network access. All strings are escaped; control
 characters HTML cannot represent become U+FFFD. Sections: header and run details, headline,
+"Health summary" (the verdict in words, top issues, what's healthy and what couldn't be checked;
+see `docs/HEALTH.md`), "What you can do" (the manual tips with why, steps, gain and difficulty;
+see `docs/RECOMMENDATIONS.md`; both omitted when the report has no findings),
 "At a glance" (the Overview page: specs with a status per part, uptime and lifetime figures with
 their kind; see `docs/OVERVIEW.md`; omitted when the report has no components), overview by category, confirmed / possible / not verified / OK findings (with explanation,
 suggestion, evidence and tags), component details (one table per component, with the source
@@ -37,6 +40,9 @@ of every value), and the list of checks that ran. It prints cleanly.
 ## Text
 
 Same sections as HTML in a fixed plain layout meant for forum posts and bug reports.
+
+The JSON format is unchanged: the Health summary and the tips are derived from the findings, so a
+reader rebuilds them from a saved report (the app does when it opens one).
 
 ## JSON (schema version 1)
 

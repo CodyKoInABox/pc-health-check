@@ -1,6 +1,7 @@
 // Self-contained HTML exporter: one file, inline CSS, no scripts, no external references.
 // The look follows the 2010s Windows utility style of the app (Segoe UI, light tables with
 // subtle grid lines and row hover, small status badges, restrained colours).
+#include <algorithm>
 #include <string_view>
 #include <variant>
 
@@ -8,6 +9,10 @@
 #include "core/export/encoding.h"
 #include "core/export/report_export.h"
 #include "core/export/timefmt.h"
+#include "core/guide/health_summary.h"
+#include "core/guide/plain_text.h"
+#include "core/guide/recommendations.h"
+#include "core/guide/sheet.h"
 
 namespace pchc::exporting {
 namespace {
@@ -58,6 +63,8 @@ table.meta th{background:#f6f7f8;font-weight:600}
 .na{color:#6a6a6a;font-style:italic}
 .src{color:#666}
 .empty{color:#666;font-style:italic;margin:4px 0}
+ol.steps{margin:4px 0 0;padding-left:22px}
+.notice{margin:4px 0 8px;padding:5px 10px;border:1px solid #a9c6e3;background:#e8f1fa;color:#1e395b}
 .foot{margin-top:22px;padding-top:8px;border-top:1px solid #e0e0e0;color:#777;font-size:11px}
 @media print{html{background:#fff}body{padding:0}.page{border:0;max-width:none;padding:0}.nav{display:none}tbody tr:hover td{background:none}}
 )CSS";
@@ -181,6 +188,65 @@ void overviewSection(Html& h, const Report& r) {
     h.raw("<p class=\"sub\">").text(d.sections.size() > 1 ? d.sections[1].meaning : std::wstring()).raw("</p>\n");
 }
 
+// The app's Health summary page: the verdict in words, top issues, what's healthy, what couldn't be checked.
+void healthSection(Html& h, const guide::HealthSummary& s) {
+    h.raw("<h2 id=\"health\">Health summary</h2>\n");
+    h.raw("<div class=\"verdict s-").raw(toId(guide::verdictStatus(s.verdict))).raw("\"><b>").text(guide::verdictWord(s.verdict));
+    h.raw("</b><div class=\"note\">").text(s.sentence).raw("</div></div>\n");
+    h.raw("<p class=\"sub\">").text(s.context).raw("</p>\n");
+
+    h.raw("<table><caption>Top issues</caption>\n<thead><tr><th>Issue</th><th>About</th><th style=\"width:130px\">Status</th></tr></thead><tbody>\n");
+    for (const guide::Issue& is : s.issues) {
+        h.raw("<tr><td><div class=\"f-title\">").text(is.headline).raw("</div><div class=\"f-sub\">").text(is.why).raw("</div></td><td>");
+        h.text(guide::shortList(is.subjects, is.subjects.size())).raw("</td><td>");
+        h.badge(is.status, guide::statusWord(is.status)).raw("</td></tr>\n");
+    }
+    if (s.moreIssues > 0)
+        h.raw("<tr><td colspan=\"3\">And ").num(s.moreIssues).raw(" more, listed under Problems and Possible problems below.</td></tr>\n");
+    if (s.issues.empty()) h.raw("<tr><td colspan=\"3\" class=\"empty\">No problems found.</td></tr>\n");
+    h.raw("</tbody></table>\n");
+
+    if (!s.healthy.empty()) {
+        h.raw("<table><caption>What's healthy</caption>\n<thead><tr><th style=\"width:150px\">Part</th><th>Checked and good</th></tr></thead><tbody>\n");
+        for (const guide::HealthyPart& p : s.healthy) h.raw("<tr><td>").text(p.item).raw("</td><td>").text(p.value).raw("</td></tr>\n");
+        h.raw("</tbody></table>\n");
+    }
+    if (!s.unchecked.empty()) {
+        h.raw("<table><caption>Couldn't check</caption>\n<thead><tr><th>What</th><th>How to get it</th></tr></thead><tbody>\n");
+        for (const guide::Unchecked& u : s.unchecked) {
+            h.raw("<tr><td>").text(u.what);
+            if (!u.reason.empty()) h.raw("<div class=\"ev\">").text(u.reason).raw("</div>");
+            h.raw("</td><td>").text(u.how).raw("</td></tr>\n");
+        }
+        h.raw("</tbody></table>\n");
+    }
+}
+
+// The app's What you can do page: manual tips with why, steps, benefit and difficulty.
+void tipsSection(Html& h, const std::vector<guide::Tip>& tips) {
+    h.raw("<h2 id=\"tips\">What you can do <span class=\"n\">(").num(tips.size()).raw(")</span></h2>\n");
+    h.raw("<p class=\"notice\">Suggestions only: PC Health Check never changes anything on the PC. Each tip says why it is shown "
+          "and how to do it yourself.</p>\n");
+    if (tips.empty()) {
+        h.raw("<p class=\"empty\">No finding in this check-up calls for a tip.</p>\n");
+        return;
+    }
+    h.raw("<table><thead><tr><th>Tip</th><th style=\"width:150px\">Difficulty</th></tr></thead><tbody>\n");
+    for (const guide::Tip& t : tips) {
+        h.raw("<tr><td><div class=\"f-title\">").text(t.title).raw("</div>");
+        lines(h, "detail", L"Why:", t.lead);
+        const std::size_t n = std::min(t.evidence.size(), guide::kMaxTipEvidence);
+        for (std::size_t i = 0; i < n; ++i) h.raw("<div class=\"ev\">Evidence: ").text(t.evidence[i]).raw("</div>");
+        if (t.evidence.size() > n) h.raw("<div class=\"ev\">and ").num(t.evidence.size() - n).raw(" more</div>");
+        h.raw("<ol class=\"steps\">");
+        for (const std::wstring& step : t.steps) h.raw("<li>").text(step).raw("</li>");
+        h.raw("</ol>");
+        lines(h, "detail", L"What you gain:", t.benefit);
+        h.raw("</td><td>").text(guide::difficultyWord(t.difficulty)).raw("</td></tr>\n");
+    }
+    h.raw("</tbody></table>\n");
+}
+
 }  // namespace
 
 std::string toHtml(const Report& r) {
@@ -206,7 +272,11 @@ std::string toHtml(const Report& r) {
         .raw("</td></tr>\n");
     h.raw("<tr><th>Tool version</th><td>").text(r.toolVersion).raw(" (report schema ").num(Report::kSchemaVersion).raw(")</td></tr>\n");
     h.raw("</tbody></table>\n");
+    const guide::HealthSummary health = guide::buildHealthSummary(r, guide::RunContext{false, {}, false});
+    const bool checked = health.verdict != guide::Verdict::NotChecked;
+    const std::vector<guide::Tip> tips = guide::recommendations(r);
     h.raw("<p class=\"nav\"><a href=\"#summary\">Summary</a>");
+    if (checked) h.raw("<a href=\"#health\">Health summary</a><a href=\"#tips\">What you can do</a>");
     if (!r.components.empty()) h.raw("<a href=\"#overview\">At a glance</a>");
     h.raw("<a href=\"#confirmed\">Problems</a>"
           "<a href=\"#possible\">Possible problems</a><a href=\"#unavailable\">Could not verify</a>"
@@ -217,6 +287,10 @@ std::string toHtml(const Report& r) {
     if (!verdict.note.empty()) h.raw("<div class=\"note\">").text(verdict.note).raw("</div>");
     h.raw("</div>\n");
 
+    if (checked) {
+        healthSection(h, health);
+        tipsSection(h, tips);
+    }
     overviewSection(h, r);
 
     h.raw("<h2>Overview by category</h2>\n<table><thead><tr><th>Category</th><th>Status</th><th class=\"num\">Problems</th>"
