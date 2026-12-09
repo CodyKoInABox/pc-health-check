@@ -61,7 +61,8 @@ src/
     events/          event XML, classification, incidents, dump headers (docs/STABILITY.md)
     summary.*        findings -> By category page sections, category headlines, details text
     dashboard/       Overview page rows: specs with a status per part (docs/OVERVIEW.md)
-    guide/           plain-language wording, Health summary verdict and page (docs/HEALTH.md)
+    guide/           plain-language wording, Health summary verdict and page (docs/HEALTH.md),
+                     What you can do tips from a rule table (docs/RECOMMENDATIONS.md)
     export/          JSON (schema-versioned), HTML (self-contained), text
     compare/         read a saved JSON report, diff two reports, export the diff (docs/COMPARE.md)
     result.h         Result<T>: a value or the reason it is unavailable
@@ -194,7 +195,7 @@ web-style flat design or flashy gradients.
   the left and the selected page on the right (dense report-style list views), a bottom bar
   with **Start Diagnosis**, Cancel and a progress bar, and a status bar (current step ·
   User/Administrator · version).
-- **Navigation**: a tree in the Explorer style of Windows 7 (Results: Health summary, Overview,
+- **Navigation**: a tree in the Explorer style of Windows 7 (Results: Health summary, What you can do, Overview,
   By category, All findings, Scan log; This computer: System, Processor, Memory, Hardware, Storage, GPU, Power, Devices;
   Health and security: Stability, Windows & Security, Configuration, Services). With many pages a tab
   strip overflows into scroll arrows at the default width; a tree scales to more pages, lists
@@ -205,6 +206,8 @@ web-style flat design or flashy gradients.
   (`ui/main_window.cpp`); a `static_assert` fails the build if one is missing.
 - **Health summary**: the verdict in words, top issues, what is healthy and what could not
   be checked, in everyday language; see `docs/HEALTH.md`.
+- **What you can do**: manual tips picked from the findings by a rule table, each with why,
+  steps, benefit and difficulty; the app never applies them. See `docs/RECOMMENDATIONS.md`.
 - **By category** (the former Summary tab): left, a category overview (one row per category, counts only) that
   filters the list on the right; right, the findings regrouped as Problems, Needs attention,
   Wear, Recommended actions, Could not verify and Working fine; below, the selected
