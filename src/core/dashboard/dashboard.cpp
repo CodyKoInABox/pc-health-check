@@ -566,6 +566,11 @@ std::wstring_view targetName(Target t) {
         case Target::OsSecurity: return L"Windows & Security";
         case Target::Configuration: return L"Configuration";
         case Target::Lifetime: return L"Uptime & lifetime";
+        case Target::Power: return L"Power";
+        case Target::Devices: return L"Devices";
+        case Target::Services: return L"Services";
+        case Target::Findings: return L"All findings";
+        case Target::Log: return L"Scan log";
     }
     return L"";
 }

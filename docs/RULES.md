@@ -31,7 +31,7 @@ Tags add a second question without adding statuses: **wear**, **maintenance**,
    findings in their category (`coverage.collector`). Opt-in active tests that were not
    selected are not reported as unverified.
 
-There is **no score**. A category shows the counts of its findings; the Summary tab regroups
+There is **no score**. A category shows the counts of its findings; the By category page regroups
 findings by status and tag (see below). Any future number must be a documented function of
 findings.
 
@@ -54,7 +54,7 @@ authoritative limit). Highlights:
 - Battery wear is `(design - full charge) / design`, from the battery's own two figures: 20 %
   info, 40 % possible, 60 % confirmed.
 
-## Summary tab sections
+## By category page sections
 
 Each section is a regrouping of findings, nothing more:
 

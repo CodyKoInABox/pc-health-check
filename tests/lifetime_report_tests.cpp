@@ -50,8 +50,8 @@ LifetimeInputs realLike() {
     m.push_back({boot + 2 * kDay + 10 * kHour, MarkerKind::Start, StartHint::FastStartup});
     in.history = buildPowerHistory(std::move(m), window, in.nowUnixMs, false);
     in.gpus = std::vector<DeviceDates>{
-        {L"NVIDIA GeForce RTX 4060 Ti", at(2024, 3, 2), at(2026, 12, 4)},
-        {L"Microsoft Basic Display Adapter", at(2023, 7, 14), at(2023, 7, 14)},
+        {L"NVIDIA GeForce RTX 4060 Ti", at(2024, 3, 2), at(2026, 12, 4), L"PCI"},
+        {L"Microsoft Basic Display Adapter", at(2023, 7, 14), at(2023, 7, 14), L"ROOT"},
     };
     in.monitors = std::vector<MonitorReading>{{L"Generic PnP Monitor", Result<std::vector<std::uint8_t>>::fail(L"The monitor reported no EDID to Windows"), at(2023, 7, 14)}};
     return in;
@@ -134,7 +134,7 @@ TEST_CASE("lifetime: a virtual display on the ROOT bus is not a graphics card") 
     // With no PCI adapter at all (a virtual machine, an unknown bus) nothing is hidden by the bus.
     in.gpus = std::vector<DeviceDates>{{L"Some Display Driver", at(2025, 6, 8), at(2026, 12, 4), L"ROOT"}};
     CHECK(find(buildLifetime(in), L"lifetime/gpu/0"));
-    in.gpus = std::vector<DeviceDates>{{L"Old Card", at(2025, 6, 8), at(2026, 12, 4)}};
+    in.gpus = std::vector<DeviceDates>{{L"Old Card", at(2025, 6, 8), at(2026, 12, 4), L""}};
     CHECK(find(buildLifetime(in), L"lifetime/gpu/0"));
 }
 
@@ -145,7 +145,7 @@ TEST_CASE("lifetime: unreadable sources become unavailable with the reason, neve
     in.awakeSinceStartMs = Result<std::int64_t>::fail(L"not supported");
     in.fastStartup = Result<bool>::fail(L"HiberbootEnabled: not found");
     in.history = Result<PowerHistory>::fail(L"The System event log could not be read: Access is denied");
-    in.gpus = std::vector<DeviceDates>{{L"Contoso GPU", Result<std::int64_t>::fail(L"not recorded"), Result<std::int64_t>::fail(L"not recorded")}};
+    in.gpus = std::vector<DeviceDates>{{L"Contoso GPU", Result<std::int64_t>::fail(L"not recorded"), Result<std::int64_t>::fail(L"not recorded"), L"PCI"}};
     in.monitors = Result<std::vector<MonitorReading>>::fail(L"no monitors");
     const auto out = buildLifetime(in);
     const Component* h = find(out, kHistoryId);
@@ -179,7 +179,7 @@ TEST_CASE("lifetime: monitor EDID failures keep the device and say why") {
 
 TEST_CASE("lifetime: devices Windows gives no name are named by position") {
     LifetimeInputs in = realLike();
-    in.gpus = std::vector<DeviceDates>{{L"", at(2024, 1, 2), at(2026, 12, 1)}};
+    in.gpus = std::vector<DeviceDates>{{L"", at(2024, 1, 2), at(2026, 12, 1), L"PCI"}};
     in.monitors = std::vector<MonitorReading>{
         {L"", Result<std::vector<std::uint8_t>>::fail(L"The monitor reported no EDID to Windows"), at(2023, 7, 14)}};
     const auto out = buildLifetime(in);

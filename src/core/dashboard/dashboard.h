@@ -14,7 +14,8 @@
 namespace pchc::dashboard {
 
 // Page that holds a row's details; the window maps it to its navigation entry.
-enum class Target : std::uint8_t { System, Processor, Memory, Storage, Graphics, Network, Stability, OsSecurity, Configuration, Lifetime };
+enum class Target : std::uint8_t { System, Processor, Memory, Storage, Graphics, Network, Stability, OsSecurity, Configuration, Lifetime,
+                                   Power, Devices, Services, Findings, Log };
 
 // Health of one part: the worst status of the findings about it, with the counts behind it.
 struct Health {

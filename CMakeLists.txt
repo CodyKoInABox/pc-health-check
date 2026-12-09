@@ -197,3 +197,4 @@ include(cmake/lifetime.cmake)
 
 # Overview page model (see cmake/dashboard.cmake).
 include(cmake/dashboard.cmake)
+include(cmake/guide.cmake)

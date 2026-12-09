@@ -71,4 +71,4 @@ log records counted above and would count them twice.
 
 A log that cannot be read makes every count from that log `Unavailable` with the reason, so
 the rules report "could not verify" instead of "no problems". The run is marked Partial and
-the Log tab says what was missing.
+the Scan log page says what was missing.
