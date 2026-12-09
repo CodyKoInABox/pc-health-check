@@ -84,6 +84,7 @@ enum class NavGroup : int { Overview, Computer, Health, kCount };
 const wchar_t* const kNavGroupTitles[] = {L"Results", L"This computer", L"Health and security"};
 const NavGroup kNavGroupOf[] = {
     NavGroup::Overview,  // Health summary
+    NavGroup::Overview,  // What you can do
     NavGroup::Overview,  // Overview
     NavGroup::Overview,  // Summary
     NavGroup::Computer,  // System
@@ -104,7 +105,7 @@ const NavGroup kNavGroupOf[] = {
     NavGroup::Overview,  // Log
 };
 
-const wchar_t* const kTabTitles[] = {L"Health summary", L"Overview", L"By category", L"System",  L"All findings", L"Processor", L"Memory",    L"Hardware", L"Storage",
+const wchar_t* const kTabTitles[] = {L"Health summary", L"What you can do", L"Overview", L"By category", L"System",  L"All findings", L"Processor", L"Memory",    L"Hardware", L"Storage",
                                      L"GPU",     L"Power",   L"Devices",  L"Network", L"Uptime && lifetime", L"Stability", L"Windows && Security", L"Configuration", L"Services", L"Scan log"};
 
 HWND createChild(HWND parent, DWORD exStyle, const wchar_t* cls, const wchar_t* text, DWORD style, int id) {
@@ -260,6 +261,10 @@ void MainWindow::createChildren() {
     lists_[kHealth] = createReportList(hwnd_, kIdListBase + static_cast<int>(kHealth),
                                        {{L"What", 290}, {L"In plain words", 460}, {L"Status", 120}}, dpi_);
     ListView_SetExtendedListViewStyleEx(lists_[kHealth], LVS_EX_GRIDLINES, 0);
+    // What you can do: manual tips picked from the findings; the app never applies them.
+    lists_[kTips] = createReportList(hwnd_, kIdListBase + static_cast<int>(kTips),
+                                     {{L"Tip", 320}, {L"Why", 410}, {L"Difficulty", 140}}, dpi_);
+    ListView_SetExtendedListViewStyleEx(lists_[kTips], LVS_EX_GRIDLINES, 0);
     lists_[kSummary] = createReportList(hwnd_, kIdListBase + static_cast<int>(kSummary),
                                         {{L"Category", 130}, {L"Overview", 250}}, dpi_);
     sections_ = createReportList(hwnd_, kIdSections, {{L"Item", 400}, {L"Category", 100}}, dpi_);
@@ -342,7 +347,7 @@ void MainWindow::updateFonts() {
 
 void MainWindow::updateIcons() {
     HIMAGELIST fresh = createStatusImageList(dpi_);
-    for (int t : {kHealth, kOverview, kSummary, kFindings, kDevices, kStability, kLog}) ListView_SetImageList(lists_[t], fresh, LVSIL_SMALL);
+    for (int t : {kHealth, kTips, kOverview, kSummary, kFindings, kDevices, kStability, kLog}) ListView_SetImageList(lists_[t], fresh, LVSIL_SMALL);
     ListView_SetImageList(sections_, fresh, LVSIL_SMALL);
     if (icons_) ImageList_Destroy(icons_);
     icons_ = fresh;
@@ -633,7 +638,8 @@ void MainWindow::showTab(int tab) {
     const bool leavingHintTab = (tab != kStability && IsWindowVisible(lists_[kStability])) ||
                                 (tab != kDevices && IsWindowVisible(lists_[kDevices])) ||
                                 (tab != kOverview && IsWindowVisible(lists_[kOverview])) ||
-                                (tab != kHealth && IsWindowVisible(lists_[kHealth]));
+                                (tab != kHealth && IsWindowVisible(lists_[kHealth])) ||
+                                (tab != kTips && IsWindowVisible(lists_[kTips]));
     for (int i = 0; i < kTabCount; ++i) ShowWindow(lists_[i], i == tab ? SW_SHOW : SW_HIDE);
     ShowWindow(sections_, tab == kSummary ? SW_SHOW : SW_HIDE);
     ShowWindow(details_, tabHasDetails(tab) ? SW_SHOW : SW_HIDE);
@@ -981,6 +987,8 @@ void MainWindow::populateGuide(const Report* report) {
     const Report& r = report ? *report : empty;
     healthSheet_ = guide::healthSheet(r, guide::buildHealthSummary(r, {!viewingSaved_.empty(), viewingSaved_, true}));
     fillSheet(kHealth);
+    tipsSheet_ = guide::tipsSheet(r, guide::recommendations(r));
+    fillSheet(kTips);
 }
 
 // A guide sheet in its list: bold section headers, then one row per line; lParam as on the Overview.
@@ -1003,6 +1011,7 @@ void MainWindow::fillSheet(int tab) {
 
 const guide::Sheet* MainWindow::sheetFor(HWND list) const {
     if (list && list == lists_[kHealth]) return &healthSheet_;
+    if (list && list == lists_[kTips]) return &tipsSheet_;
     return nullptr;
 }
 
@@ -1164,7 +1173,7 @@ void MainWindow::onSelectionChanged(HWND list, int item) {
 }
 
 bool MainWindow::tabHasDetails(int tab) {
-    return tab == kHealth || tab == kOverview || tab == kSummary || tab == kFindings || tab == kDevices || tab == kStability;
+    return tab == kHealth || tab == kTips || tab == kOverview || tab == kSummary || tab == kFindings || tab == kDevices || tab == kStability;
 }
 
 // The overview's "system/..." components live on the System tab, the processor collector's

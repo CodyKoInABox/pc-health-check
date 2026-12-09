@@ -48,6 +48,7 @@ checked." The header strip still counts every finding, so it can show a higher n
 
 ## Page names
 
-The navigation groups are Results (Health summary, Overview, By category, All findings, Scan
-log), This computer and Health and security. "By category" is the former Summary page,
-"All findings" the former Findings page and "Scan log" the former Log page.
+The navigation groups are Results (Health summary, What you can do, Overview, By category, All
+findings, Scan log), This computer and Health and security. What you can do is described in
+`docs/RECOMMENDATIONS.md`. "By category" is the former Summary page, "All findings" the former
+Findings page and "Scan log" the former Log page.

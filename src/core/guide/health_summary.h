@@ -85,6 +85,9 @@ inline constexpr std::size_t kMaxTopIssues = 10;
 
 HealthSummary buildHealthSummary(const Report& report, const RunContext& context = {});
 
+// An unavailable finding whose reason says it needs administrator rights.
+bool needsAdministrator(const Finding& f);
+
 // The page a finding's details live on (by rule id family, then category).
 dashboard::Target targetFor(const Finding& f);
 

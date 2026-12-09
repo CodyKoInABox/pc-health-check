@@ -119,6 +119,10 @@ std::wstring verdictSentence(Verdict v, const VerdictCounts& c) {
     return s;
 }
 
+bool needsAdministrator(const Finding& f) {
+    return f.status == Status::Unavailable && containsNoCase(f.explanation, L"administrator");
+}
+
 dashboard::Target targetFor(const Finding& f) {
     using dashboard::Target;
     static constexpr std::pair<std::wstring_view, Target> kByPrefix[] = {
@@ -197,7 +201,7 @@ HealthSummary buildHealthSummary(const Report& report, const RunContext& context
         Unchecked u;
         u.what = !f.subject.empty() && f.title.find(f.subject) == std::wstring::npos ? f.subject + L": " + f.title : f.title;
         u.reason = reasonOf(f);
-        u.needsAdmin = containsNoCase(f.explanation, L"administrator");
+        u.needsAdmin = needsAdministrator(f);
         u.how = howToCheck(f, u.reason, u.needsAdmin, report.elevated);
         u.finding = i;
         u.target = targetFor(f);
