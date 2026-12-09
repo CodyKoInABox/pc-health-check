@@ -7,6 +7,7 @@
 #include "core/guide/plain_text.h"
 #include "core/guide/sheet.h"
 #include "core/rules/rules.h"
+#include "rule_ids.h"
 #include "test_support.h"
 
 using namespace pchc;
@@ -44,6 +45,8 @@ TEST_CASE("guide: every rule in the catalogue has everyday wording") {
         CHECK(t.has_value());
         if (t) CHECK(!t->headline.empty() && !t->why.empty());
     }
+    for (const test::ExtraRuleId& r : test::extraRuleIds())
+        if (!r.description) CHECK(plainTextFor(r.id).has_value());  // Collector reports' own findings too.
     CHECK(!plainTextFor(L"no.such-rule"));
 }
 
