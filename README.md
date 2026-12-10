@@ -15,6 +15,16 @@ slightly old-school Windows 7-era utility in the spirit of CPU-Z, HWiNFO and Cry
 
 Website: <https://codykoinabox.github.io/pc-health-check/> (source in [`site/`](site/)).
 
+## Download
+
+Download the bare `pc-health-check.exe` and run it. There is no installer and nothing to unzip.
+
+- **Latest stable release:** [pc-health-check.exe](https://github.com/CodyKoInABox/pc-health-check/releases/latest/download/pc-health-check.exe)
+- **Latest main build (nightly, untested):** [pc-health-check.exe](https://github.com/CodyKoInABox/pc-health-check/releases/download/nightly/pc-health-check.exe)
+
+All releases are on the [Releases page](https://github.com/CodyKoInABox/pc-health-check/releases).
+See [docs/RELEASING.md](docs/RELEASING.md) for how releases are published.
+
 > Status: early development. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design
 > and roadmap, and [docs/BUILDING.md](docs/BUILDING.md) to build it.
 

@@ -1,0 +1,17 @@
+name: Build MSVC release
+description: >-
+  Configures, builds and tests the app with the msvc / msvc-release CMake presets on a Windows
+  runner. Produces build/msvc/Release/pc-health-check.exe. Shared by build.yml and release.yml.
+
+runs:
+  using: composite
+  steps:
+    - name: Configure
+      shell: pwsh
+      run: cmake --preset msvc
+    - name: Build
+      shell: pwsh
+      run: cmake --build --preset msvc-release
+    - name: Unit tests
+      shell: pwsh
+      run: ctest --preset msvc-release
