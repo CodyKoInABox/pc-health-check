@@ -280,7 +280,7 @@ std::wstring_view propertyLabel(std::wstring_view key) {
         {L"lifetime.log_capped", L"History shortened (too many events)"},
         {L"lifetime.device_first_installed", L"First installed"},
         {L"lifetime.device_last_connected", L"Last connected"},
-        {L"lifetime.gpu_on_hours_estimate", L"On-time (estimate)"},
+        {L"lifetime.gpu_on_hours_estimate", L"On-time (estimate, at least)"},
         {L"lifetime.estimate_from", L"Estimate counts from"},
         {L"lifetime.estimate_note", L"About the estimate"},
         {L"lifetime.monitor_maker", L"Manufacturer id (EDID)"},

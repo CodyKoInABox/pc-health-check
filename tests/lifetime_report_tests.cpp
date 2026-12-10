@@ -228,3 +228,8 @@ TEST_CASE("lifetime: helpers") {
     CHECK(isLifetimeComponent(L"lifetime/gpu/0"));
     CHECK(!isLifetimeComponent(L"gpu/0"));
 }
+
+TEST_CASE("lifetime: the GPU on-time label says it is a minimum, like the Overview row") {
+    CHECK(propertyLabel(L"lifetime.gpu_on_hours_estimate") == L"On-time (estimate, at least)");
+    CHECK(propertyLabel(L"lifetime.awake_h") == L"Awake time (at least)");
+}
