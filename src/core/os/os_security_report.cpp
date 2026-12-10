@@ -128,8 +128,8 @@ Component updateComponent(const UpdateReading& u, std::int64_t nowMs) {
     if (u.history) {
         std::int64_t failures = 0;
         for (const UpdateHistoryEntry& e : *u.history) {
-            // Defender's daily definition updates are not Windows updates: see isDefenderDefinitionUpdate.
-            const bool ok = e.operation == 1 && (e.resultCode == 2 || e.resultCode == 3) && !isDefenderDefinitionUpdate(e.title);
+            // Defender updates (definitions, platform) are not Windows updates: see isDefenderUpdate.
+            const bool ok = e.operation == 1 && (e.resultCode == 2 || e.resultCode == 3) && !isDefenderUpdate(e.title);
             if (ok && (!lastMs || e.dateMs > *lastMs)) {
                 lastMs = e.dateMs;
                 lastTitle = e.title;
@@ -150,7 +150,7 @@ Component updateComponent(const UpdateReading& u, std::int64_t nowMs) {
     } else {
         std::wstring why;
         if (!u.history) why = L"update history: " + u.history.error();
-        else why = L"the update history lists no successful installation besides Microsoft Defender definition updates";
+        else why = L"the update history lists no successful installation besides Microsoft Defender updates";
         if (!u.hotfixDays) why += L"; hotfix list: " + u.hotfixDays.error();
         else if (u.hotfixDays->empty()) why += L"; no hotfix has an install date";
         b.add(fact::kOsDaysSinceLastUpdate, na(L"No last update date (" + why + L")"), kSrcWua);
