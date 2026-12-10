@@ -189,6 +189,41 @@ TEST_CASE("power history: starts that follow a start closely are told from long 
     CHECK(h.unknownEndsShort == 1);
 }
 
+TEST_CASE("power history: unknown ends report their median and total gap, stops with no start are counted") {
+    std::vector<PowerMarker> m;
+    const std::int64_t t = at(2026, 12, 1, 8, 0);
+    coldBoot(m, t);
+    m.push_back({t + 1 * kHour, MarkerKind::Start, StartHint::None});  // Boot had no stop: gap 1 h.
+    m.push_back({t + 4 * kHour, MarkerKind::Start, StartHint::None});  // Gap 3 h.
+    m.push_back({t + 10 * kHour, MarkerKind::Start, StartHint::None});  // Gap 6 h.
+    m.push_back({t + 11 * kHour, MarkerKind::Stop});
+    m.push_back({t + 12 * kHour, MarkerKind::Stop});  // A second stop with nothing running.
+    const auto h = buildPowerHistory(m, t - kDay, t + 13 * kHour, false);
+    CHECK(h.unknownEnds == 3);
+    CHECK(h.unknownEndMedianMs == 3 * kHour);
+    CHECK(h.unknownEndSpanMs == 10 * kHour);
+    CHECK(h.stopsWhileOff == 1);
+}
+
+TEST_CASE("power history: tallyPowerEvent counts each kind of record and the usable SleepTimes") {
+    std::vector<std::pair<std::wstring, std::size_t>> c;
+    const std::int64_t wake = at(2026, 12, 6, 9, 30, 12);
+    tallyPowerEvent(record(L"Microsoft-Windows-Kernel-Power", 107, wake), c);
+    tallyPowerEvent(record(L"Microsoft-Windows-Kernel-Power", 107, wake + 1000), c);
+    tallyPowerEvent(record(L"Microsoft-Windows-Power-Troubleshooter", 1, wake, {{L"SleepTime", L"2026-12-06T02:15:40.1Z"}}), c);
+    tallyPowerEvent(record(L"Microsoft-Windows-Power-Troubleshooter", 1, wake, {{L"SleepTime", L"garbage"}}), c);
+    tallyPowerEvent(record(L"EventLog", 6005, wake), c);
+    const auto count = [&](const wchar_t* label) {
+        for (const auto& [name, n] : c)
+            if (name == label) return n;
+        return std::size_t{0};
+    };
+    CHECK(count(L"Kernel-Power 107") == 2);
+    CHECK(count(L"Power-Troubleshooter 1") == 2);
+    CHECK(count(L"Power-Troubleshooter 1 (usable SleepTime)") == 1);
+    CHECK(count(L"EventLog 6005") == 1);
+}
+
 TEST_CASE("power history: a log that begins mid-session counts from the window start") {
     std::vector<PowerMarker> m;
     const std::int64_t window = at(2026, 9, 1, 12, 0);

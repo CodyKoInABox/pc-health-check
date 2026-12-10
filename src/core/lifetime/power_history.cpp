@@ -96,6 +96,28 @@ void appendPowerMarkers(const events::EventRecord& r, std::vector<PowerMarker>& 
     if (const auto slept = sleepStartFromWake(r)) out.push_back(*slept);
 }
 
+namespace {
+
+void bump(std::vector<std::pair<std::wstring, std::size_t>>& counts, const std::wstring& label) {
+    for (auto& [name, n] : counts)
+        if (name == label) {
+            ++n;
+            return;
+        }
+    counts.emplace_back(label, 1);
+}
+
+}  // namespace
+
+void tallyPowerEvent(const events::EventRecord& r, std::vector<std::pair<std::wstring, std::size_t>>& counts) {
+    std::wstring provider = r.provider;
+    constexpr std::wstring_view kPrefix = L"Microsoft-Windows-";
+    if (provider.starts_with(kPrefix)) provider.erase(0, kPrefix.size());
+    const std::wstring label = provider + L" " + std::to_wstring(r.eventId);
+    bump(counts, label);
+    if (sleepStartFromWake(r)) bump(counts, label + L" (usable SleepTime)");
+}
+
 PowerHistory buildPowerHistory(std::vector<PowerMarker> markers, std::int64_t windowStartUnixMs, std::int64_t nowUnixMs,
                                bool capped) {
     PowerHistory h;
@@ -116,6 +138,7 @@ PowerHistory buildPowerHistory(std::vector<PowerMarker> markers, std::int64_t wi
     }
     std::erase_if(markers, [](const PowerMarker& m) { return m.kind == MarkerKind::Crash; });
 
+    std::vector<std::int64_t> unknownGaps;
     std::vector<Group> groups;
     for (const PowerMarker& m : markers) {
         if (groups.empty() || groups.back().kind != m.kind || m.timeUnixMs - groups.back().last > kMarkerGroupGapMs)
@@ -152,6 +175,7 @@ PowerHistory buildPowerHistory(std::vector<PowerMarker> markers, std::int64_t wi
                 if (state == State::On) {  // Started again without a recorded stop.
                     ++h.unknownEnds;
                     if (g.first - open.startUnixMs < kShortSessionMs) ++h.unknownEndsShort;
+                    unknownGaps.push_back(g.first - open.startUnixMs);
                 }
                 open = AwakeSession{g.first, 0, false, false, kind};
                 state = State::On;
@@ -163,12 +187,19 @@ PowerHistory buildPowerHistory(std::vector<PowerMarker> markers, std::int64_t wi
                 } else if (state == State::Unknown) {
                     open = AwakeSession{windowStartUnixMs, 0, true, false, StartKind::ColdBoot};
                     close(g.last, false);
+                } else {
+                    ++h.stopsWhileOff;
                 }
                 state = State::Off;
                 break;
         }
     }
     if (state == State::On) close(nowUnixMs, true);
+    if (!unknownGaps.empty()) {
+        std::sort(unknownGaps.begin(), unknownGaps.end());
+        h.unknownEndMedianMs = unknownGaps[unknownGaps.size() / 2];
+        for (const std::int64_t gap : unknownGaps) h.unknownEndSpanMs += gap;
+    }
     return h;
 }
 
