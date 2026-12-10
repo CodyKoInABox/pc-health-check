@@ -10,6 +10,13 @@
 
 namespace pchc::os {
 
+// True for a Windows Update history title that is a Microsoft Defender definition update
+// ("Security Intelligence Update for Microsoft Defender Antivirus - KB2267602 (Version ...)").
+// Defender installs one nearly every day, so counting it would make "Windows installed an update
+// today" true on every PC with Defender, however long the Windows updates themselves are late.
+// Matches the update's KB number (the same in every language) or the English title.
+bool isDefenderDefinitionUpdate(std::wstring_view updateTitle);
+
 // SecurityCenter2 AntiVirusProduct.productState. The layout is not documented by Microsoft;
 // this is the decoding Windows Security's own UI agrees with and that is widely used:
 // bits 12..15 = scanner state (1 = on), bits 4..7 = definitions (0 = up to date).
