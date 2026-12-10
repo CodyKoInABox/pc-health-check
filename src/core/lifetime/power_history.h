@@ -9,6 +9,8 @@
 
 #include <cstdint>
 #include <optional>
+#include <string>
+#include <utility>
 #include <vector>
 
 #include "core/events/classify.h"
@@ -51,6 +53,10 @@ std::optional<PowerMarker> sleepStartFromWake(const events::EventRecord& r);
 // Every marker one record gives: its own (classifyPowerEvent) and, for a wake event, the sleep's start.
 void appendPowerMarkers(const events::EventRecord& r, std::vector<PowerMarker>& out);
 
+// Adds one record to the counts under "<provider without Microsoft-Windows-> <event id>"; a
+// Power-Troubleshooter 1 whose SleepTime is usable is also counted as "... (usable SleepTime)".
+void tallyPowerEvent(const events::EventRecord& r, std::vector<std::pair<std::wstring, std::size_t>>& counts);
+
 enum class StartKind : std::uint8_t { ColdBoot, FastStartup, Resume };
 
 struct AwakeSession {
@@ -70,11 +76,17 @@ struct PowerHistory {
     std::size_t resumes = 0;             // From sleep or hibernation.
     std::size_t unknownEnds = 0;         // Starts that follow a start with no stop between: a crash, power loss or reset, or a sleep the log does not mark.
     std::size_t unknownEndsShort = 0;    // Of those, the next start came within kShortSessionMs of the session's start.
+    std::int64_t unknownEndMedianMs = 0;  // Median time from such a start to the next start.
+    std::int64_t unknownEndSpanMs = 0;    // Their total: the most awake time the log could be hiding there.
+    std::size_t stopsWhileOff = 0;       // Stops that follow a stop with no start between.
     std::size_t crashMarkers = 0;        // Kernel-Power 41 / EventLog 6008 groups seen.
     std::int64_t awakeMs = 0;            // Sum of the sessions below.
     std::optional<std::int64_t> lastPowerOnUnixMs;  // Newest cold or Fast Startup boot.
     std::optional<StartKind> lastPowerOnKind;
     std::vector<AwakeSession> sessions;  // Oldest first; only sessions with a known start and end.
+    // How many records of each kind the log held ("Kernel-Power 107", ...), filled by the collector
+    // with tallyPowerEvent. Diagnostic: it shows which events the totals above were built from.
+    std::vector<std::pair<std::wstring, std::size_t>> eventCounts;
 
     std::size_t boots() const { return coldBoots + fastStartupBoots; }
 };

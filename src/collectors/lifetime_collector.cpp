@@ -26,6 +26,7 @@ Result<lifetime::PowerHistory> readPowerHistory(const CollectContext& ctx, std::
     if (!oldest) return Result<lifetime::PowerHistory>::fail(L"The System event log could not be read: " + oldest.error());
     std::vector<lifetime::PowerMarker> markers;
     bool capped = false;
+    std::vector<std::pair<std::wstring, std::size_t>> counts;
     std::int64_t windowStart = *oldest;
     platform::EventReadOptions options;
     options.maxRecords = 20000;
@@ -38,10 +39,15 @@ Result<lifetime::PowerHistory> readPowerHistory(const CollectContext& ctx, std::
         // A capped query returned only its newest records: the window starts at its oldest one.
         if (read->capped && !read->records.empty()) windowStart = std::max(windowStart, read->records.back().timeUnixMs);
         capped = capped || read->capped;
-        for (const events::EventRecord& r : read->records)
+        for (const events::EventRecord& r : read->records) {
             lifetime::appendPowerMarkers(r, markers);
+            lifetime::tallyPowerEvent(r, counts);
+        }
     }
-    return lifetime::buildPowerHistory(std::move(markers), windowStart, now, capped);
+    lifetime::PowerHistory history = lifetime::buildPowerHistory(std::move(markers), windowStart, now, capped);
+    std::sort(counts.begin(), counts.end());
+    history.eventCounts = std::move(counts);
+    return history;
 }
 
 class LifetimeCollector final : public Collector {

@@ -107,6 +107,9 @@ TEST_CASE("lifetime: sessions with no recorded end are not called crashes when W
     CHECK(std::get<std::int64_t>(prop(h, L"lifetime.unknown_end_sessions")->value) == 4);
     CHECK(std::get<std::int64_t>(prop(h, L"lifetime.unexpected_shutdowns")->value) == 1);
     CHECK(prop(h, L"lifetime.unknown_end_short") != nullptr);
+    CHECK(prop(h, L"lifetime.unknown_end_median_h") != nullptr && prop(h, L"lifetime.unknown_end_span_h") != nullptr);
+    CHECK(prop(h, L"lifetime.stops_while_off") != nullptr);
+    CHECK(prop(h, L"lifetime.event_counts") == nullptr);  // Only when the collector tallied events.
     const Finding* f = finding(out, L"lifetime.history");
     CHECK(f && f->explanation.find(L"4 session(s) have no recorded end") != std::wstring::npos);
     CHECK(f && f->explanation.find(L"Only 1 unexpected shutdown(s)") != std::wstring::npos);
