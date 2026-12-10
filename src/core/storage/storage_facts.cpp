@@ -136,6 +136,12 @@ void addAtaHealth(Component& c, const AtaSnapshot& a, const std::wstring& model)
 
     if (blocked) {
         if (a.viaUsbBridge) {
+            // The enclosure's chip answers IDENTIFY for the drive but says SMART is not supported: it
+            // is the chip that cannot pass SMART (common with NVMe-in-USB enclosures), which says
+            // nothing about the drive behind it, so do not write "the drive does not support SMART".
+            if (a.identify && !a.identify->smartSupported)
+                blocked = L"The USB enclosure reports that SMART is not supported. That is common and says nothing about the "
+                          L"drive's health, but the drive's own health cannot be read through it";
             // A bridge that does not pass ATA commands is common and not a problem with the drive,
             // so no judged key is written; the collector words the reason ("USB bridge doesn't
             // pass SMART: ..." or "requires administrator").
