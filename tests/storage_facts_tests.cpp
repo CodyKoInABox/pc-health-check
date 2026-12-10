@@ -429,6 +429,16 @@ TEST_CASE("disk facts: USB bridge without SAT reports health data unavailable, n
     CHECK(unavailableWith(c, L"disk.health_data", L"USB bridge doesn't pass SMART: The device rejected"));
     CHECK(!find(c, L"ata.reallocated_sectors") && !find(c, L"smart.overall_passed"));
 
+    // Real report: the enclosure answers IDENTIFY for "KINGSTON SNV2S1000G" with SMART not supported.
+    DiskSnapshot noSmart = sataDisk(L"KINGSTON SNV2S1000G", false);
+    noSmart.descriptor->busType = static_cast<std::uint32_t>(BusType::Usb);
+    noSmart.ata->viaUsbBridge = true;
+    noSmart.ata->identify->smartSupported = false;
+    const Component nc = diskComponent(noSmart);
+    CHECK(unavailableWith(nc, L"disk.health_data", L"The USB enclosure reports that SMART is not supported"));
+    CHECK(!unavailableWith(nc, L"disk.health_data", L"The drive does not support SMART"));
+    CHECK(!find(nc, L"smart.overall_passed"));
+
     DiskSnapshot ok = sataDisk(L"Samsung SSD 860 EVO 1TB", true);  // A bridge that does pass SAT.
     ok.descriptor->busType = static_cast<std::uint32_t>(BusType::Usb);
     ok.ata->viaUsbBridge = true;
