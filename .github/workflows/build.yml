@@ -14,12 +14,8 @@ jobs:
     timeout-minutes: 20  # Normally under 1 minute.
     steps:
       - uses: actions/checkout@v4
-      - name: Configure
-        run: cmake --preset msvc
-      - name: Build
-        run: cmake --build --preset msvc-release
-      - name: Unit tests
-        run: ctest --preset msvc-release
+      - name: Configure, build and test
+        uses: ./.github/actions/build-msvc-release
       - name: Upload exe
         uses: actions/upload-artifact@v4
         with:
