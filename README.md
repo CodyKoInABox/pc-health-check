@@ -13,6 +13,8 @@ slightly old-school Windows 7-era utility in the spirit of CPU-Z, HWiNFO and Cry
   see [docs/REPORT-FORMAT.md](docs/REPORT-FORMAT.md). File > Open / Compare Reports shows what
   changed between two saved reports; see [docs/COMPARE.md](docs/COMPARE.md).
 
+Website: <https://codykoinabox.github.io/pc-health-check/> (source in [`site/`](site/)).
+
 > Status: early development. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design
 > and roadmap, and [docs/BUILDING.md](docs/BUILDING.md) to build it.
 
