@@ -106,13 +106,14 @@ TEST_CASE("os security report: a healthy PC gives OK and info findings only") {
     CHECK(byId(cs, L"os/temp_files") && byId(cs, L"os/temp_files")->category == Category::Configuration);
 }
 
-TEST_CASE("os security report: Defender definition updates do not hide late Windows updates") {
+TEST_CASE("os security report: Defender updates do not hide late Windows updates") {
     // Real report: the newest history entry was that day's Defender definition update, so the PC
     // read "last successful update 0 days ago" although no Windows update was installed for months.
     OsSecurityInputs in = healthy();
     in.update.history = std::vector<UpdateHistoryEntry>{
         {kNow - 0 * kDay, L"Security Intelligence Update for Microsoft Defender Antivirus - KB2267602 (Version 1.465.33.0)", 1, 2},
         {kNow - 1 * kDay, L"Security Intelligence Update for Microsoft Defender Antivirus - KB2267602 (Version 1.465.30.0)", 1, 2},
+        {kNow - 6 * kDay, L"Update for Microsoft Defender Antivirus antimalware platform - KB4052623 (Version 4.18.26110.5) - Current Channel (Staged)", 1, 2},
         {kNow - 400 * kDay, L"2025-10 Cumulative Update for Windows 10 Version 22H2 (KB5066791)", 1, 2}};
     Report r;
     r.components = buildOsSecurityComponents(in);

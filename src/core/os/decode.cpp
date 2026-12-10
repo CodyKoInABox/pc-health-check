@@ -18,11 +18,11 @@ bool containsNoCase(std::wstring_view haystack, std::wstring_view needle) {
 
 }  // namespace
 
-bool isDefenderDefinitionUpdate(std::wstring_view title) {
-    // KB2267602 is Defender's definition package; KB915597 its name before Windows 10.
-    static constexpr std::wstring_view kNeedles[] = {
-        L"KB2267602", L"KB915597", L"Security Intelligence Update for", L"Definition Update for Windows Defender",
-        L"Definition Update for Microsoft Defender"};
+bool isDefenderUpdate(std::wstring_view title) {
+    // KB2267602 (definitions), KB915597 (their old name) and KB4052623 (the antimalware platform)
+    // never change; the English words cover titles of other Defender packages.
+    static constexpr std::wstring_view kNeedles[] = {L"KB2267602", L"KB4052623", L"KB915597", L"Security Intelligence Update for",
+                                                     L"Microsoft Defender", L"Windows Defender"};
     for (const std::wstring_view needle : kNeedles)
         if (containsNoCase(title, needle)) return true;
     return false;

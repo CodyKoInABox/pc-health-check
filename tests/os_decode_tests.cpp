@@ -57,13 +57,14 @@ TEST_CASE("os decode: hotfix install dates") {
     CHECK(!parseHotfixDate(L"yesterday").has_value());
 }
 
-TEST_CASE("os decode: Defender definition updates are told apart from Windows updates") {
-    CHECK(isDefenderDefinitionUpdate(L"Security Intelligence Update for Microsoft Defender Antivirus - KB2267602 (Version 1.465.33.0) - Current Channel (Broad)"));
-    CHECK(isDefenderDefinitionUpdate(L"Definition Update for Windows Defender Antivirus - KB2267602 (Definition 1.255.1.0)"));
-    CHECK(isDefenderDefinitionUpdate(L"Update de Inteligencia de Seguranca - KB2267602 (Versao 1.465.33.0)"));  // Another language: the KB number matches.
-    CHECK(isDefenderDefinitionUpdate(L"definition update for microsoft defender antivirus"));
-    CHECK(!isDefenderDefinitionUpdate(L"2026-11 Cumulative Update for Windows 11 Version 24H2 for x64-based Systems (KB5068861)"));
-    CHECK(!isDefenderDefinitionUpdate(L"Windows Malicious Software Removal Tool x64 - v5.131 (KB890830)"));
-    CHECK(!isDefenderDefinitionUpdate(L"Update for Microsoft Defender Antivirus antimalware platform - KB4052623 (Version 4.18.2111.5)"));
-    CHECK(!isDefenderDefinitionUpdate(L""));
+TEST_CASE("os decode: Defender updates are told apart from Windows updates") {
+    CHECK(isDefenderUpdate(L"Security Intelligence Update for Microsoft Defender Antivirus - KB2267602 (Version 1.465.33.0) - Current Channel (Broad)"));
+    CHECK(isDefenderUpdate(L"Definition Update for Windows Defender Antivirus - KB2267602 (Definition 1.255.1.0)"));
+    CHECK(isDefenderUpdate(L"Update de Inteligencia de Seguranca - KB2267602 (Versao 1.465.33.0)"));  // Another language: the KB number matches.
+    CHECK(isDefenderUpdate(L"definition update for microsoft defender antivirus"));
+    CHECK(!isDefenderUpdate(L"2026-11 Cumulative Update for Windows 11 Version 24H2 for x64-based Systems (KB5068861)"));
+    CHECK(!isDefenderUpdate(L"Windows Malicious Software Removal Tool x64 - v5.131 (KB890830)"));
+    CHECK(isDefenderUpdate(L"Update for Microsoft Defender Antivirus antimalware platform - KB4052623 (Version 4.18.26110.5) - Current Channel (Staged)"));
+    CHECK(isDefenderUpdate(L"Atualizacao da plataforma - KB4052623 (Versao 4.18.26110.5)"));  // Another language: the KB number matches.
+    CHECK(!isDefenderUpdate(L""));
 }
