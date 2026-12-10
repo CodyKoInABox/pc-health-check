@@ -43,7 +43,7 @@ See `docs/RULES.md`.
 - `os.component-store`: corruption left after the last DISM scan is confirmed.
 - `os.sfc-result`: files the last sfc run could not repair are possible (dated, since they may have been fixed since). Repaired files are info.
 - `os.update-service`: disabled is possible.
-- `os.update-age`: no successful install for 60 days or more is possible (heuristic).
+- `os.update-age`: no successful install for 60 days or more is possible (heuristic). Microsoft Defender definition updates (KB2267602, one nearly every day) are left out of the update history, so they cannot make a PC with months-old Windows updates look current.
 - `os.activation`: info only.
 - `security.antivirus`: no enabled product, or enabled but out of date, is possible. The `productState` bit layout is not documented by Microsoft, which the rule's source text says.
 - `security.defender`: off is possible. Off while another antivirus is active is info, because Windows does that by design. If Defender cannot be read while a third-party product is active, it is shown without a finding.

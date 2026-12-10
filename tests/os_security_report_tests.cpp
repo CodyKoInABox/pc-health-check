@@ -106,6 +106,33 @@ TEST_CASE("os security report: a healthy PC gives OK and info findings only") {
     CHECK(byId(cs, L"os/temp_files") && byId(cs, L"os/temp_files")->category == Category::Configuration);
 }
 
+TEST_CASE("os security report: Defender definition updates do not hide late Windows updates") {
+    // Real report: the newest history entry was that day's Defender definition update, so the PC
+    // read "last successful update 0 days ago" although no Windows update was installed for months.
+    OsSecurityInputs in = healthy();
+    in.update.history = std::vector<UpdateHistoryEntry>{
+        {kNow - 0 * kDay, L"Security Intelligence Update for Microsoft Defender Antivirus - KB2267602 (Version 1.465.33.0)", 1, 2},
+        {kNow - 1 * kDay, L"Security Intelligence Update for Microsoft Defender Antivirus - KB2267602 (Version 1.465.30.0)", 1, 2},
+        {kNow - 400 * kDay, L"2025-10 Cumulative Update for Windows 10 Version 22H2 (KB5066791)", 1, 2}};
+    Report r;
+    r.components = buildOsSecurityComponents(in);
+    const auto fs = rules::evaluateRules(r);
+    const Component* u = byId(r.components, L"os/update");
+    CHECK(textOf(u, fact::kOsDaysSinceLastUpdate) == L"400");
+    CHECK(textOf(u, L"os.last_update_title") == L"2025-10 Cumulative Update for Windows 10 Version 22H2 (KB5066791)");
+    CHECK(statusOf(fs, L"os.update-age") == Status::Possible);
+
+    // Only definition updates in the history: nothing says when Windows itself was last updated.
+    in.update.history = std::vector<UpdateHistoryEntry>{
+        {kNow, L"Security Intelligence Update for Microsoft Defender Antivirus - KB2267602 (Version 1.465.33.0)", 1, 2}};
+    Report only;
+    only.components = buildOsSecurityComponents(in);
+    const Component* u2 = byId(only.components, L"os/update");
+    CHECK(textOf(u2, fact::kOsDaysSinceLastUpdate).rfind(L"N/A: ", 0) == 0);
+    CHECK(textOf(u2, L"os.last_update_date") == L"<missing>");
+    CHECK(statusOf(rules::evaluateRules(only), L"os.update-age") == Status::Unavailable);
+}
+
 TEST_CASE("os security report: problems become the right facts") {
     OsSecurityInputs in = healthy();
     in.restart.fileRenames = true;
