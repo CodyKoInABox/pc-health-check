@@ -149,7 +149,10 @@ PowerHistory buildPowerHistory(std::vector<PowerMarker> markers, std::int64_t wi
                     h.lastPowerOnUnixMs = g.first;
                     h.lastPowerOnKind = kind;
                 }
-                if (state == State::On) ++h.unknownEnds;  // Started again without a recorded stop.
+                if (state == State::On) {  // Started again without a recorded stop.
+                    ++h.unknownEnds;
+                    if (g.first - open.startUnixMs < kShortSessionMs) ++h.unknownEndsShort;
+                }
                 open = AwakeSession{g.first, 0, false, false, kind};
                 state = State::On;
                 break;
