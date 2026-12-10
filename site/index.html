@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PC Health Check: a deep, read-only check-up of your Windows PC</title>
+  <meta name="description" content="Portable Windows PC health checkup in one .exe: hardware, temperatures, disk wear, memory, error history and OS integrity, with a plain-language summary and exportable reports. Read-only, offline, and it never makes up data.">
+  <link rel="canonical" href="https://codykoinabox.github.io/pc-health-check/">
+  <meta name="theme-color" content="#2f6fb5">
+
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="PC Health Check">
+  <meta property="og:title" content="PC Health Check: a deep, read-only check-up of your Windows PC">
+  <meta property="og:description" content="One portable .exe that checks hardware, disk wear, memory, error history and OS integrity, then explains the results in plain words. Read-only and offline.">
+  <meta property="og:url" content="https://codykoinabox.github.io/pc-health-check/">
+  <meta property="og:image" content="https://codykoinabox.github.io/pc-health-check/assets/og-image.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="PC Health Check logo next to the app's Health summary page">
+  <meta name="twitter:card" content="summary_large_image">
+
+  <link rel="icon" href="assets/favicon.ico" sizes="16x16 24x24 32x32 48x48">
+  <link rel="icon" type="image/png" href="assets/icon-96.png" sizes="96x96">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+
+  <header class="site-header">
+    <div class="titlebar">
+      <div class="wrap titlebar-inner">
+        <a class="brand" href="#top">
+          <img src="assets/icon-96.png" alt="" width="28" height="28">
+          <span>PC Health Check</span>
+        </a>
+        <nav class="site-nav" aria-label="Sections">
+          <ul>
+            <li><a href="#features">Features</a></li>
+            <li><a href="#screenshots">Screenshots</a></li>
+            <li><a href="#results">Reading results</a></li>
+            <li><a href="#download">Download</a></li>
+            <li><a href="#faq">FAQ</a></li>
+          </ul>
+        </nav>
+        <a class="gh-link" href="https://github.com/CodyKoInABox/pc-health-check">GitHub</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero" id="top" aria-labelledby="hero-title">
+      <div class="wrap hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow">Portable Windows utility · one .exe</p>
+          <h1 id="hero-title">A deep, read-only check-up of your Windows PC</h1>
+          <p class="lead">PC Health Check looks at your hardware, temperatures, disk wear, memory, error history and Windows integrity, then tells you in plain words how the PC is doing and what you can do about it.</p>
+          <div class="cta-row">
+            <a class="btn btn-primary" href="https://github.com/CodyKoInABox/pc-health-check/releases/latest/download/pc-health-check.exe">Download for Windows</a>
+            <a class="btn" href="https://github.com/CodyKoInABox/pc-health-check">View source on GitHub</a>
+          </div>
+          <ul class="hero-points">
+            <li>No installer, no internet, no account</li>
+            <li>Never changes your PC</li>
+            <li>Never makes up numbers</li>
+          </ul>
+        </div>
+        <figure class="window hero-shot">
+          <div class="window-title" aria-hidden="true">
+            <img src="assets/icon-96.png" alt="" width="16" height="16">
+            <span>PC Health Check</span>
+            <span class="window-buttons"><i></i><i></i><i class="close"></i></span>
+          </div>
+          <img src="assets/screenshot-health-summary.png" width="1072" height="626" fetchpriority="high"
+               alt="The Health summary page: a verdict of “Worth a look”, the top issues, what is healthy and what could not be checked, with a navigation tree of pages on the left.">
+        </figure>
+      </div>
+    </section>
+
+    <section class="section" id="features" aria-labelledby="features-title">
+      <div class="wrap">
+        <h2 id="features-title">What it checks</h2>
+        <p class="section-lead">One check-up covers the whole PC, from the hardware counters to the Windows event log.</p>
+        <ul class="cards">
+          <li class="card">
+            <h3><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 12.5l2 2 4.5-5"/><rect x="5" y="3.5" width="14" height="17" rx="1.5"/><path d="M9 3.5h6v2.5H9z"/></svg>Plain-language Health summary</h3>
+            <p>The first page after a check-up gives a verdict in words, the top issues, what is healthy, and what could not be checked. Every line opens the page with the evidence.</p>
+          </li>
+          <li class="card">
+            <h3><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/></svg>What you can do</h3>
+            <p>Manual tips picked from the findings, each with why it matters, numbered steps and a difficulty. They are suggestions only: the app never applies them.</p>
+          </li>
+          <li class="card">
+            <h3><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3.5" y="4.5" width="17" height="12" rx="1.5"/><path d="M8 20h8M12 16.5V20"/></svg>Specs and health overview</h3>
+            <p>A CPU-Z-style line for each main part (processor, board, memory, graphics, disks, Windows, network) with its status.</p>
+          </li>
+          <li class="card">
+            <h3><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><ellipse cx="12" cy="6.5" rx="7.5" ry="3"/><path d="M4.5 6.5v11c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-11"/><path d="M4.5 12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3"/></svg>Disk health and wear</h3>
+            <p>NVMe and ATA SMART data: wear, spare capacity, media errors, reallocated sectors, drive temperature and free space on each volume.</p>
+          </li>
+          <li class="card">
+            <h3><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="6.5" y="6.5" width="11" height="11" rx="1"/><rect x="9.5" y="9.5" width="5" height="5"/><path d="M9 3.5v3M12 3.5v3M15 3.5v3M9 17.5v3M12 17.5v3M15 17.5v3M3.5 9h3M3.5 12h3M3.5 15h3M17.5 9h3M17.5 12h3M17.5 15h3"/></svg>Processor, memory, graphics</h3>
+            <p>CPU details and clocks, memory modules and their configured versus rated speed, GPU sensors and driver, battery wear and power settings.</p>
+          </li>
+          <li class="card">
+            <h3><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M13 2.5L5 13.5h6l-1 8 8-11h-6z"/></svg>Crashes and stability</h3>
+            <p>Blue screens, unexpected shutdowns, hardware (WHEA) errors, graphics driver resets and crash dumps, read from what Windows already recorded.</p>
+          </li>
+          <li class="card">
+            <h3><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3l7.5 3v5.5c0 4.5-3.1 8.2-7.5 9.5-4.4-1.3-7.5-5-7.5-9.5V6z"/><path d="M9 12l2 2 4-4"/></svg>Windows integrity and security</h3>
+            <p>Pending restarts, previous system file check results, Windows Update history, antivirus, firewall and other protection settings.</p>
+          </li>
+          <li class="card">
+            <h3><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.8 1.8M16.7 16.7l1.8 1.8M5.5 18.5l1.8-1.8M16.7 7.3l1.8-1.8"/></svg>Devices, drivers and services</h3>
+            <p>Devices without a working driver, unsigned drivers, startup programs, failing background services and network adapters.</p>
+          </li>
+          <li class="card">
+            <h3><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="13" r="7.5"/><path d="M12 9v4l2.5 1.8M9.5 3h5"/></svg>Uptime and lifetime</h3>
+            <p>How long the PC and each part have been running: uptime, drive power-on hours and power cycles, and power-on history from the event log. Each figure says where it comes from.</p>
+          </li>
+          <li class="card">
+            <h3><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 4.5h9l5 5V19.5H5z"/><path d="M14 4.5v5h5"/><path d="M12 11.5v5M9.8 14.3L12 16.5l2.2-2.2"/></svg>Reports you can keep and compare</h3>
+            <p>Save reports as JSON, HTML or text. Reopen one later with File &gt; View Saved Report or <code>--open</code>, or compare two reports to see what changed.</p>
+          </li>
+          <li class="card">
+            <h3><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 18.5a8 8 0 1 1 16 0"/><path d="M12 18.5l4-6"/><circle cx="12" cy="18.5" r="1"/></svg>Optional active tests</h3>
+            <p>CPU sustained load, a memory pattern test and a disk read speed test, in their own window. They never run as part of the check-up and always ask first.</p>
+          </li>
+          <li class="card">
+            <h3><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M3 8h18"/><circle cx="5.5" cy="6" r="0.6"/></svg>A familiar, old-school look</h3>
+            <p>A compact Windows 7-era utility in the spirit of CPU-Z, HWiNFO and CrystalDiskInfo, built in native C++ with plain Win32.</p>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="section section-alt" id="screenshots" aria-labelledby="screenshots-title">
+      <div class="wrap">
+        <h2 id="screenshots-title">Screenshots</h2>
+        <p class="section-lead">Start with the summary, read the tips, and keep the detailed pages for when you want them. Open a screenshot to see it full size.</p>
+        <div class="shots">
+          <figure class="shot shot-main">
+            <a href="assets/screenshot-health-summary.png">
+              <img src="assets/screenshot-health-summary.png" width="1072" height="626" loading="lazy"
+                   alt="Health summary page with the verdict “Worth a look: no problems found, but 1 thing is worth checking”, followed by Top issues, What's healthy and Couldn't check.">
+            </a>
+            <figcaption><strong>Health summary.</strong> How the PC is doing, in everyday words. Shown from a test machine under Wine.</figcaption>
+          </figure>
+          <figure class="shot">
+            <a href="assets/screenshot-what-you-can-do.png">
+              <img src="assets/screenshot-what-you-can-do.png" width="1072" height="604" loading="lazy"
+                   alt="What you can do page listing suggested tips such as finding out why the PC switches off by itself, turning on the memory's rated speed profile (XMP / EXPO) and restarting the PC, each with a why and a difficulty.">
+            </a>
+            <figcaption><strong>What you can do.</strong> Tips chosen from the findings, with a difficulty for each.</figcaption>
+          </figure>
+          <figure class="shot">
+            <a href="assets/screenshot-compare.png">
+              <img src="assets/screenshot-compare.png" width="1032" height="666" loading="lazy"
+                   alt="Compare window listing new and worsened problems, resolved problems, hardware changes, wear, error counters, temperatures and free space between an older and a newer demo report.">
+            </a>
+            <figcaption><strong>Compare reports.</strong> What changed between two saved reports. Shown with demo data.</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="results" aria-labelledby="results-title">
+      <div class="wrap">
+        <h2 id="results-title">How to read the results</h2>
+        <div class="two-col">
+          <div>
+            <h3>Three steps</h3>
+            <ol class="steps">
+              <li><strong>Start Diagnosis.</strong> Press the button (or F5). The check-up only reads; it changes nothing.</li>
+              <li><strong>Read the Health summary.</strong> It opens first and tells you the verdict, the top issues and where to look.</li>
+              <li><strong>Go deeper if you want.</strong> Open <em>What you can do</em> for tips, or the detailed pages for every value and its source.</li>
+            </ol>
+          </div>
+          <div>
+            <h3>Verdicts: words, not a score</h3>
+            <p>There is no number. The Health summary picks one of five verdicts:</p>
+            <dl class="verdicts">
+              <div class="verdict v-red"><dt>Needs attention</dt><dd>At least one confirmed problem.</dd></div>
+              <div class="verdict v-yellow"><dt>Worth a look</dt><dd>No confirmed problem, but at least one possible problem.</dd></div>
+              <div class="verdict v-green"><dt>Looks healthy</dt><dd>Checked, with good results and nothing wrong found.</dd></div>
+              <div class="verdict v-gray"><dt>Couldn't tell</dt><dd>Only checks that could not read their data.</dd></div>
+              <div class="verdict v-gray"><dt>Not checked yet</dt><dd>No result yet.</dd></div>
+            </dl>
+          </div>
+        </div>
+
+        <h3 class="subhead">Every finding has a status and its evidence</h3>
+        <section class="table-scroll" tabindex="0" aria-label="Finding statuses">
+          <table>
+            <caption class="visually-hidden">What each finding status means</caption>
+            <thead>
+              <tr><th scope="col">Status</th><th scope="col">Meaning</th></tr>
+            </thead>
+            <tbody>
+              <tr><th scope="row"><span class="dot dot-red" aria-hidden="true"></span>Problem</th><td>Confirmed: the drive, Windows or the hardware itself reported it, or two independent sources agree.</td></tr>
+              <tr><th scope="row"><span class="dot dot-yellow" aria-hidden="true"></span>Possible problem</th><td>The evidence suggests a problem but does not prove it.</td></tr>
+              <tr><th scope="row"><span class="dot dot-green" aria-hidden="true"></span>Good</th><td>Checked, and the evidence says healthy, at the moment of the check.</td></tr>
+              <tr><th scope="row"><span class="dot dot-gray" aria-hidden="true"></span>Couldn't check</th><td>The check did not run or could not read its data. The reason is shown, and nothing is claimed either way.</td></tr>
+              <tr><th scope="row"><span class="dot dot-blue" aria-hidden="true"></span>Note</th><td>A neutral fact without a verdict, such as the age of the firmware.</td></tr>
+            </tbody>
+          </table>
+        </section>
+        <p class="note">Some checks need administrator rights, for example drive SMART data on many systems. Without them the result says so and tells you how to get it (Tools &gt; Restart as Administrator).</p>
+      </div>
+    </section>
+
+    <section class="section section-alt" id="privacy" aria-labelledby="privacy-title">
+      <div class="wrap">
+        <h2 id="privacy-title">Privacy and safety promises</h2>
+        <ul class="promises">
+          <li><svg class="shield" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3l7.5 3v5.5c0 4.5-3.1 8.2-7.5 9.5-4.4-1.3-7.5-5-7.5-9.5V6z"/><path d="M9 12l2 2 4-4"/></svg><strong>Read-only.</strong> It never changes settings, repairs Windows, installs drivers or writes to the registry.</li>
+          <li><svg class="shield" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3l7.5 3v5.5c0 4.5-3.1 8.2-7.5 9.5-4.4-1.3-7.5-5-7.5-9.5V6z"/><path d="M9 12l2 2 4-4"/></svg><strong>Offline.</strong> No internet connection, no account, no telemetry.</li>
+          <li><svg class="shield" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3l7.5 3v5.5c0 4.5-3.1 8.2-7.5 9.5-4.4-1.3-7.5-5-7.5-9.5V6z"/><path d="M9 12l2 2 4-4"/></svg><strong>Leaves no trace.</strong> It does not save settings between runs, so nothing is written to the registry or next to the exe.</li>
+          <li><svg class="shield" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3l7.5 3v5.5c0 4.5-3.1 8.2-7.5 9.5-4.4-1.3-7.5-5-7.5-9.5V6z"/><path d="M9 12l2 2 4-4"/></svg><strong>Honest results.</strong> It never invents numbers. Anything it could not read is shown as unavailable, with the reason.</li>
+          <li><svg class="shield" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3l7.5 3v5.5c0 4.5-3.1 8.2-7.5 9.5-4.4-1.3-7.5-5-7.5-9.5V6z"/><path d="M9 12l2 2 4-4"/></svg><strong>No kernel driver.</strong> It uses the interfaces Windows already provides.</li>
+          <li><svg class="shield" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3l7.5 3v5.5c0 4.5-3.1 8.2-7.5 9.5-4.4-1.3-7.5-5-7.5-9.5V6z"/><path d="M9 12l2 2 4-4"/></svg><strong>Active tests are optional.</strong> They run only when you start one and confirm, have hard time limits and can be cancelled.</li>
+          <li><svg class="shield" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3l7.5 3v5.5c0 4.5-3.1 8.2-7.5 9.5-4.4-1.3-7.5-5-7.5-9.5V6z"/><path d="M9 12l2 2 4-4"/></svg><strong>Open source.</strong> Free software under the GPL-3.0 license, so you can read exactly what it does.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="section" id="requirements" aria-labelledby="requirements-title">
+      <div class="wrap">
+        <h2 id="requirements-title">System requirements</h2>
+        <dl class="reqs">
+          <div><dt>Operating system</dt><dd>Windows 10 (version 1607 or later) or Windows 11</dd></div>
+          <div><dt>Architecture</dt><dd>64-bit (x64)</dd></div>
+          <div><dt>Installation</dt><dd>None. One portable .exe with no runtime to install.</dd></div>
+          <div><dt>Internet</dt><dd>Not needed</dd></div>
+          <div><dt>Administrator rights</dt><dd>Optional. The app starts as a normal user; run it as administrator to read more data.</dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <section class="section section-download" id="download" aria-labelledby="download-title">
+      <div class="wrap">
+        <div class="download-panel">
+          <div class="window-title" aria-hidden="true">
+            <img src="assets/icon-96.png" alt="" width="16" height="16">
+            <span>Download</span>
+            <span class="window-buttons"><i></i><i></i><i class="close"></i></span>
+          </div>
+          <div class="download-body">
+            <h2 id="download-title">Download and run</h2>
+            <p><a class="btn btn-primary btn-large" href="https://github.com/CodyKoInABox/pc-health-check/releases/latest/download/pc-health-check.exe">Download for Windows</a></p>
+            <p class="muted">Latest release on <a href="https://github.com/CodyKoInABox/pc-health-check/releases/latest">GitHub Releases</a>. No GitHub login needed.</p>
+            <ol class="steps">
+              <li>Download <code>pc-health-check.exe</code> and put it anywhere, for example on a USB stick or your Desktop.</li>
+              <li>Double-click it. There is nothing to install.</li>
+              <li>Click <strong>Start Diagnosis</strong> (or press F5) and wait for the check-up to finish.</li>
+              <li>For more data, choose <strong>Tools &gt; Restart as Administrator</strong> and run it again.</li>
+              <li>To keep the results, use <strong>File &gt; Save Report</strong> to save JSON, HTML or text.</li>
+            </ol>
+            <p class="note">The exe is not code-signed yet, so Windows SmartScreen may show a warning. If you trust the download, choose <em>More info</em>, then <em>Run anyway</em>.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="faq" aria-labelledby="faq-title">
+      <div class="wrap narrow">
+        <h2 id="faq-title">FAQ</h2>
+        <div class="faq">
+          <details>
+            <summary>Does it change anything on my PC?</summary>
+            <p>No. The check-up only reads. It does not change settings, run repairs or write to the registry. The optional active tests are separate and always ask for confirmation first. The disk read test creates one temporary file in your Temp folder, which Windows deletes when the test ends.</p>
+          </details>
+          <details>
+            <summary>Does it need the internet or an account?</summary>
+            <p>No. It works fully offline and never connects anywhere.</p>
+          </details>
+          <details>
+            <summary>Do I need to run it as administrator?</summary>
+            <p>No, it works as a normal user. Some data, such as drive SMART / NVMe health on many systems, needs administrator rights. Those results are listed as “Couldn't check”, with the reason, and you can use Tools &gt; Restart as Administrator to get them.</p>
+          </details>
+          <details>
+            <summary>Why is there no health score?</summary>
+            <p>A single number hides what is wrong and how sure the check is. Instead, PC Health Check gives a verdict in words and keeps confirmed problems, possible problems and unavailable data separate, each with its evidence.</p>
+          </details>
+          <details>
+            <summary>Why does it say a temperature or another value is unavailable?</summary>
+            <p>Because Windows or the hardware did not provide it. For example, the processor's core temperature needs a kernel driver, and PC Health Check ships none. Rather than guess, it says the value is unavailable and why.</p>
+          </details>
+          <details>
+            <summary>Can I save a report and look at it later?</summary>
+            <p>Yes. Save it with File &gt; Save Report as JSON, HTML or text. Open a saved JSON report with File &gt; View Saved Report (Ctrl+Shift+O) or <code>pc-health-check.exe --open report.json</code>. File &gt; Open / Compare Reports shows what changed between two reports.</p>
+          </details>
+          <details>
+            <summary>Does it work on Windows 7 or 8.1?</summary>
+            <p>No. It targets Windows 10 (1607 or later) and Windows 11, 64-bit. The Windows 7 look is only the style of the interface.</p>
+          </details>
+          <details>
+            <summary>Is it free?</summary>
+            <p>Yes. It is free and open source under the <a href="https://github.com/CodyKoInABox/pc-health-check/blob/main/LICENSE">GNU GPL version 3</a>.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <p><img src="assets/icon-96.png" alt="" width="22" height="22"> PC Health Check</p>
+      <ul>
+        <li><a href="https://github.com/CodyKoInABox/pc-health-check">Source code on GitHub</a></li>
+        <li><a href="https://github.com/CodyKoInABox/pc-health-check/releases">Releases</a></li>
+        <li><a href="https://github.com/CodyKoInABox/pc-health-check/blob/main/LICENSE">License: GPL-3.0</a></li>
+        <li><a href="https://github.com/CodyKoInABox/pc-health-check/issues">Report an issue</a></li>
+      </ul>
+      <p class="muted">Copyright &copy; CodyKoInABox. Not affiliated with Microsoft.</p>
+    </div>
+  </footer>
+</body>
+</html>
