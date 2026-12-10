@@ -123,7 +123,17 @@ void addHistory(const LifetimeInputs& in, LifetimeOutput& out) {
     p.push_back(prop(L"lifetime.fast_boots", static_cast<std::int64_t>(h.fastStartupBoots), kLog));
     p.push_back(prop(L"lifetime.resumes", static_cast<std::int64_t>(h.resumes), kLog));
     p.push_back(prop(L"lifetime.unknown_end_sessions", static_cast<std::int64_t>(h.unknownEnds), kLog));
-    if (h.unknownEnds > 0) p.push_back(prop(L"lifetime.unknown_end_short", static_cast<std::int64_t>(h.unknownEndsShort), kLog));
+    if (h.unknownEnds > 0) {
+        p.push_back(prop(L"lifetime.unknown_end_short", static_cast<std::int64_t>(h.unknownEndsShort), kLog));
+        p.push_back(prop(L"lifetime.unknown_end_median_h", hoursOf(h.unknownEndMedianMs), kLog, L"h"));
+        p.push_back(prop(L"lifetime.unknown_end_span_h", hoursOf(h.unknownEndSpanMs), kLog, L"h"));
+    }
+    p.push_back(prop(L"lifetime.stops_while_off", static_cast<std::int64_t>(h.stopsWhileOff), kLog));
+    if (!h.eventCounts.empty()) {
+        std::wstring counts;
+        for (const auto& [label, n] : h.eventCounts) counts += (counts.empty() ? L"" : L"; ") + label + L": " + std::to_wstring(n);
+        p.push_back(prop(L"lifetime.event_counts", counts, kLog));
+    }
     p.push_back(prop(L"lifetime.unexpected_shutdowns", static_cast<std::int64_t>(h.crashMarkers), kLog));
     if (h.capped) p.push_back(prop(L"lifetime.log_capped", true, kLog));
     out.components.push_back(std::move(c));
@@ -161,6 +171,11 @@ void addHistory(const LifetimeInputs& in, LifetimeOutput& out) {
         {{kLog, std::to_wstring(h.coldBoots) + L" full starts, " + std::to_wstring(h.fastStartupBoots) + L" Fast Startup starts, " +
                     std::to_wstring(h.resumes) + L" resumes, " + std::to_wstring(h.sessions.size()) + L" timed sessions since " +
                     formatUtc(h.windowStartUnixMs)}}));
+    if (!h.eventCounts.empty()) {
+        std::wstring counts;
+        for (const auto& [label, n] : h.eventCounts) counts += (counts.empty() ? L"" : L"; ") + label + L": " + std::to_wstring(n);
+        out.findings.back().evidence.push_back({kLog, L"events read: " + counts});
+    }
 }
 
 void addGpus(const LifetimeInputs& in, LifetimeOutput& out) {
@@ -276,6 +291,10 @@ std::wstring_view propertyLabel(std::wstring_view key) {
         {L"lifetime.resumes", L"Resumes from sleep or hibernation"},
         {L"lifetime.unknown_end_sessions", L"Sessions with no recorded end"},
         {L"lifetime.unknown_end_short", L"... of which under 10 minutes"},
+        {L"lifetime.unknown_end_median_h", L"... median time to the next start"},
+        {L"lifetime.unknown_end_span_h", L"... time between them and the next start (total)"},
+        {L"lifetime.stops_while_off", L"Stops with no start before them"},
+        {L"lifetime.event_counts", L"Events read from the log"},
         {L"lifetime.unexpected_shutdowns", L"Unexpected shutdowns logged"},
         {L"lifetime.log_capped", L"History shortened (too many events)"},
         {L"lifetime.device_first_installed", L"First installed"},
