@@ -1,0 +1,121 @@
+name: release
+
+# Publishes the bare pc-health-check.exe (no zip) as a GitHub release asset.
+# - Pushed version tag (plain semver, e.g. 0.2.1): stable release for that tag, with generated
+#   notes. The tag must match the project VERSION in CMakeLists.txt, which the app shows.
+# - Push to main: rolling "nightly" prerelease, moved to the pushed commit.
+# How to cut a release: docs/RELEASING.md.
+
+on:
+  push:
+    branches: [main]
+    tags:
+      - '[0-9]+.[0-9]+.[0-9]+'
+
+permissions:
+  contents: read
+
+# Serialize runs per ref so two main pushes can't race on the nightly release.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  windows-msvc:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the tag matches the project version
+        if: github.ref_type == 'tag'
+        shell: bash
+        run: |
+          version=$(awk '/^project\(/{p=1} p && /^[[:space:]]*VERSION[[:space:]]+[0-9]/{print $2; exit}' CMakeLists.txt)
+          echo "Tag: ${GITHUB_REF_NAME}; project VERSION in CMakeLists.txt: ${version:-<not found>}"
+          if [ "$GITHUB_REF_NAME" != "$version" ]; then
+            echo "::error title=Version mismatch::Tag '${GITHUB_REF_NAME}' does not match project VERSION '${version}' in CMakeLists.txt. Bump VERSION (see docs/RELEASING.md) or tag the right version."
+            exit 1
+          fi
+
+      - name: Configure, build and test
+        uses: ./.github/actions/build-msvc-release
+
+      - name: Upload exe
+        uses: actions/upload-artifact@v4
+        with:
+          name: pc-health-check-release
+          path: build/msvc/Release/pc-health-check.exe
+          if-no-files-found: error
+
+  stable:
+    name: stable release
+    needs: windows-msvc
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: pc-health-check-release
+      - name: Create or update the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          tag="$GITHUB_REF_NAME"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release $tag exists; replacing pc-health-check.exe."
+            gh release upload "$tag" pc-health-check.exe --clobber
+          else
+            gh release create "$tag" pc-health-check.exe --verify-tag \
+              --title "PC Health Check $tag" --generate-notes
+          fi
+          gh release view "$tag" --json url,assets --jq '.url, (.assets[] | "\(.name) \(.size) bytes")'
+
+  nightly:
+    name: nightly prerelease
+    needs: windows-msvc
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: pc-health-check-release
+      - name: Move the nightly tag and update the prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          sha="$GITHUB_SHA"
+          # Point the nightly tag at this commit (creating it if needed).
+          if gh api "repos/$GH_REPO/git/ref/tags/nightly" >/dev/null 2>&1; then
+            gh api -X PATCH "repos/$GH_REPO/git/refs/tags/nightly" -f sha="$sha" -F force=true >/dev/null
+          else
+            gh api -X POST "repos/$GH_REPO/git/refs" -f ref="refs/tags/nightly" -f sha="$sha" >/dev/null
+          fi
+
+          notes=$(cat <<EOF
+          Automated build of the latest \`main\` commit. **Untested**: use the [latest stable release](https://github.com/$GH_REPO/releases/latest) unless you want the newest changes.
+
+          Commit: $sha (https://github.com/$GH_REPO/commit/$sha)
+
+          Direct download: https://github.com/$GH_REPO/releases/download/nightly/pc-health-check.exe
+          EOF
+          )
+
+          if gh release view nightly >/dev/null 2>&1; then
+            gh release edit nightly --title "Latest main build (nightly)" --notes "$notes" \
+              --prerelease >/dev/null
+          else
+            gh release create nightly --verify-tag --title "Latest main build (nightly)" \
+              --notes "$notes" --prerelease --latest=false >/dev/null
+          fi
+          gh release upload nightly pc-health-check.exe --clobber
+          gh release view nightly --json url,isPrerelease,assets \
+            --jq '.url, "prerelease: \(.isPrerelease)", (.assets[] | "\(.name) \(.size) bytes")'
