@@ -7,6 +7,27 @@
 
 namespace pchc::os {
 
+namespace {
+
+bool containsNoCase(std::wstring_view haystack, std::wstring_view needle) {
+    if (needle.empty() || haystack.size() < needle.size()) return false;
+    for (std::size_t i = 0; i + needle.size() <= haystack.size(); ++i)
+        if (equalsNoCase(haystack.substr(i, needle.size()), needle)) return true;
+    return false;
+}
+
+}  // namespace
+
+bool isDefenderDefinitionUpdate(std::wstring_view title) {
+    // KB2267602 is Defender's definition package; KB915597 its name before Windows 10.
+    static constexpr std::wstring_view kNeedles[] = {
+        L"KB2267602", L"KB915597", L"Security Intelligence Update for", L"Definition Update for Windows Defender",
+        L"Definition Update for Microsoft Defender"};
+    for (const std::wstring_view needle : kNeedles)
+        if (containsNoCase(title, needle)) return true;
+    return false;
+}
+
 AvState decodeAvProductState(std::uint32_t s) {
     const std::uint32_t scanner = (s >> 12) & 0xF;
     const std::uint32_t definitions = (s >> 4) & 0xF;
