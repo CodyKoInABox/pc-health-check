@@ -177,6 +177,18 @@ TEST_CASE("power history: an unexpected shutdown leaves the session's end unknow
     CHECK(h.awakeMs == now - boot);
 }
 
+TEST_CASE("power history: starts that follow a start closely are told from long sessions with no end") {
+    std::vector<PowerMarker> m;
+    const std::int64_t t = at(2026, 12, 1, 8, 0);
+    coldBoot(m, t);
+    m.push_back({t + 2 * kHour, MarkerKind::Start, StartHint::None});             // Wake 1: the boot had no recorded stop.
+    m.push_back({t + 2 * kHour + 9 * 60'000, MarkerKind::Start, StartHint::None});  // 9 minutes later, still no stop.
+    m.push_back({t + 7 * kHour, MarkerKind::Start, StartHint::None});             // 4 h 51 min later.
+    const auto h = buildPowerHistory(m, t - kDay, t + 8 * kHour, false);
+    CHECK(h.unknownEnds == 3);
+    CHECK(h.unknownEndsShort == 1);
+}
+
 TEST_CASE("power history: a log that begins mid-session counts from the window start") {
     std::vector<PowerMarker> m;
     const std::int64_t window = at(2026, 9, 1, 12, 0);

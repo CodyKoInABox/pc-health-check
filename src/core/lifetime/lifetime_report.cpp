@@ -123,6 +123,7 @@ void addHistory(const LifetimeInputs& in, LifetimeOutput& out) {
     p.push_back(prop(L"lifetime.fast_boots", static_cast<std::int64_t>(h.fastStartupBoots), kLog));
     p.push_back(prop(L"lifetime.resumes", static_cast<std::int64_t>(h.resumes), kLog));
     p.push_back(prop(L"lifetime.unknown_end_sessions", static_cast<std::int64_t>(h.unknownEnds), kLog));
+    if (h.unknownEnds > 0) p.push_back(prop(L"lifetime.unknown_end_short", static_cast<std::int64_t>(h.unknownEndsShort), kLog));
     p.push_back(prop(L"lifetime.unexpected_shutdowns", static_cast<std::int64_t>(h.crashMarkers), kLog));
     if (h.capped) p.push_back(prop(L"lifetime.log_capped", true, kLog));
     out.components.push_back(std::move(c));
@@ -138,10 +139,19 @@ void addHistory(const LifetimeInputs& in, LifetimeOutput& out) {
     std::wstring why = L"Counted from the start, sleep and shutdown events in the System event log, which only goes back to " +
                        formatUtcDate(h.windowStartUnixMs) +
                        L" on this PC. Time asleep, hibernated or switched off is not counted.";
-    if (h.unknownEnds > 0)
-        why += L" " + std::to_wstring(h.unknownEnds) +
-               L" session(s) ended without a recorded shutdown (crash, reset or power loss); their time is left out, so the "
-               L"total is a minimum.";
+    if (h.unknownEnds > 0) {
+        why += L" " + std::to_wstring(h.unknownEnds);
+        if (h.unknownEnds <= h.crashMarkers) {
+            why += L" session(s) ended without a recorded shutdown (crash, reset or power loss)";
+        } else {
+            // Most are not crashes Windows logged: do not call them that.
+            why += L" session(s) have no recorded end: a start follows another start with no logged sleep or shutdown in between. "
+                   L"Only " + std::to_wstring(h.crashMarkers) + L" unexpected shutdown(s) (crash, reset or power loss) were logged";
+            if (h.unknownEndsShort > 0)
+                why += L", and " + std::to_wstring(h.unknownEndsShort) + L" of the sessions lasted under 10 minutes before the next start";
+        }
+        why += L"; their time is left out, so the total is a minimum.";
+    }
     if (h.capped) why += L" The log had more events than were read, so only the most recent part was used.";
     out.findings.push_back(finding(
         L"lifetime.history", Status::Info, L"Power-on history",
@@ -265,6 +275,7 @@ std::wstring_view propertyLabel(std::wstring_view key) {
         {L"lifetime.fast_boots", L"Fast Startup starts"},
         {L"lifetime.resumes", L"Resumes from sleep or hibernation"},
         {L"lifetime.unknown_end_sessions", L"Sessions with no recorded end"},
+        {L"lifetime.unknown_end_short", L"... of which under 10 minutes"},
         {L"lifetime.unexpected_shutdowns", L"Unexpected shutdowns logged"},
         {L"lifetime.log_capped", L"History shortened (too many events)"},
         {L"lifetime.device_first_installed", L"First installed"},

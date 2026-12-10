@@ -94,6 +94,35 @@ TEST_CASE("lifetime: history numbers are a labeled minimum over the log window")
     CHECK(f && f->explanation.find(L"only goes back to 2026-09-10") != std::wstring::npos);
 }
 
+TEST_CASE("lifetime: sessions with no recorded end are not called crashes when Windows logged few") {
+    // Real report: 391 sessions with no recorded end, 18 unexpected shutdowns logged.
+    LifetimeInputs in = realLike();
+    std::vector<PowerMarker> m;
+    const std::int64_t window = at(2026, 9, 10);
+    for (int i = 0; i < 5; ++i) m.push_back({window + (i * 4 + 1) * kHour, MarkerKind::Start, StartHint::None});
+    m.push_back({window + 2 * kDay, MarkerKind::Crash});
+    in.history = buildPowerHistory(std::move(m), window, in.nowUnixMs, false);
+    const auto out = buildLifetime(in);
+    const Component* h = find(out, kHistoryId);
+    CHECK(std::get<std::int64_t>(prop(h, L"lifetime.unknown_end_sessions")->value) == 4);
+    CHECK(std::get<std::int64_t>(prop(h, L"lifetime.unexpected_shutdowns")->value) == 1);
+    CHECK(prop(h, L"lifetime.unknown_end_short") != nullptr);
+    const Finding* f = finding(out, L"lifetime.history");
+    CHECK(f && f->explanation.find(L"4 session(s) have no recorded end") != std::wstring::npos);
+    CHECK(f && f->explanation.find(L"Only 1 unexpected shutdown(s)") != std::wstring::npos);
+    CHECK(f && f->explanation.find(L"ended without a recorded shutdown (crash") == std::wstring::npos);
+
+    // Few enough to be the logged crash: the plain wording stays.
+    std::vector<PowerMarker> one;
+    one.push_back({window + kHour, MarkerKind::Start, StartHint::ColdBoot});
+    one.push_back({window + 2 * kDay, MarkerKind::Start, StartHint::ColdBoot});
+    one.push_back({window + 2 * kDay + 1000, MarkerKind::Crash});
+    in.history = buildPowerHistory(std::move(one), window, in.nowUnixMs, false);
+    const auto outOne = buildLifetime(in);
+    const Finding* g = finding(outOne, L"lifetime.history");
+    CHECK(g && g->explanation.find(L"1 session(s) ended without a recorded shutdown (crash, reset or power loss)") != std::wstring::npos);
+}
+
 TEST_CASE("lifetime: GPU on-time is an estimate clipped to the log, software adapters skipped") {
     const auto out = buildLifetime(realLike());
     std::size_t gpus = 0;

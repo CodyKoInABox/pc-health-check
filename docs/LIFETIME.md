@@ -31,7 +31,7 @@ Every number on the **Uptime & lifetime** page is one of three kinds, and the pa
 | | `lifetime.awake_since_start_h` | `QueryUnbiasedInterruptTime` (the same, minus time asleep or hibernated) |
 | | `lifetime.fast_startup` | `HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Power\HiberbootEnabled` |
 | | `lifetime.last_power_on`, `lifetime.last_power_on_kind`, `lifetime.awake_since_power_on_h` | Newest full or Fast Startup start in the System log |
-| `lifetime/history` | `lifetime.log_since`, `lifetime.log_days`, `lifetime.awake_h`, `lifetime.awake_per_day_h`, `lifetime.boots`, `lifetime.cold_boots`, `lifetime.fast_boots`, `lifetime.resumes`, `lifetime.unknown_end_sessions`, `lifetime.unexpected_shutdowns`, `lifetime.log_capped` (only when capped) | System event log, see below |
+| `lifetime/history` | `lifetime.log_since`, `lifetime.log_days`, `lifetime.awake_h`, `lifetime.awake_per_day_h`, `lifetime.boots`, `lifetime.cold_boots`, `lifetime.fast_boots`, `lifetime.resumes`, `lifetime.unknown_end_sessions`, `lifetime.unknown_end_short` (only when there are some), `lifetime.unexpected_shutdowns`, `lifetime.log_capped` (only when capped) | System event log, see below |
 | `lifetime/gpu/N` | `lifetime.device_first_installed`, `lifetime.device_last_connected` | `DEVPKEY_Device_FirstInstallDate`, `DEVPKEY_Device_LastArrivalDate` (display class, present devices) |
 | | `lifetime.gpu_on_hours_estimate`, `lifetime.estimate_from`, `lifetime.estimate_note` | **Estimate**, see "Graphics card" |
 | `lifetime/monitor/N` | `lifetime.monitor_maker`, `lifetime.monitor_model`, `lifetime.monitor_made`, `lifetime.device_first_installed` | Monitor EDID (`Device Parameters\EDID`, read through `SetupDiOpenDevRegKey` with `KEY_READ`) |
@@ -80,8 +80,11 @@ How the timeline is built (`buildPowerHistory`, unit-tested):
    hibernation, switched off) is not counted, so totals are **awake time**.
 4. A start that follows a start with no stop in between means the earlier session ended without
    a recorded end (a crash, reset or power loss, or a sleep Windows did not log as Kernel-Power
-   42; the wake event's `SleepTime` closes most of those): its end is unknown, so it is counted in
+   42; the wake event's `SleepTime` closes the ones it can; on a real Windows 10 PC with 753 resumes it changed none of the 391 unknown ends, so those have another cause that is not known yet): its end is unknown, so it is counted in
    `lifetime.unknown_end_sessions` and its time is left out. Totals are therefore a **minimum**.
+   `lifetime.unknown_end_short` counts those whose next start came within 10 minutes. When there
+   are more of them than logged unexpected shutdowns, the finding says so instead of calling them
+   crashes: the unexpected shutdowns (Kernel-Power 41 / EventLog 6008) are counted separately.
 5. If the log begins in the middle of a session (the first marker is a stop), that session is
    counted from the oldest record of the log: the log only records while Windows is running.
 6. The window is the oldest record still in the System log (`oldestEventUnixMs`). If a query hits

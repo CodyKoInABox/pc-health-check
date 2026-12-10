@@ -68,7 +68,8 @@ struct PowerHistory {
     std::size_t coldBoots = 0;
     std::size_t fastStartupBoots = 0;
     std::size_t resumes = 0;             // From sleep or hibernation.
-    std::size_t unknownEnds = 0;         // Sessions whose end is not in the log (crash, power loss, reset).
+    std::size_t unknownEnds = 0;         // Starts that follow a start with no stop between: a crash, power loss or reset, or a sleep the log does not mark.
+    std::size_t unknownEndsShort = 0;    // Of those, the next start came within kShortSessionMs of the session's start.
     std::size_t crashMarkers = 0;        // Kernel-Power 41 / EventLog 6008 groups seen.
     std::int64_t awakeMs = 0;            // Sum of the sessions below.
     std::optional<std::int64_t> lastPowerOnUnixMs;  // Newest cold or Fast Startup boot.
@@ -81,6 +82,10 @@ struct PowerHistory {
 // Markers that close together (within this gap) and of the same kind describe one transition:
 // a boot logs Kernel-General 12, Kernel-Boot 27 and EventLog 6005 within seconds of each other.
 inline constexpr std::int64_t kMarkerGroupGapMs = 5 * 60 * 1000;
+
+// A start followed by another start this soon, with no recorded stop between them, is counted
+// in PowerHistory::unknownEndsShort: it says how many "unknown ends" are not hours-long sessions.
+inline constexpr std::int64_t kShortSessionMs = 10 * 60 * 1000;
 
 // Builds the timeline. `markers` may be in any order. `windowStartUnixMs` is the oldest record
 // in the System log; markers older than that (clock changes) are ignored.
