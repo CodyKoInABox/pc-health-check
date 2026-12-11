@@ -27,7 +27,7 @@ before speed and tidiness.
 | Tip | Triggered by | Difficulty |
 |---|---|---|
 | Back up the files on this drive now | SMART overall, NVMe critical warning / spare / media errors, ATA reallocated / uncorrectable / pending / failing attributes, disk errors (and the disk-errors-and-damage correlation) | Easy |
-| Find out why the PC switches off by itself | `stability.unexpected-shutdowns` | Moderate |
+| Check why the PC shut down unexpectedly | `stability.unexpected-shutdowns` | Moderate |
 | Track down the blue screens | `stability.bugchecks` | Moderate |
 | Bring the hardware back to stock settings | WHEA errors (fatal or corrected), GPU ECC errors, optional CPU computation and memory pattern tests | Advanced |
 | Check the drive for file system errors | `stability.filesystem-corruption` | Moderate |
