@@ -6,6 +6,11 @@ on:
     paths:
       - 'site/**'
       - '.github/workflows/pages.yml'
+      # The Report Viewer's texts are generated from these (tools/gen_site_guide.py).
+      - 'tools/gen_site_guide.py'
+      - 'src/core/guide/**'
+      - 'src/core/*/labels.cpp'
+      - 'src/core/compare/metric_policy.cpp'
   workflow_dispatch:
 
 permissions:
@@ -27,6 +32,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v6
+      # Refresh the Report Viewer's tips and labels from the app's C++ tables, so the site
+      # always matches the source even if site/viewer/guide-data.js was not regenerated.
+      - name: Generate Report Viewer guide data
+        run: python3 tools/gen_site_guide.py
       - uses: actions/upload-pages-artifact@v5
         with:
           path: site

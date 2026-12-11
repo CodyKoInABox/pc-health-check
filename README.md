@@ -15,6 +15,9 @@ slightly old-school Windows 7-era utility in the spirit of CPU-Z, HWiNFO and Cry
 
 Website: <https://codykoinabox.github.io/pc-health-check/> (source in [`site/`](site/)).
 
+Already have a saved JSON report? The [Report Viewer](https://codykoinabox.github.io/pc-health-check/viewer.html) shows it as a modern
+dashboard, entirely in your browser (nothing is uploaded).
+
 ## Download
 
 Download the bare `pc-health-check.exe` and run it. There is no installer and nothing to unzip.

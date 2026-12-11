@@ -1,0 +1,2026 @@
+{
+  "schemaVersion": 1,
+  "format": "pc-health-check-report",
+  "tool": {
+    "name": "PC Health Check",
+    "version": "0.2.2"
+  },
+  "machine": {
+    "name": "DEMO-PC"
+  },
+  "run": {
+    "startedUtc": "2026-12-11T12:00:00.000Z",
+    "finishedUtc": "2026-12-11T12:00:14.250Z",
+    "startedUnixMs": 1796990400000,
+    "finishedUnixMs": 1796990414250,
+    "elevated": false
+  },
+  "summary": {
+    "totals": {
+      "confirmed": 1,
+      "possible": 5,
+      "unavailable": 5,
+      "ok": 15
+    },
+    "categories": [
+      {
+        "category": "system",
+        "checked": true,
+        "worst": null,
+        "confirmed": 0,
+        "possible": 0,
+        "unavailable": 0,
+        "ok": 0
+      },
+      {
+        "category": "processor",
+        "checked": true,
+        "worst": "unavailable",
+        "confirmed": 0,
+        "possible": 0,
+        "unavailable": 2,
+        "ok": 1
+      },
+      {
+        "category": "memory",
+        "checked": true,
+        "worst": "unavailable",
+        "confirmed": 0,
+        "possible": 0,
+        "unavailable": 1,
+        "ok": 2
+      },
+      {
+        "category": "storage",
+        "checked": true,
+        "worst": "confirmed",
+        "confirmed": 1,
+        "possible": 1,
+        "unavailable": 1,
+        "ok": 4
+      },
+      {
+        "category": "graphics",
+        "checked": true,
+        "worst": "ok",
+        "confirmed": 0,
+        "possible": 0,
+        "unavailable": 0,
+        "ok": 2
+      },
+      {
+        "category": "battery",
+        "checked": false,
+        "worst": null,
+        "confirmed": 0,
+        "possible": 0,
+        "unavailable": 0,
+        "ok": 0
+      },
+      {
+        "category": "thermal",
+        "checked": false,
+        "worst": null,
+        "confirmed": 0,
+        "possible": 0,
+        "unavailable": 0,
+        "ok": 0
+      },
+      {
+        "category": "stability",
+        "checked": true,
+        "worst": "possible",
+        "confirmed": 0,
+        "possible": 1,
+        "unavailable": 0,
+        "ok": 2
+      },
+      {
+        "category": "os-integrity",
+        "checked": true,
+        "worst": "possible",
+        "confirmed": 0,
+        "possible": 1,
+        "unavailable": 1,
+        "ok": 1
+      },
+      {
+        "category": "security",
+        "checked": true,
+        "worst": "ok",
+        "confirmed": 0,
+        "possible": 0,
+        "unavailable": 0,
+        "ok": 3
+      },
+      {
+        "category": "configuration",
+        "checked": true,
+        "worst": "possible",
+        "confirmed": 0,
+        "possible": 2,
+        "unavailable": 0,
+        "ok": 0
+      },
+      {
+        "category": "performance",
+        "checked": false,
+        "worst": null,
+        "confirmed": 0,
+        "possible": 0,
+        "unavailable": 0,
+        "ok": 0
+      }
+    ]
+  },
+  "components": [
+    {
+      "id": "system/os",
+      "category": "system",
+      "name": "Operating system",
+      "properties": [
+        {
+          "key": "os.name",
+          "type": "string",
+          "value": "Windows 11 Pro",
+          "unit": "",
+          "source": "Registry: HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion"
+        },
+        {
+          "key": "os.edition",
+          "type": "string",
+          "value": "Professional",
+          "unit": "",
+          "source": "Registry: HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion"
+        },
+        {
+          "key": "os.version",
+          "type": "string",
+          "value": "24H2",
+          "unit": "",
+          "source": "Registry: HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion"
+        },
+        {
+          "key": "os.build",
+          "type": "string",
+          "value": "26100.2605",
+          "unit": "",
+          "source": "Registry: HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion"
+        },
+        {
+          "key": "os.install_date",
+          "type": "string",
+          "value": "2024-03-02 (UTC)",
+          "unit": "",
+          "source": "Registry: HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion"
+        },
+        {
+          "key": "os.last_boot",
+          "type": "string",
+          "value": "2026-12-09 08:14:03 UTC",
+          "unit": "",
+          "source": "GetTickCount64"
+        },
+        {
+          "key": "os.uptime",
+          "type": "string",
+          "value": "2 d 3 h 45 min",
+          "unit": "",
+          "source": "GetTickCount64"
+        }
+      ]
+    },
+    {
+      "id": "system/computer",
+      "category": "system",
+      "name": "Computer",
+      "properties": [
+        {
+          "key": "computer.name",
+          "type": "string",
+          "value": "DEMO-PC",
+          "unit": "",
+          "source": "GetComputerNameExW"
+        },
+        {
+          "key": "computer.manufacturer",
+          "type": "string",
+          "value": "Example Systems",
+          "unit": "",
+          "source": "SMBIOS system information"
+        },
+        {
+          "key": "computer.model",
+          "type": "string",
+          "value": "Demo Tower 5",
+          "unit": "",
+          "source": "SMBIOS system information"
+        },
+        {
+          "key": "computer.chassis",
+          "type": "string",
+          "value": "Desktop",
+          "unit": "",
+          "source": "SMBIOS chassis"
+        },
+        {
+          "key": "board.manufacturer",
+          "type": "string",
+          "value": "Example Boards Inc.",
+          "unit": "",
+          "source": "SMBIOS baseboard"
+        },
+        {
+          "key": "board.model",
+          "type": "string",
+          "value": "X570 DEMO WIFI",
+          "unit": "",
+          "source": "SMBIOS baseboard"
+        }
+      ]
+    },
+    {
+      "id": "system/firmware",
+      "category": "configuration",
+      "name": "Firmware (BIOS / UEFI)",
+      "properties": [
+        {
+          "key": "firmware.mode",
+          "type": "string",
+          "value": "UEFI",
+          "unit": "",
+          "source": "GetFirmwareType"
+        },
+        {
+          "key": "bios.vendor",
+          "type": "string",
+          "value": "Example Firmware",
+          "unit": "",
+          "source": "SMBIOS BIOS information"
+        },
+        {
+          "key": "bios.version",
+          "type": "string",
+          "value": "2.40",
+          "unit": "",
+          "source": "SMBIOS BIOS information"
+        },
+        {
+          "key": "bios.date",
+          "type": "string",
+          "value": "2021-06-18",
+          "unit": "",
+          "source": "SMBIOS BIOS information"
+        },
+        {
+          "key": "bios.age_years",
+          "type": "float",
+          "value": 5.5,
+          "unit": "years",
+          "source": "SMBIOS BIOS information"
+        },
+        {
+          "key": "smbios.version",
+          "type": "string",
+          "value": "3.3",
+          "unit": "",
+          "source": "SMBIOS"
+        }
+      ]
+    },
+    {
+      "id": "system/platform_security",
+      "category": "security",
+      "name": "Platform security",
+      "properties": [
+        {
+          "key": "security.secure_boot",
+          "type": "bool",
+          "value": true,
+          "unit": "",
+          "source": "Registry: SecureBoot\\State"
+        },
+        {
+          "key": "security.tpm_present",
+          "type": "bool",
+          "value": true,
+          "unit": "",
+          "source": "Win32_Tpm"
+        },
+        {
+          "key": "security.tpm_version",
+          "type": "string",
+          "value": "2.0",
+          "unit": "",
+          "source": "Win32_Tpm"
+        }
+      ]
+    },
+    {
+      "id": "system/cpu",
+      "category": "processor",
+      "name": "Processor",
+      "properties": [
+        {
+          "key": "cpu.name",
+          "type": "string",
+          "value": "AMD Ryzen 7 5800X 8-Core Processor",
+          "unit": "",
+          "source": "Registry: CentralProcessor\\0"
+        },
+        {
+          "key": "cpu.vendor",
+          "type": "string",
+          "value": "AuthenticAMD",
+          "unit": "",
+          "source": "CPUID"
+        },
+        {
+          "key": "cpu.nominal_mhz",
+          "type": "int",
+          "value": 3800,
+          "unit": "MHz",
+          "source": "Registry: CentralProcessor\\0"
+        },
+        {
+          "key": "cpu.cores",
+          "type": "int",
+          "value": 8,
+          "unit": "",
+          "source": "GetLogicalProcessorInformationEx"
+        },
+        {
+          "key": "cpu.threads",
+          "type": "int",
+          "value": 16,
+          "unit": "",
+          "source": "GetLogicalProcessorInformationEx"
+        }
+      ]
+    },
+    {
+      "id": "system/memory",
+      "category": "memory",
+      "name": "Memory",
+      "properties": [
+        {
+          "key": "memory.installed_gib",
+          "type": "float",
+          "value": 32.0,
+          "unit": "GiB",
+          "source": "GetPhysicallyInstalledSystemMemory"
+        },
+        {
+          "key": "memory.usable_gib",
+          "type": "float",
+          "value": 31.9,
+          "unit": "GiB",
+          "source": "GlobalMemoryStatusEx"
+        },
+        {
+          "key": "memory.available_gib",
+          "type": "float",
+          "value": 18.4,
+          "unit": "GiB",
+          "source": "GlobalMemoryStatusEx"
+        },
+        {
+          "key": "memory.load_pct",
+          "type": "int",
+          "value": 42,
+          "unit": "%",
+          "source": "GlobalMemoryStatusEx"
+        },
+        {
+          "key": "memory.slots_total",
+          "type": "int",
+          "value": 4,
+          "unit": "",
+          "source": "SMBIOS type 16"
+        },
+        {
+          "key": "memory.slots_populated",
+          "type": "int",
+          "value": 2,
+          "unit": "",
+          "source": "SMBIOS type 17"
+        },
+        {
+          "key": "memory.type",
+          "type": "string",
+          "value": "DDR4",
+          "unit": "",
+          "source": "SMBIOS type 17"
+        },
+        {
+          "key": "memory.rated_mhz",
+          "type": "int",
+          "value": 3200,
+          "unit": "MT/s",
+          "source": "SMBIOS type 17"
+        },
+        {
+          "key": "memory.configured_mhz",
+          "type": "int",
+          "value": 3200,
+          "unit": "MT/s",
+          "source": "SMBIOS type 17"
+        }
+      ]
+    },
+    {
+      "id": "cpu/processor",
+      "category": "processor",
+      "name": "Processor",
+      "properties": [
+        {
+          "key": "cpu.name",
+          "type": "string",
+          "value": "AMD Ryzen 7 5800X 8-Core Processor",
+          "unit": "",
+          "source": "CPUID"
+        },
+        {
+          "key": "cpu.cores",
+          "type": "int",
+          "value": 8,
+          "unit": "",
+          "source": "GetLogicalProcessorInformationEx"
+        },
+        {
+          "key": "cpu.threads",
+          "type": "int",
+          "value": 16,
+          "unit": "",
+          "source": "GetLogicalProcessorInformationEx"
+        },
+        {
+          "key": "cpu.base_mhz",
+          "type": "int",
+          "value": 3800,
+          "unit": "MHz",
+          "source": "CallNtPowerInformation"
+        },
+        {
+          "key": "cpu.max_boost_mhz",
+          "type": "int",
+          "value": 4700,
+          "unit": "MHz",
+          "source": "CPUID leaf 16h"
+        },
+        {
+          "key": "cpu.effective_mhz",
+          "type": "int",
+          "value": 4412,
+          "unit": "MHz",
+          "source": "Performance counters"
+        },
+        {
+          "key": "cpu.utilization_pct",
+          "type": "float",
+          "value": 9.8,
+          "unit": "%",
+          "source": "Performance counters"
+        },
+        {
+          "key": "cpu.thermal_throttling_observed",
+          "type": "bool",
+          "value": false,
+          "unit": "",
+          "source": "Performance counters"
+        },
+        {
+          "key": "cpu.temperature_c",
+          "type": "unavailable",
+          "reason": "reading the processor's temperature sensor requires a kernel driver, which this program never installs",
+          "unit": "°C",
+          "source": "Not measured"
+        }
+      ]
+    },
+    {
+      "id": "cpu/acpi-zone",
+      "category": "thermal",
+      "name": "Motherboard ACPI thermal zone (not the CPU die)",
+      "properties": [
+        {
+          "key": "acpi.zone_temperature_c",
+          "type": "float",
+          "value": 34.8,
+          "unit": "°C",
+          "source": "WMI ROOT\\WMI MSAcpi_ThermalZoneTemperature"
+        }
+      ]
+    },
+    {
+      "id": "memory/module/0",
+      "category": "memory",
+      "name": "Module DIMM_A2",
+      "properties": [
+        {
+          "key": "memory.module_slot",
+          "type": "string",
+          "value": "DIMM_A2",
+          "unit": "",
+          "source": "SMBIOS type 17"
+        },
+        {
+          "key": "memory.module_manufacturer",
+          "type": "string",
+          "value": "Example Memory",
+          "unit": "",
+          "source": "SMBIOS type 17"
+        },
+        {
+          "key": "memory.module_size_gib",
+          "type": "float",
+          "value": 16.0,
+          "unit": "GiB",
+          "source": "SMBIOS type 17"
+        },
+        {
+          "key": "memory.module_rated_mts",
+          "type": "int",
+          "value": 3200,
+          "unit": "MT/s",
+          "source": "SMBIOS type 17"
+        },
+        {
+          "key": "memory.module_configured_mts",
+          "type": "int",
+          "value": 3200,
+          "unit": "MT/s",
+          "source": "SMBIOS type 17"
+        }
+      ]
+    },
+    {
+      "id": "memory/module/1",
+      "category": "memory",
+      "name": "Module DIMM_B2",
+      "properties": [
+        {
+          "key": "memory.module_slot",
+          "type": "string",
+          "value": "DIMM_B2",
+          "unit": "",
+          "source": "SMBIOS type 17"
+        },
+        {
+          "key": "memory.module_manufacturer",
+          "type": "string",
+          "value": "Example Memory",
+          "unit": "",
+          "source": "SMBIOS type 17"
+        },
+        {
+          "key": "memory.module_size_gib",
+          "type": "float",
+          "value": 16.0,
+          "unit": "GiB",
+          "source": "SMBIOS type 17"
+        },
+        {
+          "key": "memory.module_rated_mts",
+          "type": "int",
+          "value": 3200,
+          "unit": "MT/s",
+          "source": "SMBIOS type 17"
+        },
+        {
+          "key": "memory.module_configured_mts",
+          "type": "int",
+          "value": 3200,
+          "unit": "MT/s",
+          "source": "SMBIOS type 17"
+        }
+      ]
+    },
+    {
+      "id": "memory/commit",
+      "category": "memory",
+      "name": "Commit and page file",
+      "properties": [
+        {
+          "key": "memory.commit_used_gib",
+          "type": "float",
+          "value": 21.6,
+          "unit": "GiB",
+          "source": "GetPerformanceInfo"
+        },
+        {
+          "key": "memory.commit_limit_gib",
+          "type": "float",
+          "value": 36.9,
+          "unit": "GiB",
+          "source": "GetPerformanceInfo"
+        },
+        {
+          "key": "memory.commit_peak_gib",
+          "type": "float",
+          "value": 30.2,
+          "unit": "GiB",
+          "source": "GetPerformanceInfo"
+        },
+        {
+          "key": "memory.commit_peak_pct",
+          "type": "float",
+          "value": 81.8,
+          "unit": "%",
+          "source": "GetPerformanceInfo"
+        },
+        {
+          "key": "memory.pagefile_config",
+          "type": "string",
+          "value": "Automatic (Windows manages all drives)",
+          "unit": "",
+          "source": "Registry: Memory Management"
+        }
+      ]
+    },
+    {
+      "id": "storage/disk-demo0",
+      "category": "storage",
+      "name": "Disk 0: Example NVMe SSD 1TB",
+      "properties": [
+        {
+          "key": "disk.number",
+          "type": "int",
+          "value": 0,
+          "unit": "",
+          "source": ""
+        },
+        {
+          "key": "disk.model",
+          "type": "string",
+          "value": "Example NVMe SSD 1TB",
+          "unit": "",
+          "source": "IOCTL_STORAGE_QUERY_PROPERTY"
+        },
+        {
+          "key": "disk.serial_masked",
+          "type": "string",
+          "value": "************0001",
+          "unit": "",
+          "source": "Masked to the last 4 characters"
+        },
+        {
+          "key": "disk.bus_type",
+          "type": "string",
+          "value": "NVMe",
+          "unit": "",
+          "source": ""
+        },
+        {
+          "key": "disk.media_type",
+          "type": "string",
+          "value": "NVMe",
+          "unit": "",
+          "source": ""
+        },
+        {
+          "key": "disk.capacity_gb",
+          "type": "float",
+          "value": 1000.2,
+          "unit": "GB",
+          "source": ""
+        },
+        {
+          "key": "disk.temperature_c",
+          "type": "int",
+          "value": 44,
+          "unit": "°C",
+          "source": "NVMe SMART/Health log (LID 02h)"
+        },
+        {
+          "key": "nvme.critical_warning",
+          "type": "int",
+          "value": 0,
+          "unit": "",
+          "source": "NVMe SMART/Health log (LID 02h)"
+        },
+        {
+          "key": "nvme.available_spare_pct",
+          "type": "int",
+          "value": 100,
+          "unit": "%",
+          "source": "NVMe SMART/Health log (LID 02h)"
+        },
+        {
+          "key": "nvme.percentage_used",
+          "type": "int",
+          "value": 12,
+          "unit": "%",
+          "source": "NVMe SMART/Health log (LID 02h)"
+        },
+        {
+          "key": "nvme.media_errors",
+          "type": "int",
+          "value": 0,
+          "unit": "",
+          "source": "NVMe SMART/Health log (LID 02h)"
+        },
+        {
+          "key": "nvme.power_on_hours",
+          "type": "int",
+          "value": 9874,
+          "unit": "h",
+          "source": "NVMe SMART/Health log (LID 02h)"
+        },
+        {
+          "key": "nvme.power_cycles",
+          "type": "int",
+          "value": 1432,
+          "unit": "",
+          "source": "NVMe SMART/Health log (LID 02h)"
+        },
+        {
+          "key": "nvme.unsafe_shutdowns",
+          "type": "int",
+          "value": 21,
+          "unit": "",
+          "source": "NVMe SMART/Health log (LID 02h)"
+        },
+        {
+          "key": "nvme.data_read_gb",
+          "type": "float",
+          "value": 61234.5,
+          "unit": "GB",
+          "source": "NVMe SMART/Health log (LID 02h)"
+        },
+        {
+          "key": "nvme.data_written_gb",
+          "type": "float",
+          "value": 48120.7,
+          "unit": "GB",
+          "source": "NVMe SMART/Health log (LID 02h)"
+        }
+      ]
+    },
+    {
+      "id": "storage/disk-demo1",
+      "category": "storage",
+      "name": "Disk 1: Example HDD 4TB",
+      "properties": [
+        {
+          "key": "disk.number",
+          "type": "int",
+          "value": 1,
+          "unit": "",
+          "source": ""
+        },
+        {
+          "key": "disk.model",
+          "type": "string",
+          "value": "Example HDD 4TB",
+          "unit": "",
+          "source": "IOCTL_STORAGE_QUERY_PROPERTY"
+        },
+        {
+          "key": "disk.serial_masked",
+          "type": "string",
+          "value": "************0002",
+          "unit": "",
+          "source": "Masked to the last 4 characters"
+        },
+        {
+          "key": "disk.bus_type",
+          "type": "string",
+          "value": "SATA",
+          "unit": "",
+          "source": ""
+        },
+        {
+          "key": "disk.media_type",
+          "type": "string",
+          "value": "HDD",
+          "unit": "",
+          "source": ""
+        },
+        {
+          "key": "disk.capacity_gb",
+          "type": "float",
+          "value": 4000.8,
+          "unit": "GB",
+          "source": ""
+        },
+        {
+          "key": "disk.temperature_c",
+          "type": "int",
+          "value": 38,
+          "unit": "°C",
+          "source": "ATA SMART READ DATA"
+        },
+        {
+          "key": "ata.reallocated_sectors",
+          "type": "int",
+          "value": 24,
+          "unit": "",
+          "source": "ATA SMART READ DATA"
+        },
+        {
+          "key": "ata.pending_sectors",
+          "type": "int",
+          "value": 0,
+          "unit": "",
+          "source": "ATA SMART READ DATA"
+        },
+        {
+          "key": "ata.crc_errors",
+          "type": "int",
+          "value": 0,
+          "unit": "",
+          "source": "ATA SMART READ DATA"
+        },
+        {
+          "key": "ata.power_on_hours",
+          "type": "int",
+          "value": 31502,
+          "unit": "h",
+          "source": "ATA SMART READ DATA"
+        },
+        {
+          "key": "ata.power_cycles",
+          "type": "int",
+          "value": 2210,
+          "unit": "",
+          "source": "ATA SMART READ DATA"
+        }
+      ]
+    },
+    {
+      "id": "storage/disk-demo2",
+      "category": "storage",
+      "name": "Disk 2",
+      "properties": [
+        {
+          "key": "disk.number",
+          "type": "int",
+          "value": 2,
+          "unit": "",
+          "source": ""
+        },
+        {
+          "key": "disk.model",
+          "type": "unavailable",
+          "reason": "The drive reported no model name",
+          "unit": "",
+          "source": "IOCTL_STORAGE_QUERY_PROPERTY"
+        },
+        {
+          "key": "disk.bus_type",
+          "type": "string",
+          "value": "USB",
+          "unit": "",
+          "source": ""
+        },
+        {
+          "key": "disk.media_type",
+          "type": "string",
+          "value": "SSD",
+          "unit": "",
+          "source": ""
+        },
+        {
+          "key": "disk.capacity_gb",
+          "type": "float",
+          "value": 500.1,
+          "unit": "GB",
+          "source": ""
+        },
+        {
+          "key": "disk.health_data",
+          "type": "unavailable",
+          "reason": "The USB enclosure did not pass the drive's health data through (SAT pass-through refused). This says nothing about the drive itself.",
+          "unit": "",
+          "source": "ATA SMART READ DATA"
+        }
+      ]
+    },
+    {
+      "id": "storage/volume/C:\\",
+      "category": "storage",
+      "name": "Volume C: (Windows)",
+      "properties": [
+        {
+          "key": "volume.mount_points",
+          "type": "string",
+          "value": "C:\\",
+          "unit": "",
+          "source": ""
+        },
+        {
+          "key": "volume.label",
+          "type": "string",
+          "value": "Windows",
+          "unit": "",
+          "source": ""
+        },
+        {
+          "key": "volume.file_system",
+          "type": "string",
+          "value": "NTFS",
+          "unit": "",
+          "source": ""
+        },
+        {
+          "key": "volume.capacity_gb",
+          "type": "float",
+          "value": 999.5,
+          "unit": "GB",
+          "source": "GetDiskFreeSpaceExW"
+        },
+        {
+          "key": "volume.free_gb",
+          "type": "float",
+          "value": 412.8,
+          "unit": "GB",
+          "source": "GetDiskFreeSpaceExW"
+        },
+        {
+          "key": "volume.free_pct",
+          "type": "float",
+          "value": 41.3,
+          "unit": "%",
+          "source": "GetDiskFreeSpaceExW"
+        },
+        {
+          "key": "volume.disks",
+          "type": "string",
+          "value": "Disk 0",
+          "unit": "",
+          "source": "IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS"
+        }
+      ]
+    },
+    {
+      "id": "storage/volume/D:\\",
+      "category": "storage",
+      "name": "Volume D: (Games)",
+      "properties": [
+        {
+          "key": "volume.mount_points",
+          "type": "string",
+          "value": "D:\\",
+          "unit": "",
+          "source": ""
+        },
+        {
+          "key": "volume.label",
+          "type": "string",
+          "value": "Games",
+          "unit": "",
+          "source": ""
+        },
+        {
+          "key": "volume.file_system",
+          "type": "string",
+          "value": "NTFS",
+          "unit": "",
+          "source": ""
+        },
+        {
+          "key": "volume.capacity_gb",
+          "type": "float",
+          "value": 4000.6,
+          "unit": "GB",
+          "source": "GetDiskFreeSpaceExW"
+        },
+        {
+          "key": "volume.free_gb",
+          "type": "float",
+          "value": 236.0,
+          "unit": "GB",
+          "source": "GetDiskFreeSpaceExW"
+        },
+        {
+          "key": "volume.free_pct",
+          "type": "float",
+          "value": 5.9,
+          "unit": "%",
+          "source": "GetDiskFreeSpaceExW"
+        },
+        {
+          "key": "volume.disks",
+          "type": "string",
+          "value": "Disk 1",
+          "unit": "",
+          "source": "IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS"
+        }
+      ]
+    },
+    {
+      "id": "gpu/0",
+      "category": "graphics",
+      "name": "Example GeForce RTX 3070",
+      "properties": [
+        {
+          "key": "gpu.name",
+          "type": "string",
+          "value": "Example GeForce RTX 3070",
+          "unit": "",
+          "source": "DXGI"
+        },
+        {
+          "key": "gpu.vendor",
+          "type": "string",
+          "value": "NVIDIA",
+          "unit": "",
+          "source": "PCI vendor id"
+        },
+        {
+          "key": "gpu.dedicated_memory_mb",
+          "type": "int",
+          "value": 8192,
+          "unit": "MB",
+          "source": "DXGI"
+        },
+        {
+          "key": "gpu.driver_version",
+          "type": "string",
+          "value": "32.0.15.6614",
+          "unit": "",
+          "source": "SetupAPI"
+        },
+        {
+          "key": "gpu.nvidia_driver_version",
+          "type": "string",
+          "value": "566.14",
+          "unit": "",
+          "source": "NVIDIA NVML"
+        },
+        {
+          "key": "gpu.driver_date",
+          "type": "string",
+          "value": "2026-08-20",
+          "unit": "",
+          "source": "SetupAPI"
+        },
+        {
+          "key": "gpu.temperature_c",
+          "type": "int",
+          "value": 52,
+          "unit": "°C",
+          "source": "NVIDIA NVML"
+        },
+        {
+          "key": "gpu.temperature_slowdown_c",
+          "type": "int",
+          "value": 93,
+          "unit": "°C",
+          "source": "NVIDIA NVML"
+        },
+        {
+          "key": "gpu.fan_percent",
+          "type": "int",
+          "value": 38,
+          "unit": "%",
+          "source": "NVIDIA NVML"
+        },
+        {
+          "key": "gpu.power_w",
+          "type": "float",
+          "value": 41.5,
+          "unit": "W",
+          "source": "NVIDIA NVML"
+        },
+        {
+          "key": "gpu.pcie_link_width",
+          "type": "int",
+          "value": 16,
+          "unit": "",
+          "source": "SetupAPI"
+        },
+        {
+          "key": "gpu.pcie_max_link_width",
+          "type": "int",
+          "value": 16,
+          "unit": "",
+          "source": "SetupAPI"
+        }
+      ]
+    },
+    {
+      "id": "events",
+      "category": "stability",
+      "name": "Event log",
+      "properties": [
+        {
+          "key": "events.window_days",
+          "type": "int",
+          "value": 30,
+          "unit": "days",
+          "source": "Scan settings"
+        },
+        {
+          "key": "events.history_days",
+          "type": "int",
+          "value": 90,
+          "unit": "days",
+          "source": "Scan settings"
+        },
+        {
+          "key": "events.whea_hardware_errors",
+          "type": "int",
+          "value": 0,
+          "unit": "",
+          "source": "System event log"
+        },
+        {
+          "key": "events.whea_corrected_errors",
+          "type": "int",
+          "value": 0,
+          "unit": "",
+          "source": "System event log"
+        },
+        {
+          "key": "events.bugchecks",
+          "type": "int",
+          "value": 1,
+          "unit": "",
+          "source": "System event log"
+        },
+        {
+          "key": "events.bugchecks.last_seen",
+          "type": "string",
+          "value": "2026-11-28 21:40:12 UTC",
+          "unit": "",
+          "source": "System event log"
+        },
+        {
+          "key": "events.bugchecks.stop_codes",
+          "type": "string",
+          "value": "0x0000001A (MEMORY_MANAGEMENT)",
+          "unit": "",
+          "source": "Crash dump header"
+        },
+        {
+          "key": "events.unexpected_shutdowns",
+          "type": "int",
+          "value": 0,
+          "unit": "",
+          "source": "System event log"
+        },
+        {
+          "key": "events.disk_errors",
+          "type": "int",
+          "value": 0,
+          "unit": "",
+          "source": "System event log"
+        },
+        {
+          "key": "events.filesystem_corruption",
+          "type": "int",
+          "value": 0,
+          "unit": "",
+          "source": "System event log"
+        },
+        {
+          "key": "events.gpu_driver_resets",
+          "type": "int",
+          "value": 0,
+          "unit": "",
+          "source": "System event log"
+        },
+        {
+          "key": "events.app_crashes",
+          "type": "int",
+          "value": 4,
+          "unit": "",
+          "source": "Application event log"
+        },
+        {
+          "key": "events.app_hangs",
+          "type": "int",
+          "value": 1,
+          "unit": "",
+          "source": "Application event log"
+        },
+        {
+          "key": "events.reliability_index",
+          "type": "float",
+          "value": 6.8,
+          "unit": "",
+          "source": "Win32_ReliabilityStabilityMetrics"
+        }
+      ]
+    },
+    {
+      "id": "events/incident/1",
+      "category": "stability",
+      "name": "Blue screen",
+      "properties": [
+        {
+          "key": "time",
+          "type": "string",
+          "value": "2026-11-28 21:40:12 UTC",
+          "unit": "",
+          "source": "System event log"
+        },
+        {
+          "key": "provider",
+          "type": "string",
+          "value": "Microsoft-Windows-WER-SystemErrorReporting",
+          "unit": "",
+          "source": "System event log"
+        },
+        {
+          "key": "event_id",
+          "type": "int",
+          "value": 1001,
+          "unit": "",
+          "source": "System event log"
+        },
+        {
+          "key": "summary",
+          "type": "string",
+          "value": "The computer restarted after a bug check (blue screen)",
+          "unit": "",
+          "source": "System event log"
+        }
+      ]
+    },
+    {
+      "id": "lifetime/uptime",
+      "category": "system",
+      "name": "Uptime",
+      "properties": [
+        {
+          "key": "lifetime.uptime_h",
+          "type": "float",
+          "value": 51.8,
+          "unit": "h",
+          "source": "GetTickCount64"
+        },
+        {
+          "key": "lifetime.awake_since_start_h",
+          "type": "float",
+          "value": 44.2,
+          "unit": "h",
+          "source": "QueryUnbiasedInterruptTime"
+        },
+        {
+          "key": "lifetime.fast_startup",
+          "type": "bool",
+          "value": false,
+          "unit": "",
+          "source": "Registry: HiberbootEnabled"
+        },
+        {
+          "key": "lifetime.last_power_on",
+          "type": "string",
+          "value": "2026-12-09 08:13:51 UTC",
+          "unit": "",
+          "source": "System event log"
+        },
+        {
+          "key": "lifetime.last_power_on_kind",
+          "type": "string",
+          "value": "Full start (cold boot or restart)",
+          "unit": "",
+          "source": "System event log"
+        }
+      ]
+    },
+    {
+      "id": "lifetime/history",
+      "category": "system",
+      "name": "Power-on history (System event log)",
+      "properties": [
+        {
+          "key": "lifetime.log_since",
+          "type": "string",
+          "value": "2025-09-14 07:02:11 UTC",
+          "unit": "",
+          "source": "System event log"
+        },
+        {
+          "key": "lifetime.log_days",
+          "type": "float",
+          "value": 453.0,
+          "unit": "days",
+          "source": "System event log"
+        },
+        {
+          "key": "lifetime.awake_h",
+          "type": "float",
+          "value": 3920.4,
+          "unit": "h",
+          "source": "System event log"
+        },
+        {
+          "key": "lifetime.awake_per_day_h",
+          "type": "float",
+          "value": 8.7,
+          "unit": "h",
+          "source": "System event log"
+        },
+        {
+          "key": "lifetime.boots",
+          "type": "int",
+          "value": 402,
+          "unit": "",
+          "source": "System event log"
+        },
+        {
+          "key": "lifetime.cold_boots",
+          "type": "int",
+          "value": 402,
+          "unit": "",
+          "source": "System event log"
+        },
+        {
+          "key": "lifetime.fast_boots",
+          "type": "int",
+          "value": 0,
+          "unit": "",
+          "source": "System event log"
+        },
+        {
+          "key": "lifetime.resumes",
+          "type": "int",
+          "value": 133,
+          "unit": "",
+          "source": "System event log"
+        },
+        {
+          "key": "lifetime.unexpected_shutdowns",
+          "type": "int",
+          "value": 2,
+          "unit": "",
+          "source": "System event log"
+        }
+      ]
+    },
+    {
+      "id": "lifetime/gpu/0",
+      "category": "graphics",
+      "name": "Example GeForce RTX 3070",
+      "properties": [
+        {
+          "key": "lifetime.device_first_installed",
+          "type": "string",
+          "value": "2024-03-02",
+          "unit": "",
+          "source": "DEVPKEY_Device_FirstInstallDate"
+        },
+        {
+          "key": "lifetime.gpu_on_hours_estimate",
+          "type": "float",
+          "value": 3920.4,
+          "unit": "h",
+          "source": "Estimate: Windows awake time (System event log) since the card was installed"
+        },
+        {
+          "key": "lifetime.estimate_from",
+          "type": "string",
+          "value": "2025-09-14",
+          "unit": "",
+          "source": "Estimate"
+        },
+        {
+          "key": "lifetime.estimate_note",
+          "type": "string",
+          "value": "Only since 2025-09-14, where the System log begins; the card was installed earlier, so it has run longer.",
+          "unit": "",
+          "source": "Estimate"
+        }
+      ]
+    },
+    {
+      "id": "lifetime/monitor/0",
+      "category": "system",
+      "name": "DEMO27Q",
+      "properties": [
+        {
+          "key": "lifetime.monitor_maker",
+          "type": "string",
+          "value": "XMP",
+          "unit": "",
+          "source": "Monitor EDID"
+        },
+        {
+          "key": "lifetime.monitor_model",
+          "type": "string",
+          "value": "DEMO27Q",
+          "unit": "",
+          "source": "Monitor EDID"
+        },
+        {
+          "key": "lifetime.monitor_made",
+          "type": "string",
+          "value": "week 41 of 2023",
+          "unit": "",
+          "source": "Monitor EDID"
+        },
+        {
+          "key": "lifetime.device_first_installed",
+          "type": "string",
+          "value": "2024-03-02",
+          "unit": "",
+          "source": "DEVPKEY_Device_FirstInstallDate"
+        }
+      ]
+    },
+    {
+      "id": "battery/none",
+      "category": "battery",
+      "name": "Battery",
+      "properties": [
+        {
+          "key": "battery.present",
+          "type": "bool",
+          "value": false,
+          "unit": "",
+          "source": "GetSystemPowerStatus"
+        }
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "ruleId": "system.os",
+      "category": "system",
+      "status": "info",
+      "tags": [],
+      "subject": "Operating system",
+      "title": "Windows 11 Pro 24H2, build 26100.2605",
+      "explanation": "This is the Windows installation the check-up ran on. It was installed on 2024-03-02 (UTC); upgrades keep the original date.",
+      "recommendation": "",
+      "evidence": [
+        {
+          "source": "Registry: HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion",
+          "detail": "ProductName/EditionID/DisplayVersion/CurrentBuildNumber/UBR"
+        }
+      ]
+    },
+    {
+      "ruleId": "system.cpu",
+      "category": "processor",
+      "status": "info",
+      "tags": [],
+      "subject": "Processor",
+      "title": "AMD Ryzen 7 5800X 8-Core Processor, 8 cores / 16 threads",
+      "explanation": "The processor this check-up ran on.",
+      "recommendation": "",
+      "evidence": [
+        {
+          "source": "CPUID",
+          "detail": "cpu.cores = 8, cpu.threads = 16"
+        }
+      ]
+    },
+    {
+      "ruleId": "storage.ata.reallocated-sectors",
+      "category": "storage",
+      "status": "confirmed",
+      "tags": [
+        "wear",
+        "maintenance"
+      ],
+      "subject": "Disk 1: Example HDD 4TB",
+      "title": "Reallocated sectors: 24",
+      "explanation": "The drive has replaced 24 damaged sectors with spare ones. This is a sign of wear or damage, and the count often grows.",
+      "recommendation": "Back up the data on this drive and plan to replace it.",
+      "evidence": [
+        {
+          "source": "ATA SMART READ DATA",
+          "detail": "ata.reallocated_sectors = 24"
+        }
+      ]
+    },
+    {
+      "ruleId": "storage.nvme.percentage-used",
+      "category": "storage",
+      "status": "ok",
+      "tags": [
+        "wear"
+      ],
+      "subject": "Disk 0: Example NVMe SSD 1TB",
+      "title": "SSD wear is low (12 % of rated endurance used)",
+      "explanation": "The drive estimates that most of its rated write endurance is still available.",
+      "recommendation": "",
+      "evidence": [
+        {
+          "source": "NVMe SMART/Health log (LID 02h)",
+          "detail": "nvme.percentage_used = 12 %"
+        }
+      ]
+    },
+    {
+      "ruleId": "storage.temperature",
+      "category": "storage",
+      "status": "ok",
+      "tags": [],
+      "subject": "Disk 0: Example NVMe SSD 1TB",
+      "title": "Drive temperature is normal (44 °C)",
+      "explanation": "The drive is within its normal operating range.",
+      "recommendation": "",
+      "evidence": [
+        {
+          "source": "NVMe SMART/Health log (LID 02h)",
+          "detail": "disk.temperature_c = 44 °C"
+        }
+      ]
+    },
+    {
+      "ruleId": "storage.temperature",
+      "category": "storage",
+      "status": "ok",
+      "tags": [],
+      "subject": "Disk 1: Example HDD 4TB",
+      "title": "Drive temperature is normal (38 °C)",
+      "explanation": "The drive is within its normal operating range.",
+      "recommendation": "",
+      "evidence": [
+        {
+          "source": "ATA SMART READ DATA",
+          "detail": "disk.temperature_c = 38 °C"
+        }
+      ]
+    },
+    {
+      "ruleId": "storage.health-data",
+      "category": "storage",
+      "status": "unavailable",
+      "tags": [],
+      "subject": "Disk 2",
+      "title": "Drive health (SMART): could not be verified",
+      "explanation": "This check could not run, so nothing is claimed about it either way. Reason: The USB enclosure did not pass the drive's health data through (SAT pass-through refused). This says nothing about the drive itself.",
+      "recommendation": "",
+      "evidence": [
+        {
+          "source": "ATA SMART READ DATA",
+          "detail": "disk.health_data = Unavailable"
+        }
+      ]
+    },
+    {
+      "ruleId": "storage.volume.free-space",
+      "category": "storage",
+      "status": "possible",
+      "tags": [
+        "maintenance"
+      ],
+      "subject": "Volume D: (Games)",
+      "title": "Low free space (5.9 % free)",
+      "explanation": "Less than 10 % of the volume is free. Windows and programs slow down and updates can fail when a drive is nearly full.",
+      "recommendation": "Free up space: empty the Recycle Bin, remove programs or games you no longer use, or move large files to another drive.",
+      "evidence": [
+        {
+          "source": "GetDiskFreeSpaceExW",
+          "detail": "volume.free_pct = 5.9 %"
+        },
+        {
+          "source": "GetDiskFreeSpaceExW",
+          "detail": "volume.free_gb = 236 GB"
+        }
+      ]
+    },
+    {
+      "ruleId": "storage.volume.free-space",
+      "category": "storage",
+      "status": "ok",
+      "tags": [
+        "maintenance"
+      ],
+      "subject": "Volume C:",
+      "title": "Enough free space (41.3 % free)",
+      "explanation": "The volume has comfortable headroom.",
+      "recommendation": "",
+      "evidence": [
+        {
+          "source": "GetDiskFreeSpaceExW",
+          "detail": "volume.free_pct = 41.3 %"
+        }
+      ]
+    },
+    {
+      "ruleId": "memory.commit",
+      "category": "memory",
+      "status": "ok",
+      "tags": [],
+      "subject": "Commit and page file",
+      "title": "Memory use is comfortable (59 % of the commit limit)",
+      "explanation": "Programs have room to allocate more memory.",
+      "recommendation": "",
+      "evidence": [
+        {
+          "source": "GetPerformanceInfo",
+          "detail": "memory.commit_used_gib = 21.6 GiB"
+        }
+      ]
+    },
+    {
+      "ruleId": "memory.speed-below-rated",
+      "category": "memory",
+      "status": "ok",
+      "tags": [],
+      "subject": "Memory speed",
+      "title": "Memory runs at its rated 3200 MT/s",
+      "explanation": "The modules run at the speed they report.",
+      "recommendation": "",
+      "evidence": [
+        {
+          "source": "SMBIOS type 17",
+          "detail": "memory.configured_mhz = 3200 MT/s"
+        }
+      ]
+    },
+    {
+      "ruleId": "memory.diagnostic-errors",
+      "category": "memory",
+      "status": "unavailable",
+      "tags": [],
+      "subject": "Windows Memory Diagnostic",
+      "title": "Memory diagnostic result: could not be verified",
+      "explanation": "This check could not run, so nothing is claimed about it either way. Reason: No Windows Memory Diagnostic result was found in the System event log.",
+      "recommendation": "",
+      "evidence": [
+        {
+          "source": "System event log",
+          "detail": "MemoryDiagnostics-Results: none"
+        }
+      ]
+    },
+    {
+      "ruleId": "cpu.temperature",
+      "category": "processor",
+      "status": "unavailable",
+      "tags": [],
+      "subject": "AMD Ryzen 7 5800X 8-Core Processor",
+      "title": "Processor temperature could not be read",
+      "explanation": "Nothing was guessed. The processor's own temperature sensor can only be read from kernel mode, which needs a kernel driver; this program never installs or ships one.",
+      "recommendation": "Use the motherboard vendor's tool or the BIOS/UEFI hardware monitor to see it.",
+      "evidence": []
+    },
+    {
+      "ruleId": "cpu.thermal-throttling",
+      "category": "processor",
+      "status": "ok",
+      "tags": [],
+      "subject": "AMD Ryzen 7 5800X 8-Core Processor",
+      "title": "No thermal throttling observed",
+      "explanation": "The processor was not slowed down by heat during the check.",
+      "recommendation": "",
+      "evidence": [
+        {
+          "source": "Performance counters",
+          "detail": "cpu.thermal_throttling_observed = No"
+        }
+      ]
+    },
+    {
+      "ruleId": "gpu.temperature",
+      "category": "graphics",
+      "status": "ok",
+      "tags": [],
+      "subject": "Example GeForce RTX 3070",
+      "title": "GPU temperature is normal (52 °C)",
+      "explanation": "Well below the card's slowdown temperature.",
+      "recommendation": "",
+      "evidence": [
+        {
+          "source": "NVIDIA NVML",
+          "detail": "gpu.temperature_c = 52 °C"
+        }
+      ]
+    },
+    {
+      "ruleId": "gpu.driver-age",
+      "category": "graphics",
+      "status": "ok",
+      "tags": [],
+      "subject": "Example GeForce RTX 3070",
+      "title": "The graphics driver is recent (113 days old)",
+      "explanation": "Recent drivers include current fixes.",
+      "recommendation": "",
+      "evidence": [
+        {
+          "source": "SetupAPI",
+          "detail": "gpu.driver_date = 2026-08-20"
+        }
+      ]
+    },
+    {
+      "ruleId": "stability.bugchecks",
+      "category": "stability",
+      "status": "possible",
+      "tags": [],
+      "subject": "Event log",
+      "title": "1 blue screen(s) in the last 30 days",
+      "explanation": "Windows stopped with a blue screen (stop code 0x0000001A, MEMORY_MANAGEMENT). One alone can be a fluke; repeated ones point to drivers, memory or overheating.",
+      "recommendation": "Note the stop code. Update chipset and graphics drivers, undo any overclock, and test the memory if it happens again.",
+      "evidence": [
+        {
+          "source": "System event log",
+          "detail": "events.bugchecks = 1"
+        },
+        {
+          "source": "Crash dump header",
+          "detail": "events.bugchecks.stop_codes = 0x0000001A (MEMORY_MANAGEMENT)"
+        },
+        {
+          "source": "System event log",
+          "detail": "2026-11-28 21:40:12 UTC"
+        }
+      ]
+    },
+    {
+      "ruleId": "stability.unexpected-shutdowns",
+      "category": "stability",
+      "status": "ok",
+      "tags": [],
+      "subject": "Event log",
+      "title": "No unexpected shutdowns in the last 30 days",
+      "explanation": "Windows recorded no sudden power-offs.",
+      "recommendation": "",
+      "evidence": [
+        {
+          "source": "System event log",
+          "detail": "events.unexpected_shutdowns = 0"
+        }
+      ]
+    },
+    {
+      "ruleId": "stability.whea",
+      "category": "stability",
+      "status": "ok",
+      "tags": [],
+      "subject": "Event log",
+      "title": "No hardware errors reported (WHEA)",
+      "explanation": "The processor, memory and motherboard reported no hardware errors.",
+      "recommendation": "",
+      "evidence": [
+        {
+          "source": "System event log",
+          "detail": "events.whea_hardware_errors = 0"
+        }
+      ]
+    },
+    {
+      "ruleId": "stability.app-crashes",
+      "category": "stability",
+      "status": "info",
+      "tags": [],
+      "subject": "Event log",
+      "title": "4 program crash(es) in the last 30 days",
+      "explanation": "Programs crash now and then; only repeated crashes of the same program point to a problem with it.",
+      "recommendation": "",
+      "evidence": [
+        {
+          "source": "Application event log",
+          "detail": "events.app_crashes = 4"
+        }
+      ]
+    },
+    {
+      "ruleId": "os.pending-reboot",
+      "category": "os-integrity",
+      "status": "possible",
+      "tags": [
+        "maintenance"
+      ],
+      "subject": "Pending restart",
+      "title": "Windows is waiting for a restart",
+      "explanation": "Updates or changes are not finished until the PC restarts.",
+      "recommendation": "Restart the PC (Start > Power > Restart).",
+      "evidence": [
+        {
+          "source": "Registry: Component Based Servicing\\RebootPending",
+          "detail": "present"
+        }
+      ]
+    },
+    {
+      "ruleId": "os.component-store",
+      "category": "os-integrity",
+      "status": "unavailable",
+      "tags": [],
+      "subject": "Component store and system files",
+      "title": "Windows component store: could not be verified",
+      "explanation": "This check could not run, so nothing is claimed about it either way. Reason: Requires administrator rights (Tools > Restart as Administrator).",
+      "recommendation": "",
+      "evidence": [
+        {
+          "source": "DISM API",
+          "detail": "DismCheckImageHealth = Unavailable"
+        }
+      ]
+    },
+    {
+      "ruleId": "os.update-age",
+      "category": "os-integrity",
+      "status": "ok",
+      "tags": [],
+      "subject": "Windows Update",
+      "title": "Windows updates were installed 9 days ago",
+      "explanation": "Windows is receiving its regular updates.",
+      "recommendation": "",
+      "evidence": [
+        {
+          "source": "Windows Update history",
+          "detail": "2026-12-02"
+        }
+      ]
+    },
+    {
+      "ruleId": "security.antivirus",
+      "category": "security",
+      "status": "ok",
+      "tags": [
+        "security"
+      ],
+      "subject": "Antivirus",
+      "title": "Microsoft Defender Antivirus is on and up to date",
+      "explanation": "Real-time protection is active.",
+      "recommendation": "",
+      "evidence": [
+        {
+          "source": "Security Center",
+          "detail": "productState = on, up to date"
+        }
+      ]
+    },
+    {
+      "ruleId": "security.firewall",
+      "category": "security",
+      "status": "ok",
+      "tags": [
+        "security"
+      ],
+      "subject": "Windows Firewall",
+      "title": "The firewall is on for all network profiles",
+      "explanation": "Incoming connections are filtered.",
+      "recommendation": "",
+      "evidence": [
+        {
+          "source": "INetFwPolicy2",
+          "detail": "Domain/Private/Public = on"
+        }
+      ]
+    },
+    {
+      "ruleId": "security.secure-boot",
+      "category": "security",
+      "status": "ok",
+      "tags": [
+        "security"
+      ],
+      "subject": "Platform security",
+      "title": "Secure Boot is on",
+      "explanation": "The firmware checks the boot loader's signature.",
+      "recommendation": "",
+      "evidence": [
+        {
+          "source": "Registry: SecureBoot\\State",
+          "detail": "UEFISecureBootEnabled = 1"
+        }
+      ]
+    },
+    {
+      "ruleId": "config.bios-age",
+      "category": "configuration",
+      "status": "info",
+      "tags": [
+        "maintenance"
+      ],
+      "subject": "Firmware (BIOS / UEFI)",
+      "title": "The firmware (BIOS/UEFI) is 5.5 years old",
+      "explanation": "Manufacturers publish firmware updates for stability, security and compatibility. Age alone does not mean a problem, and this program cannot tell whether an update exists.",
+      "recommendation": "Look at the computer or motherboard maker's support page for firmware updates.",
+      "evidence": [
+        {
+          "source": "SMBIOS BIOS information",
+          "detail": "bios.age_years = 5.5 years"
+        }
+      ]
+    },
+    {
+      "ruleId": "config.startup-programs",
+      "category": "configuration",
+      "status": "possible",
+      "tags": [
+        "bottleneck"
+      ],
+      "subject": "Startup programs",
+      "title": "18 programs start with Windows",
+      "explanation": "Many programs starting with Windows slow down sign-in and use memory in the background.",
+      "recommendation": "Open Task Manager > Startup apps and disable the ones you do not need right away.",
+      "evidence": [
+        {
+          "source": "Registry Run keys, Startup folders, logon tasks",
+          "detail": "config.startup_count = 18"
+        }
+      ]
+    },
+    {
+      "ruleId": "devices.driver-unsigned",
+      "category": "configuration",
+      "status": "possible",
+      "tags": [
+        "security"
+      ],
+      "subject": "Example Virtual Controller",
+      "title": "Windows reports this driver as not digitally signed",
+      "explanation": "Windows cannot confirm who made this driver. Keep it only if you trust the software that installed it.",
+      "recommendation": "If you do not recognise it, uninstall the program that installed it.",
+      "evidence": [
+        {
+          "source": "Win32_PnPSignedDriver",
+          "detail": "IsSigned = false"
+        }
+      ]
+    },
+    {
+      "ruleId": "coverage.collector",
+      "category": "processor",
+      "status": "unavailable",
+      "tags": [],
+      "subject": "Processor",
+      "title": "Processor ran only in part",
+      "explanation": "This check could not run, so nothing is claimed about it either way. Reason: Not available: processor temperature. See the Processor tab for the reasons.",
+      "recommendation": "",
+      "evidence": [
+        {
+          "source": "Collector",
+          "detail": "cpu: partial"
+        }
+      ]
+    },
+    {
+      "ruleId": "lifetime.history",
+      "category": "system",
+      "status": "info",
+      "tags": [],
+      "subject": "Power-on history",
+      "title": "Awake at least 3920.4 h in the last 453 days (402 starts, 133 resumes)",
+      "explanation": "Counted from the start, sleep and shutdown events in the System event log, which only goes back to 2025-09-14 on this PC. Time asleep, hibernated or switched off is not counted.",
+      "recommendation": "",
+      "evidence": [
+        {
+          "source": "System event log",
+          "detail": "402 full starts, 0 Fast Startup starts, 133 resumes since 2025-09-14 07:02:11 UTC"
+        }
+      ]
+    }
+  ],
+  "collectors": [
+    {
+      "id": "system.overview",
+      "name": "System overview",
+      "outcome": "completed",
+      "durationMs": 2,
+      "message": ""
+    },
+    {
+      "id": "cpu",
+      "name": "Processor",
+      "outcome": "partial",
+      "durationMs": 3981,
+      "message": "Not available: processor temperature."
+    },
+    {
+      "id": "memory",
+      "name": "Memory",
+      "outcome": "completed",
+      "durationMs": 140,
+      "message": ""
+    },
+    {
+      "id": "storage",
+      "name": "Storage",
+      "outcome": "partial",
+      "durationMs": 912,
+      "message": "Disk 2: health data not passed through by the USB enclosure."
+    },
+    {
+      "id": "gpu",
+      "name": "Graphics",
+      "outcome": "completed",
+      "durationMs": 388,
+      "message": ""
+    },
+    {
+      "id": "stability.events",
+      "name": "Stability history",
+      "outcome": "completed",
+      "durationMs": 4120,
+      "message": ""
+    },
+    {
+      "id": "os.security",
+      "name": "Windows integrity and security",
+      "outcome": "completed",
+      "durationMs": 1210,
+      "message": ""
+    },
+    {
+      "id": "system.lifetime",
+      "name": "Uptime and lifetime",
+      "outcome": "completed",
+      "durationMs": 802,
+      "message": ""
+    }
+  ]
+}
