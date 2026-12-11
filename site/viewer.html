@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>Report Viewer · PC Health Check</title>
+  <meta name="description" content="Open a PC Health Check JSON report and see it as a clear, modern dashboard. Runs entirely in your browser: the report never leaves your computer.">
+  <link rel="canonical" href="https://codykoinabox.github.io/pc-health-check/viewer.html">
+  <meta name="theme-color" content="#2f6fb5" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0f1720" media="(prefers-color-scheme: dark)">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="PC Health Check">
+  <meta property="og:title" content="Report Viewer · PC Health Check">
+  <meta property="og:description" content="See a PC Health Check report as a modern dashboard. Private: it runs in your browser and uploads nothing.">
+  <meta property="og:url" content="https://codykoinabox.github.io/pc-health-check/viewer.html">
+  <meta property="og:image" content="https://codykoinabox.github.io/pc-health-check/assets/og-image.jpg">
+  <link rel="icon" href="assets/favicon.ico" sizes="16x16 24x24 32x32 48x48">
+  <link rel="icon" type="image/png" href="assets/icon-96.png" sizes="96x96">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="viewer/viewer.css">
+  <script src="viewer/theme.js"></script>
+  <script type="module" src="viewer/main.js"></script>
+</head>
+<body class="viewer">
+  <a class="skip-link" href="#main">Skip to main content</a>
+
+  <header class="site-header">
+    <div class="titlebar">
+      <div class="wrap titlebar-inner">
+        <a class="brand" href="./">
+          <img src="assets/icon-96.png" alt="" width="28" height="28">
+          <span>PC Health Check</span>
+        </a>
+        <nav class="site-nav" aria-label="Site">
+          <ul>
+            <li><a href="./#features">Features</a></li>
+            <li><a href="./#screenshots">Screenshots</a></li>
+            <li><a href="./#results">Reading results</a></li>
+            <li><a href="./#download">Download</a></li>
+            <li><a href="viewer.html" aria-current="page">Report Viewer</a></li>
+            <li><a href="./#faq">FAQ</a></li>
+          </ul>
+        </nav>
+        <button class="theme-toggle" id="theme-toggle" type="button" aria-pressed="false" title="Switch between light and dark">
+          <span aria-hidden="true" class="theme-glyph"></span><span class="visually-hidden">Dark theme: </span><span class="theme-label">Light</span>
+        </button>
+        <a class="gh-link" href="https://github.com/CodyKoInABox/pc-health-check">GitHub</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main" class="rv">
+    <p id="live-status" class="visually-hidden" aria-live="polite"></p>
+
+    <section id="loader" class="rv-wrap loader" aria-labelledby="viewer-title">
+      <p class="kicker">Report Viewer</p>
+      <h1 id="viewer-title">See your check-up as a clear dashboard</h1>
+      <p class="lead">Open a JSON report saved by PC Health Check (File &gt; Export &gt; As JSON) to get the verdict, the top issues, what you can do, and every reading, in plain words.</p>
+
+      <div class="drop-zone" id="drop-zone">
+        <svg class="drop-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 15V4m0 0-4 4m4-4 4 4M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/></svg>
+        <p class="drop-title">Drop a report here</p>
+        <p class="drop-or">or</p>
+        <div class="drop-actions">
+          <button class="rv-btn rv-btn-primary" id="choose-file" type="button">Choose a report file…</button>
+          <button class="rv-btn" type="button" data-load-demo>Try with a demo report</button>
+        </div>
+        <input id="file-input" class="visually-hidden" type="file" accept=".json,application/json" tabindex="-1" aria-hidden="true">
+        <p class="drop-hint">The demo is a made-up PC, so you can look around without a report of your own.</p>
+      </div>
+
+      <div id="load-error" class="load-error" role="alert" tabindex="-1" hidden></div>
+
+      <aside class="privacy" aria-labelledby="privacy-title">
+        <svg class="privacy-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6zm-3 9 2 2 4-4"/></svg>
+        <div>
+          <h2 id="privacy-title">Your report stays on your computer</h2>
+          <p>The file is read by this page, in your browser. Nothing is uploaded, there are no analytics, cookies or outside scripts, and the page's security policy blocks requests to any other site. The only thing this page ever downloads on its own is the demo report, from this same site, and only when you click its button.</p>
+        </div>
+      </aside>
+
+      <p class="loader-foot">No report yet? <a href="./#download">Download PC Health Check</a>, run a check-up, and save it with File &gt; Export &gt; As JSON.</p>
+    </section>
+
+    <div class="rv-wrap report-toolbar" id="report-toolbar" hidden>
+      <p class="file"><span class="muted">Showing</span> <strong id="file-name"></strong></p>
+      <div class="toolbar-actions">
+        <button class="rv-btn" id="load-another" type="button">Open another report</button>
+        <button class="rv-btn" id="print" type="button">Print or save as PDF</button>
+      </div>
+    </div>
+
+    <div class="rv-wrap rv-layout">
+      <nav id="toc" class="toc" aria-label="Report sections" hidden></nav>
+      <div id="dashboard" class="dashboard" hidden></div>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <p><img src="assets/icon-96.png" alt="" width="22" height="22"> PC Health Check</p>
+      <ul>
+        <li><a href="https://github.com/CodyKoInABox/pc-health-check">Source code on GitHub</a></li>
+        <li><a href="https://github.com/CodyKoInABox/pc-health-check/blob/main/docs/REPORT-FORMAT.md">Report format</a></li>
+        <li><a href="https://github.com/CodyKoInABox/pc-health-check/releases">Releases</a></li>
+        <li><a href="https://github.com/CodyKoInABox/pc-health-check/issues">Report an issue</a></li>
+      </ul>
+      <p class="muted">The viewer only shows what is in the report; it never adds scores or numbers of its own. Not affiliated with Microsoft.</p>
+    </div>
+  </footer>
+</body>
+</html>
