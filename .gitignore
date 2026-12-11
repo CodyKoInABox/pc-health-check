@@ -7,3 +7,6 @@
 *.user
 CMakeUserPresets.json
 __pycache__/
+
+# Python packages
+*.whl
