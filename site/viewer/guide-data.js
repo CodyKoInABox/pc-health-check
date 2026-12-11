@@ -252,7 +252,7 @@ export default {
   },
   "stability.unexpected-shutdowns": {
    "headline": "The PC switched off without shutting down properly",
-   "why": "Sudden power-offs lose work and can damage files; repeated ones point to power, heat or hardware trouble."
+   "why": "Sudden power-offs lose work and can damage files. Common causes are a power outage, a held power button or forced reset, a freeze or crash, or power supply or overheating problems; Windows cannot tell which."
   },
   "stability.disk-errors": {
    "headline": "Windows logged errors reading or writing a drive",
@@ -486,10 +486,12 @@ export default {
    ],
    "context": [],
    "difficulty": "moderate",
-   "title": "Find out why the PC switches off by itself",
-   "lead": "The PC lost power or froze without shutting down properly. That loses unsaved work and can damage files.",
+   "title": "Check why the PC shut down unexpectedly",
+   "lead": "The PC switched off without shutting down properly. Windows cannot tell why: common causes are a power outage or cut, a held power button or forced reset, a system freeze or crash, and power supply or overheating problems. Sudden switch-offs lose unsaved work and can damage files.",
    "steps": [
-    "Think back: were these power cuts, a pressed power button, or a frozen PC you had to switch off? Power cuts and forced switch-offs need no fix.",
+    "If you know the power went out at those times, you can ignore this. A power outage is a common cause and is not a fault in the PC.",
+    "If power outages happen often where you are, a UPS (battery backup) keeps the PC running through short cuts and gives you time to save your work and shut down properly.",
+    "Otherwise, think back: was the power button held down, or had the PC frozen and you had to switch it off? A forced switch-off you did yourself needs no fix.",
     "Check the power cable, power strip and wall socket; a loose plug or a failing strip causes exactly this.",
     "Open Event Viewer (Win+X > Event Viewer) > Windows Logs > System, choose Filter Current Log and type 41,6008. Kernel-Power 41 and EventLog 6008 entries show when it happened; note what you were doing at those times.",
     "If it happens under load (games, renders), clean dust from the fans and filters and check temperatures with your board or GPU maker's tool.",
