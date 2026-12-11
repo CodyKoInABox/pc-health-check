@@ -128,10 +128,12 @@ void evaluateStability(const Report& report, std::vector<Finding>& out) {
                    threshold::kRepeatedCrashCount},
                   c, f, out);
         countRule({L"stability.unexpected-shutdowns", fact::kEventsUnexpectedShutdowns, L"unexpected shutdown(s)",
-                   L"The computer lost power or stopped without shutting down properly. A power cut or holding the "
-                   L"power button also does this, so a single case proves little; repeated ones point to power, "
-                   L"cooling or hardware faults.",
-                   L"Check the power supply and outlet, and look at temperatures under load.", 1,
+                   L"The computer lost power or stopped without shutting down properly, and Windows does not record why. Common "
+                   L"causes are a power outage or cut, a held power button or forced reset, a system freeze or "
+                   L"crash, and power supply (PSU) or overheating problems. Blue screens are counted separately.",
+                   L"If you know the power went out at those times, you can ignore this; if outages happen often, a "
+                   L"UPS (battery backup) protects the PC and your files. Otherwise, check the power cable and "
+                   L"outlet, and look at temperatures under load.", 1,
                    threshold::kRepeatedCrashCount},
                   c, f, out);
         countRule({L"stability.disk-errors", fact::kEventsDiskErrors, L"disk error report(s)",

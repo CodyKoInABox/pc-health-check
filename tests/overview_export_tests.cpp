@@ -67,7 +67,7 @@ TEST_CASE("guide export: HTML has the Health summary and What you can do before 
     CHECK(has(html, "<caption>Top issues</caption>"));
     CHECK(has(html, "<caption>What&#39;s healthy</caption>") || has(html, "<caption>What's healthy</caption>"));
     CHECK(has(html, "Suggestions only: PC Health Check never changes anything"));
-    CHECK(has(html, "Find out why the PC switches off by itself"));
+    CHECK(has(html, "Check why the PC shut down unexpectedly"));
     CHECK(has(html, "<ol class=\"steps\"><li>"));
     CHECK(has(html, "Advanced (some risk)"));
     // Exports do not claim live or saved: the file itself is the record.
@@ -91,6 +91,6 @@ TEST_CASE("guide export: text has the Health summary and numbered tips before At
     CHECK(has(text, "  Verdict : Needs attention: 1 problem"));
     CHECK(has(text, "    * [Problem] The PC switched off without shutting down properly"));
     CHECK(has(text, "  Suggestions only: PC Health Check never changes anything on the PC.\n"));
-    CHECK(has(text, "  1. Find out why the PC switches off by itself [Moderate]\n"));
+    CHECK(has(text, "  1. Check why the PC shut down unexpectedly [Moderate]\n"));
     CHECK(has(text, "     Steps:\n       1) "));
 }

@@ -71,7 +71,7 @@ constexpr std::pair<std::wstring_view, PlainText> kTexts[] = {
     {L"stability.whea", {L"The hardware reported serious errors", L"They come from the processor, memory or motherboard and can cause crashes."}},
     {L"stability.whea-corrected", {L"The hardware had to correct errors", L"Occasional ones are harmless; many can be an early warning of failing hardware."}},
     {L"stability.bugchecks", {L"Windows crashed with a blue screen", L"Blue screens lose unsaved work and point to driver or hardware trouble."}},
-    {L"stability.unexpected-shutdowns", {L"The PC switched off without shutting down properly", L"Sudden power-offs lose work and can damage files; repeated ones point to power, heat or hardware trouble."}},
+    {L"stability.unexpected-shutdowns", {L"The PC switched off without shutting down properly", L"Sudden power-offs lose work and can damage files. Common causes are a power outage, a held power button or forced reset, a freeze or crash, or power supply or overheating problems; Windows cannot tell which."}},
     {L"stability.disk-errors", {L"Windows logged errors reading or writing a drive", L"This can mean a failing drive or a bad cable, and puts files at risk."}},
     {L"stability.filesystem-corruption", {L"Windows found damage in a drive's file system", L"Damaged file systems can lose files."}},
     {L"stability.gpu-resets", {L"The graphics driver stopped and restarted", L"The screen freezes or goes black for a moment; it points to driver, heat or power trouble."}},

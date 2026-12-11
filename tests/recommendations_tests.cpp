@@ -170,7 +170,7 @@ TEST_CASE("recommendations: the What you can do page") {
     CHECK(s.sections.size() == 2);
     CHECK(s.sections[0].rows[0].what == L"Suggestions only");
     CHECK(s.sections[1].rows.size() == 9);
-    CHECK(s.sections[1].rows[0].what == L"Find out why the PC switches off by itself");
+    CHECK(s.sections[1].rows[0].what == L"Check why the PC shut down unexpectedly");
     CHECK(s.sections[1].rows[0].icon == Status::Confirmed);
     CHECK(s.sections[1].rows[0].target == dashboard::Target::Stability);
     CHECK(s.sections[1].rows[0].details.find(L"Kernel-Power 41") != std::wstring::npos);

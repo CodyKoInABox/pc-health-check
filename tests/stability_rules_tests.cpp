@@ -34,6 +34,19 @@ TEST_CASE("stability: blue screens and shutdowns escalate with repetition") {
     CHECK(statusOf({{fact::kEventsUnexpectedShutdowns, i(5)}}, L"stability.unexpected-shutdowns") == Status::Confirmed);
 }
 
+TEST_CASE("stability: unexpected shutdowns list the common causes without claiming one") {
+    std::vector<Finding> out;
+    evaluateStability(reportOf({events({{fact::kEventsUnexpectedShutdowns, i(3)}})}), out);
+    const Finding* f = find(out, L"stability.unexpected-shutdowns");
+    CHECK(f && f->status == Status::Confirmed);
+    if (!f) return;
+    for (const wchar_t* cause : {L"power outage", L"held power button", L"forced reset", L"freeze or crash", L"overheating"})
+        CHECK(f->explanation.find(cause) != std::wstring::npos);
+    CHECK(f->explanation.find(L"point to power, cooling or hardware faults") == std::wstring::npos);
+    CHECK(f->recommendation.find(L"If you know the power went out") != std::wstring::npos);
+    CHECK(f->recommendation.find(L"UPS (battery backup)") != std::wstring::npos);
+}
+
 TEST_CASE("stability: disk errors alone stay at possible however many there are") {
     CHECK(statusOf({{fact::kEventsDiskErrors, i(500)}}, L"stability.disk-errors") == Status::Possible);
 }

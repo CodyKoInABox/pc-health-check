@@ -32,10 +32,16 @@ std::vector<TipRule> buildTable() {
                  {{L"stability.unexpected-shutdowns"}},
                  {},
                  D::Moderate,
-                 L"Find out why the PC switches off by itself",
-                 L"The PC lost power or froze without shutting down properly. That loses unsaved work and can damage files.",
-                 {L"Think back: were these power cuts, a pressed power button, or a frozen PC you had to switch off? Power cuts and "
-                  L"forced switch-offs need no fix.",
+                 L"Check why the PC shut down unexpectedly",
+                 L"The PC switched off without shutting down properly. Windows cannot tell why: common causes are a power outage "
+                 L"or cut, a held power button or forced reset, a system freeze or crash, and power supply or overheating "
+                 L"problems. Sudden switch-offs lose unsaved work and can damage files.",
+                 {L"If you know the power went out at those times, you can ignore this. A power outage is a common cause and is "
+                  L"not a fault in the PC.",
+                  L"If power outages happen often where you are, a UPS (battery backup) keeps the PC running through short cuts "
+                  L"and gives you time to save your work and shut down properly.",
+                  L"Otherwise, think back: was the power button held down, or had the PC frozen and you had to switch it off? "
+                  L"A forced switch-off you did yourself needs no fix.",
                   L"Check the power cable, power strip and wall socket; a loose plug or a failing strip causes exactly this.",
                   L"Open Event Viewer (Win+X > Event Viewer) > Windows Logs > System, choose Filter Current Log and type 41,6008. "
                   L"Kernel-Power 41 and EventLog 6008 entries show when it happened; note what you were doing at those times.",
